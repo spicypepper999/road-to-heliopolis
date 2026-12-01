@@ -2,10 +2,12 @@ import { create } from 'zustand';
 import { CARDS, ENCOUNTER_BY_ID, EVENT_BY_ID, RELICS, UNITS } from '../data';
 import {
   canPlayCard,
+  confirmDeployment,
   createSeededRng,
   endPlayerTurn,
   initCombat,
   playCard,
+  repositionDeploymentUnit,
   type CombatState,
   type PlayCardOptions,
 } from '../engine/combat';
@@ -153,6 +155,11 @@ export interface GameStoreState {
   resetRun: (seed?: number) => void;
   getAvailableEdges: () => MapEdge[];
   travelToNode: (edge: MapEdge) => void;
+  repositionUnitInDeployment: (
+    unitInstanceId: string,
+    destination: RelativeTileCoordinate,
+  ) => void;
+  confirmCombatDeployment: () => void;
   selectCard: (cardInstanceId: string | null) => void;
   playSelectedCard: (options?: PlayCardOptions) => void;
   endCombatTurn: () => void;
@@ -373,6 +380,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         updatedRun,
         entry.encounter_id,
         createSeededRng(state.seed + nextRngStep * 97),
+        { startInDeployment: true },
       );
       set({
         run: updatedRun,
@@ -426,6 +434,52 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       lastEdge: edge,
       rngStep: nextRngStep + 1,
       statusBanner: `${upkeepNote}${deficitNote}`,
+    });
+  },
+
+  repositionUnitInDeployment: (unitInstanceId, destination) => {
+    const state = get();
+    if (!state.combat || state.combat.phase !== 'DEPLOYMENT') {
+      return;
+    }
+    try {
+      const nextCombat = repositionDeploymentUnit(
+        state.combat,
+        unitInstanceId,
+        destination,
+      );
+      set({ combat: nextCombat, statusBanner: null });
+    } catch (err) {
+      set({
+        statusBanner:
+          err instanceof Error ? err.message : 'Unable to reposition unit.',
+      });
+    }
+  },
+
+  confirmCombatDeployment: () => {
+    const state = get();
+    if (!state.combat || state.combat.phase !== 'DEPLOYMENT') {
+      return;
+    }
+    const nextRngStep = state.rngStep + 1;
+    const nextCombat = confirmDeployment(
+      state.combat,
+      createSeededRng(state.seed + nextRngStep * 13),
+    );
+    // Persist the player's adjusted formation coordinates to RunState.roster
+    const updatedRoster = state.run.roster.map((unit) => {
+      const deployed = nextCombat.player_units.find(
+        (u) => u.instance_id === unit.instance_id,
+      );
+      return deployed ? { ...unit, position: { ...deployed.position } } : unit;
+    });
+
+    set({
+      combat: nextCombat,
+      run: { ...state.run, roster: updatedRoster },
+      rngStep: nextRngStep,
+      statusBanner: 'Formation confirmed — Turn 1 started.',
     });
   },
 
@@ -716,6 +770,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         res.runState,
         res.encounter_id,
         createSeededRng(state.seed + nextRngStep * 71),
+        { startInDeployment: true },
       );
       set({
         run: res.runState,
@@ -766,6 +821,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
           res.runState,
           res.triggered_encounter_id,
           createSeededRng(state.seed + nextRngStep * 89),
+          { startInDeployment: true },
         );
         set({
           run: res.runState,

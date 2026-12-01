@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { CARD_BY_ID, MOD_BY_ID, RELIC_BY_ID, UNIT_BY_ID } from '../data';
 import { useGameStore } from '../store/useGameStore';
 import type { CardInstance } from '../types';
+import { StatusBadge } from './StatusBadge';
 
 export type InspectorTab = 'UNITS' | 'DECK' | 'RELICS';
 type DeckFilter = 'ALL' | 'DRAW' | 'HAND' | 'DISCARD' | 'EXHAUST';
@@ -223,9 +224,11 @@ export function CaravanDrawer({
                           ARM {unit.armor}
                         </span>
                         {inCombat && (
-                          <span className="rounded bg-sky-900/70 px-1.5 py-0.5 text-sky-200">
-                            SHD {unit.shield}
-                          </span>
+                          <StatusBadge
+                            statusId="SHIELD"
+                            value={unit.shield}
+                            labelOverride={`SHD ${unit.shield}`}
+                          />
                         )}
                         {def && (
                           <span className="rounded bg-stone-950 px-1.5 py-0.5 text-stone-400">
@@ -263,12 +266,11 @@ export function CaravanDrawer({
                       {unit.status_effects.length > 0 && (
                         <div className="flex flex-wrap gap-1">
                           {unit.status_effects.map((st) => (
-                            <span
+                            <StatusBadge
                               key={st.id}
-                              className="rounded bg-purple-950 px-1.5 py-0.5 font-mono text-[10px] text-purple-200"
-                            >
-                              {st.id} ({st.stacks})
-                            </span>
+                              statusId={st.id}
+                              value={st.stacks}
+                            />
                           ))}
                         </div>
                       )}

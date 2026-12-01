@@ -13,6 +13,7 @@ import type {
 } from '../../types';
 
 export type CombatPhase =
+  | 'DEPLOYMENT'
   | 'PLAYER_TURN'
   | 'ENEMY_TURN'
   | 'VICTORY_ELIMINATION'

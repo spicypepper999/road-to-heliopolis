@@ -4,7 +4,7 @@ import {
   ENEMY_BY_ID,
   UNIT_BY_ID,
 } from '../../data';
-import type { RunState, UnitTag } from '../../types';
+import type { RelativeTileCoordinate, RunState, UnitTag } from '../../types';
 import { drawCards, resolvePlayCard, validatePlayCard } from './cardResolver';
 import { applyDamageToPlayerUnit } from './damagePipeline';
 import {
@@ -12,7 +12,12 @@ import {
   refreshDynamicEnemyIntents,
   rollAllEnemyIntents,
 } from './enemyAi';
-import { getAliveEnemyUnits, getAlivePlayerUnits } from './grid';
+import {
+  getAliveEnemyUnits,
+  getAlivePlayerUnits,
+  getPlayerUnitAt,
+  isInBounds,
+} from './grid';
 import { shouldShuffleRigidDoctrineGridlock } from './passives';
 import { createSeededRng, shuffleArray, type Rng } from './rng';
 import {
@@ -158,6 +163,11 @@ function startPlayerTurn(initialState: CombatState, rng: Rng): CombatState {
   return state;
 }
 
+export interface InitCombatOptions {
+  /** When true, pauses in DEPLOYMENT phase so the player can adjust formation before Turn 1 starts. */
+  startInDeployment?: boolean;
+}
+
 /**
  * Initializes a deterministic combat encounter from RunState and Encounter ID.
  */
@@ -165,6 +175,7 @@ export function initCombat(
   runState: RunState,
   encounterId: string,
   rng: Rng = createSeededRng(1),
+  options: InitCombatOptions = {},
 ): CombatState {
   const encounter = ENCOUNTER_BY_ID.get(encounterId);
   if (!encounter) {
@@ -244,7 +255,7 @@ export function initCombat(
     encounter_id: encounter.id,
     faction_id: runState.faction_id,
     turn: 1,
-    phase: 'PLAYER_TURN',
+    phase: options.startInDeployment ? 'DEPLOYMENT' : 'PLAYER_TURN',
     cp: runState.max_cp,
     max_cp: runState.max_cp,
     resources: { ...runState.resources },
@@ -266,12 +277,99 @@ export function initCombat(
     war_economy_triggered_this_turn: false,
     diesel_injector_used_this_turn: false,
     enemy_kill_log: [],
-    log: [`Combat started: ${encounter.name} (${encounter.id}).`],
+    log: [
+      options.startInDeployment
+        ? `Deployment phase: ${encounter.name} (${encounter.id}). Position caravan units before Turn 1.`
+        : `Combat started: ${encounter.name} (${encounter.id}).`,
+    ],
   };
 
   state = rollAllEnemyIntents(state, rng);
+  if (options.startInDeployment) {
+    return state;
+  }
   state = startPlayerTurn(state, rng);
   return state;
+}
+
+/**
+ * Freely moves or swaps an alive player unit anywhere on the 3x2 player grid
+ * during the pre-battle DEPLOYMENT phase, dynamically refreshing enemy flank telegraphs.
+ */
+export function repositionDeploymentUnit(
+  state: CombatState,
+  unitInstanceId: string,
+  destination: RelativeTileCoordinate,
+): CombatState {
+  if (state.phase !== 'DEPLOYMENT') {
+    throw new Error('Units can only be freely repositioned during DEPLOYMENT.');
+  }
+  if (!isInBounds(destination.lane, destination.row)) {
+    throw new Error('Destination tile is out of bounds.');
+  }
+
+  const mover = state.player_units.find(
+    (u) => u.instance_id === unitInstanceId && u.current_hull > 0,
+  );
+  if (!mover) {
+    throw new Error(`Alive player unit not found: ${unitInstanceId}`);
+  }
+
+  if (
+    mover.position.lane === destination.lane &&
+    mover.position.row === destination.row
+  ) {
+    return state;
+  }
+
+  const occupant = getPlayerUnitAt(state, destination.lane, destination.row);
+  const oldPos = { ...mover.position };
+  const newPos = {
+    side: 'PLAYER' as const,
+    lane: destination.lane,
+    row: destination.row,
+  };
+
+  const nextUnits = state.player_units.map((u) => {
+    if (u.instance_id === mover.instance_id) {
+      return { ...u, position: newPos };
+    }
+    if (occupant && u.instance_id === occupant.instance_id) {
+      return { ...u, position: oldPos };
+    }
+    return u;
+  });
+
+  const updated: CombatState = {
+    ...state,
+    player_units: nextUnits,
+    log: [
+      ...state.log,
+      occupant
+        ? `Deployment: swapped ${mover.unit_id} and ${occupant.unit_id}.`
+        : `Deployment: moved ${mover.unit_id} to (L${destination.lane},${destination.row === 0 ? 'F' : 'R'}).`,
+    ],
+  };
+
+  return refreshDynamicEnemyIntents(updated);
+}
+
+/**
+ * Confirms pre-battle unit placement and starts Turn 1 (applying Turn 1 relics/passives
+ * and drawing the opening hand).
+ */
+export function confirmDeployment(
+  state: CombatState,
+  rng: Rng = createSeededRng(1),
+): CombatState {
+  if (state.phase !== 'DEPLOYMENT') {
+    return state;
+  }
+  const refreshed = refreshDynamicEnemyIntents({
+    ...state,
+    log: [...state.log, 'Formation locked. Turn 1 begins!'],
+  });
+  return startPlayerTurn(refreshed, rng);
 }
 
 export function canPlayCard(

@@ -1,5 +1,115 @@
-import type { StatusEffectId, StatusEffectInstance } from '../../types';
+import type {
+  StatusDecayRule,
+  StatusEffectDefinition,
+  StatusEffectId,
+  StatusEffectInstance,
+} from '../../types';
 import type { CombatEnemyState, CombatState, CombatUnitState } from './types';
+
+export const STATUS_EFFECT_REGISTRY: Record<
+  StatusEffectId,
+  StatusEffectDefinition
+> = {
+  SHIELD: {
+    id: 'SHIELD',
+    name: 'Shield',
+    target: 'UNIT',
+    stacking: 'ADDITIVE',
+    decay: 'OWNER_TURN_START_CLEAR',
+    description: 'Absorbs incoming damage after Armor, before Hull.',
+  },
+  SUPPRESSED: {
+    id: 'SUPPRESSED',
+    name: 'Suppressed',
+    target: 'UNIT',
+    stacking: 'DURATION',
+    decay: 'OWNER_TURN_END_DECREMENT',
+    description: 'Outgoing attack damage reduced by 50% (rounded down).',
+  },
+  MARKED: {
+    id: 'MARKED',
+    name: 'Marked',
+    target: 'UNIT',
+    stacking: 'DURATION',
+    decay: 'OWNER_TURN_END_DECREMENT',
+    description: 'Incoming damage increased by 50% (rounded down).',
+  },
+  STUNNED: {
+    id: 'STUNNED',
+    name: 'Stunned',
+    target: 'UNIT',
+    stacking: 'DURATION',
+    decay: 'OWNER_TURN_END_DECREMENT',
+    description: 'Skips next intent / cannot be activated by cards.',
+  },
+  SHREDDED: {
+    id: 'SHREDDED',
+    name: 'Shredded',
+    target: 'UNIT',
+    stacking: 'ADDITIVE',
+    decay: 'PERSISTS_COMBAT',
+    description: 'Reduces effective Armor by stack count (minimum 0).',
+  },
+  SMOKE: {
+    id: 'SMOKE',
+    name: 'Smoke',
+    target: 'TILE',
+    stacking: 'DURATION',
+    decay: 'ROUND_END_DECREMENT',
+    description: 'Unit on this tile cannot be targeted by DIRECT fire.',
+  },
+  FORTIFIED: {
+    id: 'FORTIFIED',
+    name: 'Fortified',
+    target: 'UNIT',
+    stacking: 'DURATION',
+    decay: 'OWNER_TURN_START_DECREMENT',
+    description: 'Unit directly behind in ROW_REAR takes 0 AoE damage.',
+  },
+  OVERHEAT: {
+    id: 'OVERHEAT',
+    name: 'Overheat',
+    target: 'CARD',
+    stacking: 'NONE',
+    decay: 'EXHAUSTED_WHEN_PLAYED',
+    description:
+      'Status card. 1 CP: Exhaust. If unplayed in hand at turn end, deals 2 Hull damage to a random friendly VEHICLE.',
+  },
+  GRIDLOCK: {
+    id: 'GRIDLOCK',
+    name: 'Gridlock',
+    target: 'CARD',
+    stacking: 'NONE',
+    decay: 'EXHAUSTED_WHEN_PLAYED',
+    description:
+      'Status card. 1 CP: Exhaust. Prevents playing movement cards while in hand.',
+  },
+  EXHAUSTION: {
+    id: 'EXHAUSTION',
+    name: 'Exhaustion',
+    target: 'CARD',
+    stacking: 'NONE',
+    decay: 'PERSISTS_COMBAT',
+    description: 'Unplayable dead draw added when Supplies reach 0.',
+  },
+};
+
+export function formatStatusDecay(decay: StatusDecayRule): string {
+  switch (decay) {
+    case 'OWNER_TURN_START_CLEAR':
+      return "Clears at owner's turn start";
+    case 'OWNER_TURN_START_DECREMENT':
+      return "-1 at owner's turn start";
+    case 'OWNER_TURN_END_DECREMENT':
+      return "-1 at owner's turn end";
+    case 'ROUND_END_DECREMENT':
+      return '-1 at round end';
+    case 'PERSISTS_COMBAT':
+      return 'Persists for combat';
+    case 'EXHAUSTED_WHEN_PLAYED':
+      return 'Exhausted when played';
+  }
+}
 
 export type StatusHolder = Pick<CombatUnitState, 'status_effects'> & {
   unit_id?: string;

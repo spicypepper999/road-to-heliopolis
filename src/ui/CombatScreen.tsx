@@ -16,6 +16,7 @@ import {
 } from '../engine/combat';
 import { useGameStore } from '../store/useGameStore';
 import type { LaneIndex, RelativeTileCoordinate, RowIndex } from '../types';
+import { StatusBadge } from './StatusBadge';
 
 const LANES: readonly LaneIndex[] = [0, 1, 2];
 const LANE_LABELS = ['Left (L0)', 'Center (L1)', 'Right (L2)'];
@@ -48,12 +49,23 @@ export function CombatScreen() {
   const selectCard = useGameStore((s) => s.selectCard);
   const playSelectedCard = useGameStore((s) => s.playSelectedCard);
   const endCombatTurn = useGameStore((s) => s.endCombatTurn);
+  const repositionUnitInDeployment = useGameStore(
+    (s) => s.repositionUnitInDeployment,
+  );
+  const confirmCombatDeployment = useGameStore(
+    (s) => s.confirmCombatDeployment,
+  );
 
   const [selectedMoverId, setSelectedMoverId] = useState<string | null>(null);
+  const [selectedDeployUnitId, setSelectedDeployUnitId] = useState<
+    string | null
+  >(null);
 
   if (!combat) {
     return null;
   }
+
+  const isDeployment = combat.phase === 'DEPLOYMENT';
 
   const encounter = ENCOUNTER_BY_ID.get(combat.encounter_id);
   const selectedCardInst = selectedCardInstanceId
@@ -169,10 +181,31 @@ export function CombatScreen() {
   }
 
   function handlePlayerTileClick(lane: LaneIndex, row: RowIndex) {
-    if (!combat || !selectedCardDef) {
+    if (!combat) {
       return;
     }
     const occupant = getPlayerUnitAt(combat, lane, row);
+
+    // Pre-battle DEPLOYMENT phase: click a unit to pick it up, then click any tile to move or swap freely
+    if (isDeployment) {
+      if (!selectedDeployUnitId) {
+        if (occupant) {
+          setSelectedDeployUnitId(occupant.instance_id);
+        }
+        return;
+      }
+      if (occupant?.instance_id === selectedDeployUnitId) {
+        setSelectedDeployUnitId(null);
+        return;
+      }
+      repositionUnitInDeployment(selectedDeployUnitId, { lane, row });
+      setSelectedDeployUnitId(null);
+      return;
+    }
+
+    if (!selectedCardDef) {
+      return;
+    }
 
     if (isAllySingleTarget && occupant) {
       playSelectedCard({
@@ -271,17 +304,61 @@ export function CombatScreen() {
             )}
           </div>
 
-          <button
-            type="button"
-            data-testid="end-turn-btn"
-            disabled={combat.phase !== 'PLAYER_TURN'}
-            onClick={() => endCombatTurn()}
-            className="rounded-md bg-amber-600 px-4 py-1.5 text-sm font-bold text-stone-950 transition hover:bg-amber-500 disabled:opacity-40 cursor-pointer"
-          >
-            End Turn
-          </button>
+          {isDeployment ? (
+            <button
+              type="button"
+              data-testid="confirm-deployment-btn"
+              onClick={() => {
+                setSelectedDeployUnitId(null);
+                confirmCombatDeployment();
+              }}
+              className="rounded-md bg-emerald-500 px-4 py-1.5 text-sm font-bold text-stone-950 transition hover:bg-emerald-400 cursor-pointer"
+            >
+              Start Battle
+            </button>
+          ) : (
+            <button
+              type="button"
+              data-testid="end-turn-btn"
+              disabled={combat.phase !== 'PLAYER_TURN'}
+              onClick={() => endCombatTurn()}
+              className="rounded-md bg-amber-600 px-4 py-1.5 text-sm font-bold text-stone-950 transition hover:bg-amber-500 disabled:opacity-40 cursor-pointer"
+            >
+              End Turn
+            </button>
+          )}
         </div>
       </section>
+
+      {/* Deployment Phase Banner */}
+      {isDeployment && (
+        <div
+          data-testid="deployment-banner"
+          className="flex flex-wrap items-center justify-between gap-2 rounded border border-emerald-500/60 bg-emerald-950/30 px-3 py-2 text-xs text-emerald-200"
+        >
+          <span>
+            <strong>Unit Placement Phase:</strong>{' '}
+            {selectedDeployUnitId
+              ? `Click any Player tile to move or swap ${
+                  UNIT_BY_ID.get(
+                    combat.player_units.find(
+                      (u) => u.instance_id === selectedDeployUnitId,
+                    )?.unit_id ?? '',
+                  )?.name ?? 'unit'
+                }.`
+              : 'Inspect enemy intents above, then click any caravan unit and any Player tile to adjust your formation freely before Turn 1.'}
+          </span>
+          {selectedDeployUnitId && (
+            <button
+              type="button"
+              onClick={() => setSelectedDeployUnitId(null)}
+              className="rounded border border-emerald-700 px-2 py-0.5 text-[11px] hover:bg-emerald-900/50 cursor-pointer"
+            >
+              Cancel Selection
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Active Targeting Hint */}
       {selectedCardDef && (
@@ -383,9 +460,11 @@ export function CombatScreen() {
                             ARM {enemy.armor}
                           </span>
                           {enemy.shield > 0 && (
-                            <span className="rounded bg-sky-900/70 px-1.5 py-0.5 text-sky-200">
-                              SHD {enemy.shield}
-                            </span>
+                            <StatusBadge
+                              statusId="SHIELD"
+                              value={enemy.shield}
+                              labelOverride={`SHD ${enemy.shield}`}
+                            />
                           )}
                         </div>
                         <div className="rounded border border-rose-800/70 bg-rose-950/60 px-1.5 py-0.5 font-mono text-[10px] text-rose-200">
@@ -394,12 +473,11 @@ export function CombatScreen() {
                         {enemy.status_effects.length > 0 && (
                           <div className="flex flex-wrap gap-1">
                             {enemy.status_effects.map((st) => (
-                              <span
+                              <StatusBadge
                                 key={st.id}
-                                className="rounded bg-purple-950 px-1 text-[10px] font-mono text-purple-200"
-                              >
-                                {st.id} ({st.stacks})
-                              </span>
+                                statusId={st.id}
+                                value={st.stacks}
+                              />
                             ))}
                           </div>
                         )}
@@ -475,6 +553,15 @@ export function CombatScreen() {
                   (!unit ||
                     selectedCardDef?.effects.some((e) => e.type === 'SWAP'));
 
+                const isDeploySelected =
+                  isDeployment &&
+                  unit !== null &&
+                  unit.instance_id === selectedDeployUnitId;
+                const isDeployTarget =
+                  isDeployment && selectedDeployUnitId !== null && !isDeploySelected;
+                const isDeployClickable =
+                  isDeployment && (unit !== null || selectedDeployUnitId !== null);
+
                 const isHighlighted =
                   canMoveHere ||
                   (isAllySingleTarget && unit !== null) ||
@@ -487,11 +574,17 @@ export function CombatScreen() {
                     data-testid={`player-tile-${lane}-${row}`}
                     onClick={() => handlePlayerTileClick(lane, row)}
                     className={`min-h-[104px] rounded-md border p-2 text-left transition ${
-                      isHighlighted
-                        ? 'border-amber-400 bg-amber-950/30 ring-1 ring-amber-400/60 cursor-pointer'
-                        : row === ROW_FRONT
-                          ? 'border-sky-900/70 bg-stone-950/80'
-                          : 'border-stone-800 bg-stone-950/60'
+                      isDeploySelected
+                        ? 'border-emerald-400 bg-emerald-950/40 ring-2 ring-emerald-400/80 cursor-pointer'
+                        : isDeployTarget
+                          ? 'border-emerald-500/70 bg-emerald-950/20 hover:border-emerald-400 hover:bg-emerald-950/40 cursor-pointer'
+                          : isDeployClickable
+                            ? 'border-sky-700/80 bg-stone-950/80 hover:border-emerald-400 cursor-pointer'
+                            : isHighlighted
+                              ? 'border-amber-400 bg-amber-950/30 ring-1 ring-amber-400/60 cursor-pointer'
+                              : row === ROW_FRONT
+                                ? 'border-sky-900/70 bg-stone-950/80'
+                                : 'border-stone-800 bg-stone-950/60'
                     }`}
                   >
                     <div className="flex items-center justify-between font-mono text-[10px] text-stone-500">
@@ -499,11 +592,7 @@ export function CombatScreen() {
                         {LANE_LABELS[lane]} ·{' '}
                         {row === ROW_FRONT ? 'FRONT ▲' : 'REAR'}
                       </span>
-                      {smoked && (
-                        <span className="rounded bg-stone-700 px-1 text-stone-200">
-                          SMOKE
-                        </span>
-                      )}
+                      {smoked && <StatusBadge statusId="SMOKE" />}
                     </div>
 
                     {unit && def ? (
@@ -519,9 +608,11 @@ export function CombatScreen() {
                           <span className="rounded bg-stone-800 px-1.5 py-0.5 text-stone-200">
                             ARM {unit.armor}
                           </span>
-                          <span className="rounded bg-sky-900/70 px-1.5 py-0.5 text-sky-200">
-                            SHD {unit.shield}
-                          </span>
+                          <StatusBadge
+                            statusId="SHIELD"
+                            value={unit.shield}
+                            labelOverride={`SHD ${unit.shield}`}
+                          />
                           {unit.cargo_assigned > 0 && (
                             <span className="rounded bg-amber-900/60 px-1.5 py-0.5 text-amber-200">
                               CRG {unit.cargo_assigned}
@@ -531,19 +622,18 @@ export function CombatScreen() {
                         {unit.status_effects.length > 0 && (
                           <div className="flex flex-wrap gap-1">
                             {unit.status_effects.map((st) => (
-                              <span
+                              <StatusBadge
                                 key={st.id}
-                                className="rounded bg-purple-950 px-1 text-[10px] font-mono text-purple-200"
-                              >
-                                {st.id} ({st.stacks})
-                              </span>
+                                statusId={st.id}
+                                value={st.stacks}
+                              />
                             ))}
                           </div>
                         )}
                       </div>
                     ) : (
                       <div className="mt-5 text-center font-mono text-[11px] text-stone-600">
-                        Empty Tile
+                        {isDeployTarget ? 'Click to Place Here' : 'Empty Tile'}
                       </div>
                     )}
                   </button>
@@ -567,8 +657,14 @@ export function CombatScreen() {
           </div>
         </div>
 
-        <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-          {combat.hand.map((cardInst) => {
+        {isDeployment ? (
+          <div className="rounded border border-stone-800 bg-stone-950/60 p-4 text-center text-xs text-stone-400">
+            Confirm your unit placement (click <strong>Start Battle</strong>) to
+            draw your Turn 1 opening hand.
+          </div>
+        ) : (
+          <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+            {combat.hand.map((cardInst) => {
             const def = CARD_BY_ID.get(cardInst.card_id);
             if (!def) {
               return null;
@@ -628,7 +724,8 @@ export function CombatScreen() {
               </button>
             );
           })}
-        </div>
+          </div>
+        )}
       </section>
 
       {/* Compact Combat Log */}
