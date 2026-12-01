@@ -26,17 +26,26 @@ export interface CombatUnitState extends UnitInstance {
   has_fired_this_combat: boolean;
 }
 
+export interface DirectTargetResolution {
+  targetCoord: RelativeTileCoordinate | null;
+  isFlanking: boolean;
+}
+
 export interface TelegraphedLaneWeapon {
   lane: LaneIndex;
   action: EnemyIntentAction;
   locked_target?: RelativeTileCoordinate;
   locked_targets?: RelativeTileCoordinate[];
+  preview_target?: RelativeTileCoordinate | null;
+  isFlanking?: boolean;
 }
 
 export interface EnemyIntentState {
   action: EnemyIntentAction;
   locked_target?: RelativeTileCoordinate;
   locked_targets?: RelativeTileCoordinate[];
+  preview_target?: RelativeTileCoordinate | null;
+  isFlanking?: boolean;
   lane_weapons?: TelegraphedLaneWeapon[];
 }
 

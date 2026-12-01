@@ -55,8 +55,13 @@ Both Player and Enemy sides use a 3x2 matrix:
 * **Tile Coordinate:** `(side, lane, row)`
 
 ### 3.2 Targeting & Line of Sight (LoS)
-* **`DIRECT_SAME_LANE`**: Targets `(opposite_side, current_lane, ROW_FRONT)`. If `ROW_FRONT` is empty, automatically targets `(opposite_side, current_lane, ROW_REAR)`. If both are empty, the attack cannot be played (or deals 0 damage if triggered automatically).
-* **`DIRECT_ADJACENT_LANE`**: Same as `DIRECT_SAME_LANE`, but may target `current_lane`, `current_lane - 1`, or `current_lane + 1`. Still blocked by `ROW_FRONT` in the targeted lane.
+* **`DIRECT_SAME_LANE`**: Targets `(opposite_side, current_lane, ROW_FRONT)`. If `ROW_FRONT` is empty, automatically targets `(opposite_side, current_lane, ROW_REAR)`.
+  * **Enfilade (Flank) Shot:** If both `ROW_FRONT` and `ROW_REAR` in the opposing `current_lane` are empty, the attack becomes an **Enfilade (Flank) Shot** (applied symmetrically to both Player and Enemy units):
+    * Redirects to the nearest occupied opposing lane (distance `1` before distance `2`).
+    * **Equidistant Tie-Breaker:** When the Center lane (`1`) is empty while both Left (`0`) and Right (`2`) are occupied, prefer the lane containing a `SUPPLY` unit; if neither or both contain a `SUPPLY` unit, prefer the lower lane index (`0`).
+    * Bypasses `ROW_FRONT` Hard Cover and targets `ROW_REAR` directly in the redirected lane. If `ROW_REAR` is empty, fall back to `ROW_FRONT`.
+    * **`SMOKE` Interaction:** If the targeted `ROW_REAR` tile has `SMOKE`, the direct flank shot cannot target it and falls back to `ROW_FRONT` (or deals `0` damage / cannot target if `ROW_FRONT` is also empty or covered by `SMOKE`).
+* **`DIRECT_ADJACENT_LANE`**: Same as non-flanking `DIRECT_SAME_LANE`, but may target `current_lane`, `current_lane - 1`, or `current_lane + 1`. Still blocked by `ROW_FRONT` in the targeted lane.
 * **`INDIRECT_ANY`**: Ignores `ROW_FRONT` cover. Can target any of the 6 enemy tiles.
 * **`INDIRECT_AOE_CROSS`**: Targets any tile `(L, R)` and also hits orthogonally adjacent tiles `(L±1, R)` and `(L, R±1)` within grid bounds.
 * **`SELF` / `ALLY_ANY` / `ALLY_ADJACENT`**: Targets friendly units on the player grid.

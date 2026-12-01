@@ -1,4 +1,4 @@
-import { UNIT_BY_ID } from '../../data';
+import { ENEMY_BY_ID, UNIT_BY_ID } from '../../data';
 import type {
   GridSide,
   LaneIndex,
@@ -11,6 +11,7 @@ import type {
   CombatEnemyState,
   CombatState,
   CombatUnitState,
+  DirectTargetResolution,
 } from './types';
 
 export const ROW_FRONT: RowIndex = 0;
@@ -127,6 +128,117 @@ export function resolveDirectLaneTarget(
   return null;
 }
 
+function laneHasSupplyUnit(
+  state: CombatState,
+  targetSide: GridSide,
+  lane: LaneIndex,
+): boolean {
+  for (const row of [ROW_FRONT, ROW_REAR] as const) {
+    if (targetSide === 'PLAYER') {
+      const unit = getPlayerUnitAt(state, lane, row);
+      if (unit && UNIT_BY_ID.get(unit.unit_id)?.tags.includes('SUPPLY')) {
+        return true;
+      }
+    } else {
+      const enemy = getEnemyUnitAt(state, lane, row);
+      if (enemy && ENEMY_BY_ID.get(enemy.enemy_id)?.tags.includes('SUPPLY')) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function isLaneOccupied(
+  state: CombatState,
+  targetSide: GridSide,
+  lane: LaneIndex,
+): boolean {
+  if (targetSide === 'PLAYER') {
+    return (
+      getPlayerUnitAt(state, lane, ROW_FRONT) !== null ||
+      getPlayerUnitAt(state, lane, ROW_REAR) !== null
+    );
+  }
+  return (
+    getEnemyUnitAt(state, lane, ROW_FRONT) !== null ||
+    getEnemyUnitAt(state, lane, ROW_REAR) !== null
+  );
+}
+
+/**
+ * Resolves DIRECT_SAME_LANE targeting with the Enfilade (Flank) Shot rule:
+ * 1. If the opposing `lane` has any living unit, targets ROW_FRONT (or ROW_REAR if ROW_FRONT is empty),
+ *    respecting SMOKE, with `isFlanking: false`.
+ * 2. If BOTH ROW_FRONT and ROW_REAR in the opposing `lane` are empty, redirects as an Enfilade (Flank) Shot:
+ *    - Nearest occupied opposing lane (distance 1 before distance 2).
+ *    - Equidistant tie-breaker (Center empty, Left & Right occupied): prefer lane with a SUPPLY unit,
+ *      otherwise prefer lower lane index (0).
+ *    - Bypasses ROW_FRONT cover to target ROW_REAR directly; if ROW_REAR is empty or has SMOKE,
+ *      falls back to ROW_FRONT (or null if ROW_FRONT is also empty/smoked).
+ */
+export function resolveDirectSameLaneTarget(
+  state: CombatState,
+  targetSide: GridSide,
+  lane: LaneIndex,
+): DirectTargetResolution {
+  if (isLaneOccupied(state, targetSide, lane)) {
+    return {
+      targetCoord: resolveDirectLaneTarget(state, targetSide, lane),
+      isFlanking: false,
+    };
+  }
+
+  // Both tiles in opposing `lane` are empty -> Enfilade (Flank) Shot
+  const occupiedLanes = ([0, 1, 2] as const).filter(
+    (candidate) => candidate !== lane && isLaneOccupied(state, targetSide, candidate),
+  );
+
+  if (occupiedLanes.length === 0) {
+    return { targetCoord: null, isFlanking: false };
+  }
+
+  const sortedLanes = [...occupiedLanes].sort((a, b) => {
+    const distDiff = Math.abs(a - lane) - Math.abs(b - lane);
+    if (distDiff !== 0) {
+      return distDiff;
+    }
+    const aHasSupply = laneHasSupplyUnit(state, targetSide, a) ? 1 : 0;
+    const bHasSupply = laneHasSupplyUnit(state, targetSide, b) ? 1 : 0;
+    if (aHasSupply !== bHasSupply) {
+      return bHasSupply - aHasSupply;
+    }
+    return a - b;
+  });
+
+  const targetLane = sortedLanes[0]!;
+  const rearUnit =
+    targetSide === 'ENEMY'
+      ? getEnemyUnitAt(state, targetLane, ROW_REAR)
+      : getPlayerUnitAt(state, targetLane, ROW_REAR);
+
+  if (rearUnit && !hasSmokeOnTile(state, targetSide, targetLane, ROW_REAR)) {
+    return {
+      targetCoord: { lane: targetLane, row: ROW_REAR },
+      isFlanking: true,
+    };
+  }
+
+  const frontUnit =
+    targetSide === 'ENEMY'
+      ? getEnemyUnitAt(state, targetLane, ROW_FRONT)
+      : getPlayerUnitAt(state, targetLane, ROW_FRONT);
+
+  if (frontUnit && !hasSmokeOnTile(state, targetSide, targetLane, ROW_FRONT)) {
+    return {
+      targetCoord: { lane: targetLane, row: ROW_FRONT },
+      isFlanking: true,
+    };
+  }
+
+  return { targetCoord: null, isFlanking: true };
+}
+
 export function getCrossTiles(
   center: RelativeTileCoordinate,
 ): RelativeTileCoordinate[] {
@@ -166,8 +278,8 @@ export function getValidEnemyTargets(
 ): RelativeTileCoordinate[] {
   switch (targeting) {
     case 'DIRECT_SAME_LANE': {
-      const resolved = resolveDirectLaneTarget(state, 'ENEMY', sourceLane);
-      return resolved ? [resolved] : [];
+      const resolved = resolveDirectSameLaneTarget(state, 'ENEMY', sourceLane);
+      return resolved.targetCoord ? [resolved.targetCoord] : [];
     }
     case 'DIRECT_ADJACENT_LANE': {
       const targets: RelativeTileCoordinate[] = [];

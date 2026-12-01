@@ -18,6 +18,7 @@ import {
   getEnemyUnitAt,
   getPlayerUnitAt,
   resolveDirectLaneTarget,
+  resolveDirectSameLaneTarget,
   ROW_FRONT,
   ROW_REAR,
 } from './grid';
@@ -101,8 +102,17 @@ export function rollIntentForEnemy(
       const lane = (action.lane_weapon ?? enemy.position.lane) as LaneIndex;
       let lockedTarget: RelativeTileCoordinate | undefined;
       let lockedTargets: RelativeTileCoordinate[] | undefined;
+      let previewTarget: RelativeTileCoordinate | null | undefined;
+      let isFlanking = false;
 
-      if (action.telegraphed) {
+      if (action.targeting === 'DIRECT_SAME_LANE') {
+        const directRes = resolveDirectSameLaneTarget(state, 'PLAYER', lane);
+        previewTarget = directRes.targetCoord;
+        isFlanking = directRes.isFlanking;
+        if (action.telegraphed) {
+          lockedTarget = directRes.targetCoord ?? { lane, row: ROW_FRONT };
+        }
+      } else if (action.telegraphed) {
         lockedTarget =
           resolveDirectLaneTarget(state, 'PLAYER', lane) ?? {
             lane,
@@ -122,6 +132,8 @@ export function rollIntentForEnemy(
         action,
         locked_target: lockedTarget,
         locked_targets: lockedTargets,
+        preview_target: previewTarget,
+        isFlanking,
       };
     });
 
@@ -149,8 +161,24 @@ export function rollIntentForEnemy(
 
   let lockedTarget: RelativeTileCoordinate | undefined;
   let lockedTargets: RelativeTileCoordinate[] | undefined;
+  let previewTarget: RelativeTileCoordinate | null | undefined;
+  let isFlanking = false;
 
-  if (selectedAction.telegraphed) {
+  if (selectedAction.targeting === 'DIRECT_SAME_LANE') {
+    const directRes = resolveDirectSameLaneTarget(
+      state,
+      'PLAYER',
+      enemy.position.lane,
+    );
+    previewTarget = directRes.targetCoord;
+    isFlanking = directRes.isFlanking;
+    if (selectedAction.telegraphed) {
+      lockedTarget = directRes.targetCoord ?? {
+        lane: enemy.position.lane,
+        row: ROW_FRONT,
+      };
+    }
+  } else if (selectedAction.telegraphed) {
     if (selectedAction.targeting === 'INDIRECT_AOE_CROSS') {
       const center: RelativeTileCoordinate = { lane: 1, row: ROW_FRONT };
       lockedTarget = center;
@@ -170,6 +198,78 @@ export function rollIntentForEnemy(
     action: selectedAction,
     locked_target: lockedTarget,
     locked_targets: lockedTargets,
+    preview_target: previewTarget,
+    isFlanking,
+  };
+}
+
+/**
+ * Dynamically re-evaluates DIRECT_SAME_LANE enemy intents whenever board occupancy
+ * or SMOKE changes (e.g., player moves into or vacates a lane).
+ */
+export function refreshDynamicEnemyIntents(state: CombatState): CombatState {
+  const nextEnemies = state.enemy_units.map((enemy) => {
+    if (enemy.current_hull <= 0 || !enemy.current_intent) {
+      return enemy;
+    }
+
+    const intent = enemy.current_intent;
+    if (intent.lane_weapons && intent.lane_weapons.length > 0) {
+      const updatedWeapons = intent.lane_weapons.map((weapon) => {
+        if (weapon.action.targeting !== 'DIRECT_SAME_LANE') {
+          return weapon;
+        }
+        const resolved = resolveDirectSameLaneTarget(
+          state,
+          'PLAYER',
+          weapon.lane,
+        );
+        return {
+          ...weapon,
+          preview_target: resolved.targetCoord,
+          isFlanking: resolved.isFlanking,
+          locked_target: weapon.action.telegraphed
+            ? (resolved.targetCoord ?? { lane: weapon.lane, row: ROW_FRONT })
+            : weapon.locked_target,
+        };
+      });
+      return {
+        ...enemy,
+        current_intent: {
+          ...intent,
+          lane_weapons: updatedWeapons,
+        },
+      };
+    }
+
+    if (intent.action.targeting !== 'DIRECT_SAME_LANE') {
+      return enemy;
+    }
+
+    const resolved = resolveDirectSameLaneTarget(
+      state,
+      'PLAYER',
+      enemy.position.lane,
+    );
+    return {
+      ...enemy,
+      current_intent: {
+        ...intent,
+        preview_target: resolved.targetCoord,
+        isFlanking: resolved.isFlanking,
+        locked_target: intent.action.telegraphed
+          ? (resolved.targetCoord ?? {
+              lane: enemy.position.lane,
+              row: ROW_FRONT,
+            })
+          : intent.locked_target,
+      },
+    };
+  });
+
+  return {
+    ...state,
+    enemy_units: nextEnemies,
   };
 }
 
@@ -306,20 +406,35 @@ function resolveEnemySingleAction(
       for (const tile of lockedTargets) {
         hitTile(tile, action.damage, isAoe);
       }
-    } else if (action.telegraphed && lockedTarget) {
-      hitTile(lockedTarget, action.damage, false);
     } else if (action.targeting === 'DIRECT_SAME_LANE') {
-      const targetTile = resolveDirectLaneTarget(state, 'PLAYER', activeLane);
-      if (targetTile) {
-        hitTile(targetTile, action.damage, false);
-        if (action.rear_splash_damage && targetTile.row === ROW_FRONT) {
+      // Always dynamically re-evaluate DIRECT_SAME_LANE at resolution time
+      // so moving into/out of a lane before enemy turn plugs or opens Enfilade Flank Shots.
+      const resolved = resolveDirectSameLaneTarget(state, 'PLAYER', activeLane);
+      if (resolved.targetCoord) {
+        if (resolved.isFlanking) {
+          state = {
+            ...state,
+            log: [
+              ...state.log,
+              `${enemy.enemy_id} executed an Enfilade Flank Shot -> (${resolved.targetCoord.lane},${resolved.targetCoord.row})!`,
+            ],
+          };
+        }
+        hitTile(resolved.targetCoord, action.damage, false);
+        if (
+          action.rear_splash_damage &&
+          !resolved.isFlanking &&
+          resolved.targetCoord.row === ROW_FRONT
+        ) {
           hitTile(
-            { lane: targetTile.lane, row: ROW_REAR },
+            { lane: resolved.targetCoord.lane, row: ROW_REAR },
             action.rear_splash_damage,
             true,
           );
         }
       }
+    } else if (action.telegraphed && lockedTarget) {
+      hitTile(lockedTarget, action.damage, false);
     } else if (action.targeting === 'DIRECT_ADJACENT_LANE') {
       // Prioritize same lane, then adjacent lanes with a valid direct target.
       const candidateLanes: LaneIndex[] = [

@@ -7,7 +7,11 @@ import {
 import type { RunState, UnitTag } from '../../types';
 import { drawCards, resolvePlayCard, validatePlayCard } from './cardResolver';
 import { applyDamageToPlayerUnit } from './damagePipeline';
-import { executeEnemyTurn, rollAllEnemyIntents } from './enemyAi';
+import {
+  executeEnemyTurn,
+  refreshDynamicEnemyIntents,
+  rollAllEnemyIntents,
+} from './enemyAi';
 import { getAliveEnemyUnits, getAlivePlayerUnits } from './grid';
 import { shouldShuffleRigidDoctrineGridlock } from './passives';
 import { createSeededRng, shuffleArray, type Rng } from './rng';
@@ -302,7 +306,7 @@ export function playCard(
     throw new Error(check.reason ?? 'Invalid card play.');
   }
   const nextState = resolvePlayCard(state, cardInstanceId, options, rng);
-  return checkCombatOutcome(nextState);
+  return checkCombatOutcome(refreshDynamicEnemyIntents(nextState));
 }
 
 export function endPlayerTurn(

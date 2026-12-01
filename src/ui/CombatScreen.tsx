@@ -8,6 +8,7 @@ import {
   hasSmokeOnTile,
   isMovementCard,
   isOrthogonallyAdjacent,
+  resolveDirectSameLaneTarget,
   ROW_FRONT,
   ROW_REAR,
   type CombatEnemyState,
@@ -96,6 +97,14 @@ export function CombatScreen() {
           defaultSourceUnit ? defaultSourceUnit.position.lane : 1,
         )
       : [];
+
+  const isPlayerFlankShot =
+    selectedCardDef?.targeting === 'DIRECT_SAME_LANE' &&
+    resolveDirectSameLaneTarget(
+      combat,
+      'ENEMY',
+      defaultSourceUnit ? defaultSourceUnit.position.lane : 1,
+    ).isFlanking;
 
   const isMoveMode = selectedCardDef !== null && isMovementCard(selectedCardDef);
   const activeMover: CombatUnitState | null = isMoveMode
@@ -211,9 +220,13 @@ export function CombatScreen() {
     if (intent.action.status_id) {
       parts.push(intent.action.status_id);
     }
-    if (intent.locked_target) {
+    if (intent.isFlanking && intent.preview_target) {
       parts.push(
-        `→ (${intent.locked_target.lane},${intent.locked_target.row === 0 ? 'F' : 'R'})`,
+        `FLANK → (L${intent.preview_target.lane},${intent.preview_target.row === 0 ? 'F' : 'R'})`,
+      );
+    } else if (intent.locked_target) {
+      parts.push(
+        `→ (L${intent.locked_target.lane},${intent.locked_target.row === 0 ? 'F' : 'R'})`,
       );
     }
     return parts.join(' · ') || intent.action.description;
@@ -351,7 +364,7 @@ export function CombatScreen() {
                       </span>
                       {isTargetable && (
                         <span className="rounded bg-amber-500 px-1 font-bold text-stone-950">
-                          TARGET
+                          {isPlayerFlankShot ? 'FLANK' : 'TARGET'}
                         </span>
                       )}
                     </div>
