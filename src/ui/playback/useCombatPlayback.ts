@@ -136,7 +136,7 @@ export function useCombatPlayback(): CombatPlaybackController {
             id: `${id}_hull`,
             side: event.targetSide,
             coord: event.coord,
-            text: `-${event.hullDamage} HULL`,
+            text: `-${event.hullDamage} HEALTH`,
             tone: 'hull',
           });
         }

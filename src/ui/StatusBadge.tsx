@@ -9,6 +9,7 @@ interface StatusBadgeProps {
   value?: number;
   labelOverride?: string;
   className?: string;
+  tooltipAlign?: 'left' | 'right';
 }
 
 export function StatusBadge({
@@ -16,6 +17,7 @@ export function StatusBadge({
   value,
   labelOverride,
   className,
+  tooltipAlign = 'left',
 }: StatusBadgeProps) {
   const def = STATUS_EFFECT_REGISTRY[statusId];
   const decayText = formatStatusDecay(def.decay);
@@ -48,7 +50,9 @@ export function StatusBadge({
       <span
         role="tooltip"
         data-testid={`status-tooltip-${statusId}`}
-        className="pointer-events-none invisible absolute bottom-full left-0 z-50 mb-1.5 w-56 rounded-md border border-amber-700/70 bg-stone-950 p-2 text-left font-sans text-[11px] leading-snug text-stone-200 opacity-0 shadow-2xl transition-opacity group-hover:visible group-hover:opacity-100"
+        className={`pointer-events-none invisible absolute bottom-full z-50 mb-1.5 w-56 rounded-md border border-amber-700/70 bg-stone-950 p-2 text-left font-sans text-[11px] leading-snug text-stone-200 opacity-0 shadow-2xl transition-opacity group-hover:visible group-hover:opacity-100 ${
+          tooltipAlign === 'right' ? 'right-0' : 'left-0'
+        }`}
       >
         <span className="block font-bold text-amber-300">
           {def.name}

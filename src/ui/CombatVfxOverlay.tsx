@@ -114,12 +114,12 @@ export function CombatVfxOverlay({
           }
 
           if (fx.kind === 'flank_arc') {
-            // Sweeping Enfilade Flank Shot arc curving horizontally around ROW_FRONT into ROW_REAR
-            const ctrlX =
-              start.x < end.x
-                ? Math.min(start.x, end.x) - 55
-                : Math.max(start.x, end.x) + 55;
-            const ctrlY = (start.y + end.y) / 2;
+            // Sweeping Enfilade Flank Shot arc curving vertically around ROW_FRONT into ROW_REAR
+            const ctrlX = (start.x + end.x) / 2;
+            const ctrlY =
+              start.y <= end.y
+                ? Math.min(start.y, end.y) - 55
+                : Math.max(start.y, end.y) + 55;
             const d = `M ${start.x} ${start.y} Q ${ctrlX} ${ctrlY} ${end.x} ${end.y}`;
             return (
               <g key={fx.id} filter="url(#vfx-glow)">

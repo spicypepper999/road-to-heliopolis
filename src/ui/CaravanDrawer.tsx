@@ -223,10 +223,10 @@ export function CaravanDrawer({
                         </span>
                       </div>
 
-                      {/* Hull bar */}
+                      {/* Health bar */}
                       <div className="space-y-0.5">
                         <div className="flex justify-between font-mono text-[11px] text-stone-300">
-                          <span>HULL</span>
+                          <span>HEALTH</span>
                           <span>
                             {unit.current_hull}/{unit.max_hull}
                           </span>

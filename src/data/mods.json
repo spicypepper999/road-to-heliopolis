@@ -44,7 +44,7 @@
     "name": "Reinforced Bed",
     "scrap_cost": 50,
     "allowed_tags": ["SUPPLY"],
-    "description": "Cargo damage threshold lowered from 50% Hull to 25% Hull.",
+    "description": "Cargo damage threshold lowered from 50% Health to 25% Health.",
     "cargo_threshold_ratio": 0.25
   }
 ]

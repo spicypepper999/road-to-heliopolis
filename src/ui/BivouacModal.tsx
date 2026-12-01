@@ -33,7 +33,7 @@ export function BivouacModal() {
             className="w-full rounded border border-stone-700 bg-stone-950 p-3 text-left text-sm hover:border-emerald-500 cursor-pointer"
           >
             <strong className="text-stone-100">(A) Repair All Vehicles</strong>
-            <p className="text-xs text-stone-400">+8 Hull to every alive VEHICLE.</p>
+            <p className="text-xs text-stone-400">+8 Health to every alive VEHICLE.</p>
           </button>
 
           <button
@@ -43,7 +43,7 @@ export function BivouacModal() {
           >
             <strong className="text-stone-100">(B) Rest &amp; Tend Crew</strong>
             <p className="text-xs text-stone-400">
-              +8 Hull to every alive INFANTRY / CREW unit.
+              +8 Health to every alive INFANTRY / CREW unit.
             </p>
           </button>
 

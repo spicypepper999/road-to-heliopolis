@@ -113,7 +113,7 @@ export function SettlementModal() {
             {/* Field Repairs */}
             <div className="space-y-1.5">
               <h3 className="text-xs font-bold uppercase text-stone-400">
-                Field Repairs ({SETTLEMENT_REPAIR_SCRAP_PER_2_HULL} Scrap / 2 Hull)
+                Field Repairs ({SETTLEMENT_REPAIR_SCRAP_PER_2_HULL} Scrap / 2 Health)
               </h3>
               <div className="grid gap-2 sm:grid-cols-2">
                 {run.roster.map((unit) => {
@@ -130,7 +130,7 @@ export function SettlementModal() {
                     >
                       <span>{def?.name ?? unit.unit_id}</span>
                       <span className="font-mono text-stone-300">
-                        {unit.current_hull}/{unit.max_hull} HP (+2)
+                        {unit.current_hull}/{unit.max_hull} Health (+2)
                       </span>
                     </button>
                   );

@@ -31,15 +31,15 @@ import { StatusBadge } from './StatusBadge';
 import { UnitSprite } from './UnitSprite';
 
 const LANES: readonly LaneIndex[] = [0, 1, 2];
-const LANE_LABELS = ['Left (L0)', 'Center (L1)', 'Right (L2)'];
+const LANE_LABELS = ['Top (L0)', 'Center (L1)', 'Bottom (L2)'];
 const PLAYBACK_SPEEDS: readonly PlaybackSpeed[] = ['1x', '2x', 'INSTANT'];
 
-function HullBar({ current, max }: { current: number; max: number }) {
+function HealthBar({ current, max }: { current: number; max: number }) {
   const pct = max > 0 ? Math.max(0, Math.min(100, (current / max) * 100)) : 0;
   return (
     <div className="space-y-0.5">
       <div className="flex justify-between font-mono text-[10px] text-stone-300">
-        <span>HULL</span>
+        <span>HEALTH</span>
         <span>
           {current}/{max}
         </span>
@@ -326,7 +326,7 @@ export function CombatScreen() {
   }
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-4 space-y-3">
+    <main className="mx-auto max-w-7xl px-4 py-4 space-y-3">
       {/* Combat HUD Strip */}
       <section className="panel-metal flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-900/50 p-3">
         <div>
@@ -447,7 +447,7 @@ export function CombatScreen() {
                     )?.unit_id ?? '',
                   )?.name ?? 'unit'
                 }.`
-              : 'Inspect enemy intents above, then click any caravan unit and any Player tile to adjust your formation freely before Turn 1.'}
+              : 'Inspect enemy intents on the right, then click any caravan unit and any Player tile to adjust your formation freely before Turn 1.'}
           </span>
           {selectedDeployUnitId && (
             <button
@@ -489,12 +489,12 @@ export function CombatScreen() {
         </div>
       )}
 
-      {/* Vertically Aligned 3-Lane Battlefield + Non-Interactive SVG VFX Overlay */}
+      {/* Horizontally Aligned 3-Lane Battlefield (Player Left, Enemy Right) + Non-Interactive SVG VFX Overlay */}
       <section
         ref={battlefieldRef}
-        data-testid="vertical-battlefield"
-        className="relative space-y-2.5"
-        aria-label="Vertically Aligned 3x2 Battlefield"
+        data-testid="horizontal-battlefield"
+        className="relative grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-2.5"
+        aria-label="Horizontally Aligned 3x2 Battlefield"
       >
         <CombatVfxOverlay
           containerRef={battlefieldRef}
@@ -502,323 +502,348 @@ export function CombatScreen() {
           popups={playback.popups}
         />
 
-        {/* TOP: Enemy Grid (ROW_REAR on top, ROW_FRONT facing DOWN toward Player) */}
-        <div
-          data-testid="enemy-grid"
-          className="panel-metal rounded-lg border border-rose-900/60 p-3 space-y-2"
-        >
-          <div className="flex items-center justify-between">
-            <h3 className="stencil-heading text-xs font-bold text-rose-300">
-              Hostile Formation (Top)
-            </h3>
-            <span className="font-mono text-[10px] text-stone-400">
-              Top: ROW_REAR · Bottom: ROW_FRONT (Facing Down ▼)
-            </span>
-          </div>
-
-          {[ROW_REAR, ROW_FRONT].map((row) => (
-            <div
-              key={row}
-              data-testid={`enemy-row-${row}`}
-              className="grid grid-cols-3 gap-2"
-            >
-              {LANES.map((lane) => {
-                const enemy = getEnemyUnitAt(combat, lane, row);
-                const def = enemy ? ENEMY_BY_ID.get(enemy.enemy_id) : null;
-                const isTargetable = validEnemyTargets.some(
-                  (t) => t.lane === lane && t.row === row,
-                );
-                const isHit =
-                  enemy !== null && playback.hitUnitIds.includes(enemy.instance_id);
-                const previewDmg =
-                  isTargetable && activeCardInstanceId
-                    ? predictCardTargetDamage(
-                        combat,
-                        activeCardInstanceId,
-                        { lane, row },
-                        activeSourceUnit?.instance_id,
-                      )
-                    : null;
-
-                return (
-                  <button
-                    key={`${lane}-${row}`}
-                    type="button"
-                    data-testid={`enemy-tile-${lane}-${row}`}
-                    disabled={!isTargetable || !isSelectedEnemyTargeting || inputLocked}
-                    onClick={() => handleEnemyTileClick(lane, row)}
-                    className={`min-h-[112px] rounded-md border p-2 text-left transition ${
-                      isTargetable
-                        ? 'border-amber-400 bg-rose-950/50 ring-2 ring-amber-400/70 hover:bg-rose-900/50 cursor-pointer'
-                        : row === ROW_FRONT
-                          ? 'border-rose-900/70 bg-stone-950/80'
-                          : 'border-stone-800 bg-stone-950/60'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between font-mono text-[10px] text-stone-500">
-                      <span>
-                        {LANE_LABELS[lane]} ·{' '}
-                        {row === ROW_FRONT ? 'FRONT ▼' : 'REAR'}
-                      </span>
-                      {isTargetable && (
-                        <span
-                          data-testid={`target-preview-${lane}-${row}`}
-                          className="rounded bg-amber-500 px-1 font-bold text-stone-950"
-                        >
-                          {isPlayerFlankShot ? 'FLANK' : 'TARGET'}
-                          {previewDmg ? ` ~${previewDmg.totalDamage}` : ''}
-                        </span>
-                      )}
-                    </div>
-
-                    {enemy && def ? (
-                      <motion.div
-                        layoutId={enemy.instance_id}
-                        animate={
-                          isHit
-                            ? {
-                                x: [0, -6, 6, -4, 4, 0],
-                                backgroundColor: [
-                                  'rgba(244,63,94,0.35)',
-                                  'rgba(0,0,0,0)',
-                                ],
-                              }
-                            : { x: 0 }
-                        }
-                        transition={{ duration: 0.28 }}
-                        className="mt-1 space-y-1 rounded"
-                      >
-                        <div className="flex items-center justify-between gap-1">
-                          <div className="text-xs font-bold text-rose-100">
-                            {def.name}
-                          </div>
-                          <UnitSprite id={enemy.enemy_id} side="ENEMY" />
-                        </div>
-                        <HullBar
-                          current={enemy.current_hull}
-                          max={enemy.max_hull}
-                        />
-                        <div className="flex flex-wrap gap-1 font-mono text-[10px]">
-                          <span className="rounded bg-stone-800 px-1.5 py-0.5 text-stone-200">
-                            ARM {enemy.armor}
-                          </span>
-                          {enemy.shield > 0 && (
-                            <StatusBadge
-                              statusId="SHIELD"
-                              value={enemy.shield}
-                              labelOverride={`SHD ${enemy.shield}`}
-                            />
-                          )}
-                        </div>
-                        <div className="rounded border border-rose-800/70 bg-rose-950/60 px-1.5 py-0.5 font-mono text-[10px] text-rose-200">
-                          {renderIntentText(enemy)}
-                        </div>
-                        {enemy.status_effects.length > 0 && (
-                          <div className="flex flex-wrap gap-1">
-                            {enemy.status_effects.map((st) => (
-                              <StatusBadge
-                                key={st.id}
-                                statusId={st.id}
-                                value={st.stacks}
-                              />
-                            ))}
-                          </div>
-                        )}
-                      </motion.div>
-                    ) : (
-                      <div className="mt-6 text-center font-mono text-[11px] text-stone-600">
-                        Empty Tile
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-        </div>
-
-        {/* CENTER: Aligned 3-Lane Engagement Divider + Massed Fire Counters */}
-        <div
-          data-testid="engagement-divider"
-          className="grid grid-cols-3 gap-2 px-3"
-        >
-          {LANES.map((lane) => {
-            const count = combat.lane_fire_count[lane];
-            const bonus = count >= 1 ? count * 2 : 0;
-            return (
-              <div
-                key={lane}
-                className={`flex items-center justify-between rounded border px-2.5 py-1 font-mono text-[11px] ${
-                  count >= 1
-                    ? 'border-amber-500/70 bg-amber-950/40 text-amber-200'
-                    : 'border-stone-800 bg-stone-900/70 text-stone-400'
-                }`}
-              >
-                <span>▼ {LANE_LABELS[lane]} ▲</span>
-                <span>
-                  MF: <strong>{count}</strong>
-                  {bonus > 0 ? ` (Next +${bonus})` : ''}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* BOTTOM: Player Grid (ROW_FRONT facing UP toward Enemy, ROW_REAR on bottom) */}
+        {/* LEFT: Player Grid (ROW_REAR on left, ROW_FRONT facing RIGHT toward Enemy) */}
         <div
           data-testid="player-grid"
-          className="panel-metal rounded-lg border border-sky-900/60 p-3 space-y-2"
+          className="panel-metal flex flex-col rounded-lg border border-sky-900/60 p-3 space-y-2"
         >
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h3 className="stencil-heading text-xs font-bold text-sky-300">
-              Player Caravan (Bottom)
+              Player Caravan (Left)
             </h3>
             <span className="font-mono text-[10px] text-stone-400">
-              Top: ROW_FRONT (Facing Up ▲) · Bottom: ROW_REAR
+              Left: ROW_REAR · Right: ROW_FRONT ►
             </span>
           </div>
 
-          {[ROW_FRONT, ROW_REAR].map((row) => (
-            <div
-              key={row}
-              data-testid={`player-row-${row}`}
-              className="grid grid-cols-3 gap-2"
-            >
-              {LANES.map((lane) => {
-                const unit = getPlayerUnitAt(combat, lane, row);
-                const smoked = hasSmokeOnTile(combat, 'PLAYER', lane, row);
-                const def = unit ? UNIT_BY_ID.get(unit.unit_id) : null;
-                const isHit =
-                  unit !== null && playback.hitUnitIds.includes(unit.instance_id);
+          <div className="grid flex-1 grid-rows-3 gap-2">
+            {LANES.map((lane) => (
+              <div
+                key={lane}
+                data-testid={`player-lane-${lane}`}
+                className="grid grid-cols-2 gap-2"
+              >
+                {[ROW_REAR, ROW_FRONT].map((row) => {
+                  const unit = getPlayerUnitAt(combat, lane, row);
+                  const smoked = hasSmokeOnTile(combat, 'PLAYER', lane, row);
+                  const def = unit ? UNIT_BY_ID.get(unit.unit_id) : null;
+                  const isHit =
+                    unit !== null &&
+                    playback.hitUnitIds.includes(unit.instance_id);
 
-                const canMoveHere =
-                  isMoveMode &&
-                  activeMover !== null &&
-                  isOrthogonallyAdjacent(activeMover.position, { lane, row }) &&
-                  (!unit ||
-                    selectedCardDef?.effects.some((e) => e.type === 'SWAP'));
+                  const canMoveHere =
+                    isMoveMode &&
+                    activeMover !== null &&
+                    isOrthogonallyAdjacent(activeMover.position, { lane, row }) &&
+                    (!unit ||
+                      selectedCardDef?.effects.some((e) => e.type === 'SWAP'));
 
-                const isDeploySelected =
-                  isDeployment &&
-                  unit !== null &&
-                  unit.instance_id === selectedDeployUnitId;
-                const isDeployTarget =
-                  isDeployment &&
-                  selectedDeployUnitId !== null &&
-                  !isDeploySelected;
-                const isDeployClickable =
-                  isDeployment &&
-                  (unit !== null || selectedDeployUnitId !== null);
+                  const isDeploySelected =
+                    isDeployment &&
+                    unit !== null &&
+                    unit.instance_id === selectedDeployUnitId;
+                  const isDeployTarget =
+                    isDeployment &&
+                    selectedDeployUnitId !== null &&
+                    !isDeploySelected;
+                  const isDeployClickable =
+                    isDeployment &&
+                    (unit !== null || selectedDeployUnitId !== null);
 
-                const isActiveCardOwner =
-                  !isDeployment &&
-                  unit !== null &&
-                  activeSourceUnit !== null &&
-                  unit.instance_id === activeSourceUnit.instance_id;
+                  const isActiveCardOwner =
+                    !isDeployment &&
+                    unit !== null &&
+                    activeSourceUnit !== null &&
+                    unit.instance_id === activeSourceUnit.instance_id;
 
-                const isHighlighted =
-                  canMoveHere ||
-                  isPlayerTileTarget ||
-                  (isAllySingleTarget && unit !== null) ||
-                  (isMoveMode && !activeMover && unit !== null);
+                  const isHighlighted =
+                    canMoveHere ||
+                    isPlayerTileTarget ||
+                    (isAllySingleTarget && unit !== null) ||
+                    (isMoveMode && !activeMover && unit !== null);
 
-                return (
-                  <button
-                    key={`${lane}-${row}`}
-                    type="button"
-                    data-testid={`player-tile-${lane}-${row}`}
-                    onClick={() => handlePlayerTileClick(lane, row)}
-                    className={`min-h-[112px] rounded-md border p-2 text-left transition ${
-                      isDeploySelected
-                        ? 'border-emerald-400 bg-emerald-950/40 ring-2 ring-emerald-400/80 cursor-pointer'
-                        : isDeployTarget
-                          ? 'border-emerald-500/70 bg-emerald-950/20 hover:border-emerald-400 hover:bg-emerald-950/40 cursor-pointer'
-                          : isDeployClickable
-                            ? 'border-sky-700/80 bg-stone-950/80 hover:border-emerald-400 cursor-pointer'
-                            : isHighlighted
-                              ? 'border-amber-400 bg-amber-950/30 ring-1 ring-amber-400/60 cursor-pointer'
-                              : isActiveCardOwner
-                                ? 'border-sky-400 bg-sky-950/30 ring-2 ring-sky-400/70'
-                                : row === ROW_FRONT
-                                  ? 'border-sky-900/70 bg-stone-950/80'
-                                  : 'border-stone-800 bg-stone-950/60'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between font-mono text-[10px] text-stone-500">
-                      <span>
-                        {LANE_LABELS[lane]} ·{' '}
-                        {row === ROW_FRONT ? 'FRONT ▲' : 'REAR'}
-                      </span>
-                      {smoked && <StatusBadge statusId="SMOKE" />}
-                    </div>
-
-                    {unit && def ? (
-                      <motion.div
-                        layoutId={unit.instance_id}
-                        animate={
-                          isHit
-                            ? {
-                                x: [0, -6, 6, -4, 4, 0],
-                                backgroundColor: [
-                                  'rgba(239,68,68,0.35)',
-                                  'rgba(0,0,0,0)',
-                                ],
-                              }
-                            : { x: 0 }
-                        }
-                        transition={{
-                          layout: { type: 'spring', stiffness: 420, damping: 32 },
-                          duration: 0.28,
-                        }}
-                        className="mt-1 space-y-1 rounded"
-                      >
-                        <div className="flex items-center justify-between gap-1">
-                          <div className="text-xs font-bold text-stone-100">
-                            {def.name}
-                          </div>
-                          <UnitSprite id={unit.unit_id} side="PLAYER" />
-                        </div>
-                        <HullBar
-                          current={unit.current_hull}
-                          max={unit.max_hull}
-                        />
-                        <div className="flex flex-wrap gap-1 font-mono text-[10px]">
-                          <span className="rounded bg-stone-800 px-1.5 py-0.5 text-stone-200">
-                            ARM {unit.armor}
-                          </span>
-                          <StatusBadge
-                            statusId="SHIELD"
-                            value={unit.shield}
-                            labelOverride={`SHD ${unit.shield}`}
-                          />
-                          {unit.cargo_assigned > 0 && (
-                            <span className="rounded bg-amber-900/60 px-1.5 py-0.5 text-amber-200">
-                              CRG {unit.cargo_assigned}
-                            </span>
-                          )}
-                        </div>
-                        {unit.status_effects.length > 0 && (
-                          <div className="flex flex-wrap gap-1">
-                            {unit.status_effects.map((st) => (
-                              <StatusBadge
-                                key={st.id}
-                                statusId={st.id}
-                                value={st.stacks}
-                              />
-                            ))}
-                          </div>
-                        )}
-                      </motion.div>
-                    ) : (
-                      <div className="mt-6 text-center font-mono text-[11px] text-stone-600">
-                        {isDeployTarget ? 'Click to Place Here' : 'Empty Tile'}
+                  return (
+                    <button
+                      key={`${lane}-${row}`}
+                      type="button"
+                      data-testid={`player-tile-${lane}-${row}`}
+                      onClick={() => handlePlayerTileClick(lane, row)}
+                      className={`min-h-[118px] rounded-md border p-2 text-left transition ${
+                        isDeploySelected
+                          ? 'border-emerald-400 bg-emerald-950/40 ring-2 ring-emerald-400/80 cursor-pointer'
+                          : isDeployTarget
+                            ? 'border-emerald-500/70 bg-emerald-950/20 hover:border-emerald-400 hover:bg-emerald-950/40 cursor-pointer'
+                            : isDeployClickable
+                              ? 'border-sky-700/80 bg-stone-950/80 hover:border-emerald-400 cursor-pointer'
+                              : isHighlighted
+                                ? 'border-amber-400 bg-amber-950/30 ring-1 ring-amber-400/60 cursor-pointer'
+                                : isActiveCardOwner
+                                  ? 'border-sky-400 bg-sky-950/30 ring-2 ring-sky-400/70'
+                                  : row === ROW_FRONT
+                                    ? 'border-sky-900/70 bg-stone-950/80'
+                                    : 'border-stone-800 bg-stone-950/60'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between font-mono text-[10px] text-stone-500">
+                        <span>
+                          {LANE_LABELS[lane]} ·{' '}
+                          {row === ROW_FRONT ? 'FRONT ►' : 'REAR'}
+                        </span>
+                        {smoked && <StatusBadge statusId="SMOKE" />}
                       </div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
+
+                      {unit && def ? (
+                        <motion.div
+                          layoutId={unit.instance_id}
+                          animate={
+                            isHit
+                              ? {
+                                  x: [0, -6, 6, -4, 4, 0],
+                                  backgroundColor: [
+                                    'rgba(239,68,68,0.35)',
+                                    'rgba(0,0,0,0)',
+                                  ],
+                                }
+                              : { x: 0 }
+                          }
+                          transition={{
+                            layout: {
+                              type: 'spring',
+                              stiffness: 420,
+                              damping: 32,
+                            },
+                            duration: 0.28,
+                          }}
+                          className="mt-1 space-y-1 rounded"
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <div className="text-xs font-bold text-stone-100">
+                              {def.name}
+                            </div>
+                            <UnitSprite id={unit.unit_id} side="PLAYER" />
+                          </div>
+                          <HealthBar
+                            current={unit.current_hull}
+                            max={unit.max_hull}
+                          />
+                          <div className="flex flex-wrap gap-1 font-mono text-[10px]">
+                            <span className="rounded bg-stone-800 px-1.5 py-0.5 text-stone-200">
+                              ARM {unit.armor}
+                            </span>
+                            <StatusBadge
+                              statusId="SHIELD"
+                              value={unit.shield}
+                              labelOverride={`SHD ${unit.shield}`}
+                            />
+                            {unit.cargo_assigned > 0 && (
+                              <span className="rounded bg-amber-900/60 px-1.5 py-0.5 text-amber-200">
+                                CRG {unit.cargo_assigned}
+                              </span>
+                            )}
+                          </div>
+                          {unit.status_effects.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {unit.status_effects.map((st) => (
+                                <StatusBadge
+                                  key={st.id}
+                                  statusId={st.id}
+                                  value={st.stacks}
+                                />
+                              ))}
+                            </div>
+                          )}
+                        </motion.div>
+                      ) : (
+                        <div className="mt-6 text-center font-mono text-[11px] text-stone-600">
+                          {isDeployTarget ? 'Click to Place Here' : 'Empty Tile'}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* CENTER: Vertically Aligned 3-Lane Engagement Divider + Massed Fire Counters */}
+        <div
+          data-testid="engagement-divider"
+          className="flex flex-col py-3 space-y-2"
+        >
+          <div className="text-center font-mono text-[10px] font-bold uppercase tracking-wider text-stone-500">
+            Lanes
+          </div>
+          <div className="grid flex-1 grid-rows-3 gap-2">
+            {LANES.map((lane) => {
+              const count = combat.lane_fire_count[lane];
+              const bonus = count >= 1 ? count * 2 : 0;
+              return (
+                <div
+                  key={lane}
+                  data-testid={`engagement-lane-${lane}`}
+                  className={`flex min-w-[78px] flex-col items-center justify-center gap-1 rounded border px-2 py-2 text-center font-mono text-[10px] ${
+                    count >= 1
+                      ? 'border-amber-500/70 bg-amber-950/40 text-amber-200'
+                      : 'border-stone-800 bg-stone-900/70 text-stone-400'
+                  }`}
+                >
+                  <span className="font-bold">◄ L{lane} ►</span>
+                  <span>
+                    MF: <strong>{count}</strong>
+                  </span>
+                  {bonus > 0 && (
+                    <span className="rounded bg-amber-500/20 px-1 text-[9px] font-bold text-amber-300">
+                      Next +{bonus}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* RIGHT: Enemy Grid (ROW_FRONT facing LEFT toward Player, ROW_REAR on right) */}
+        <div
+          data-testid="enemy-grid"
+          className="panel-metal flex flex-col rounded-lg border border-rose-900/60 p-3 space-y-2"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="stencil-heading text-xs font-bold text-rose-300">
+              Hostile Formation (Right)
+            </h3>
+            <span className="font-mono text-[10px] text-stone-400">
+              Left: ROW_FRONT ◄ · Right: ROW_REAR
+            </span>
+          </div>
+
+          <div className="grid flex-1 grid-rows-3 gap-2">
+            {LANES.map((lane) => (
+              <div
+                key={lane}
+                data-testid={`enemy-lane-${lane}`}
+                className="grid grid-cols-2 gap-2"
+              >
+                {[ROW_FRONT, ROW_REAR].map((row) => {
+                  const enemy = getEnemyUnitAt(combat, lane, row);
+                  const def = enemy ? ENEMY_BY_ID.get(enemy.enemy_id) : null;
+                  const isTargetable = validEnemyTargets.some(
+                    (t) => t.lane === lane && t.row === row,
+                  );
+                  const isHit =
+                    enemy !== null &&
+                    playback.hitUnitIds.includes(enemy.instance_id);
+                  const previewDmg =
+                    isTargetable && activeCardInstanceId
+                      ? predictCardTargetDamage(
+                          combat,
+                          activeCardInstanceId,
+                          { lane, row },
+                          activeSourceUnit?.instance_id,
+                        )
+                      : null;
+                  const tooltipAlign = row === ROW_REAR ? 'right' : 'left';
+
+                  return (
+                    <button
+                      key={`${lane}-${row}`}
+                      type="button"
+                      data-testid={`enemy-tile-${lane}-${row}`}
+                      disabled={
+                        !isTargetable || !isSelectedEnemyTargeting || inputLocked
+                      }
+                      onClick={() => handleEnemyTileClick(lane, row)}
+                      className={`min-h-[118px] rounded-md border p-2 text-left transition ${
+                        isTargetable
+                          ? 'border-amber-400 bg-rose-950/50 ring-2 ring-amber-400/70 hover:bg-rose-900/50 cursor-pointer'
+                          : row === ROW_FRONT
+                            ? 'border-rose-900/70 bg-stone-950/80'
+                            : 'border-stone-800 bg-stone-950/60'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between font-mono text-[10px] text-stone-500">
+                        <span>
+                          {row === ROW_FRONT ? '◄ FRONT' : 'REAR'} ·{' '}
+                          {LANE_LABELS[lane]}
+                        </span>
+                        {isTargetable && (
+                          <span
+                            data-testid={`target-preview-${lane}-${row}`}
+                            className="rounded bg-amber-500 px-1 font-bold text-stone-950"
+                          >
+                            {isPlayerFlankShot ? 'FLANK' : 'TARGET'}
+                            {previewDmg ? ` ~${previewDmg.totalDamage}` : ''}
+                          </span>
+                        )}
+                      </div>
+
+                      {enemy && def ? (
+                        <motion.div
+                          layoutId={enemy.instance_id}
+                          animate={
+                            isHit
+                              ? {
+                                  x: [0, -6, 6, -4, 4, 0],
+                                  backgroundColor: [
+                                    'rgba(244,63,94,0.35)',
+                                    'rgba(0,0,0,0)',
+                                  ],
+                                }
+                              : { x: 0 }
+                          }
+                          transition={{ duration: 0.28 }}
+                          className="mt-1 space-y-1 rounded"
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <UnitSprite id={enemy.enemy_id} side="ENEMY" />
+                            <div className="text-right text-xs font-bold text-rose-100">
+                              {def.name}
+                            </div>
+                          </div>
+                          <HealthBar
+                            current={enemy.current_hull}
+                            max={enemy.max_hull}
+                          />
+                          <div className="flex flex-wrap gap-1 font-mono text-[10px]">
+                            <span className="rounded bg-stone-800 px-1.5 py-0.5 text-stone-200">
+                              ARM {enemy.armor}
+                            </span>
+                            {enemy.shield > 0 && (
+                              <StatusBadge
+                                statusId="SHIELD"
+                                value={enemy.shield}
+                                labelOverride={`SHD ${enemy.shield}`}
+                                tooltipAlign={tooltipAlign}
+                              />
+                            )}
+                          </div>
+                          <div className="rounded border border-rose-800/70 bg-rose-950/60 px-1.5 py-0.5 font-mono text-[10px] text-rose-200">
+                            {renderIntentText(enemy)}
+                          </div>
+                          {enemy.status_effects.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {enemy.status_effects.map((st) => (
+                                <StatusBadge
+                                  key={st.id}
+                                  statusId={st.id}
+                                  value={st.stacks}
+                                  tooltipAlign={tooltipAlign}
+                                />
+                              ))}
+                            </div>
+                          )}
+                        </motion.div>
+                      ) : (
+                        <div className="mt-6 text-center font-mono text-[11px] text-stone-600">
+                          Empty Tile
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 

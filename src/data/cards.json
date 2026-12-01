@@ -251,7 +251,7 @@
     "resource_cost": {},
     "targeting": "ALLY_ANY",
     "keywords": ["EXHAUST"],
-    "description": "Restore 4 Hull to a VEHICLE (cannot exceed combat starting Hull). EXHAUST.",
+    "description": "Restore 4 Health to a VEHICLE (cannot exceed combat starting Health). EXHAUST.",
     "effects": [
       { "type": "HEAL_HULL", "value": 4, "notes": "VEHICLE only; capped at combat starting Hull." }
     ]
@@ -563,7 +563,7 @@
     "resource_cost": {},
     "targeting": null,
     "keywords": ["EXHAUST"],
-    "description": "1 CP: Exhaust. If unplayed in hand at turn end, deal 2 Hull damage to a random friendly VEHICLE.",
+    "description": "1 CP: Exhaust. If unplayed in hand at turn end, deal 2 Health damage to a random friendly VEHICLE.",
     "effects": [
       { "type": "TURN_END_SELF_DAMAGE", "value": 2, "status_id": "OVERHEAT" }
     ]

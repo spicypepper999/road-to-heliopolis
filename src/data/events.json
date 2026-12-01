@@ -73,7 +73,7 @@
       {
         "id": "push_through",
         "label": "Push Through",
-        "description": "Spend 2 Fuel. All VEHICLE units take 3 Hull damage. Gain +50 Score.",
+        "description": "Spend 2 Fuel. All VEHICLE units take 3 Health damage. Gain +50 Score.",
         "requirement": { "resource_cost": { "fuel": 2 } },
         "outcomes": [
           {
@@ -96,7 +96,7 @@
       {
         "id": "share_water",
         "label": "Share Water",
-        "description": "Spend 2 Supplies. Repair 6 Hull on all vehicles and upgrade 1 random card.",
+        "description": "Spend 2 Supplies. Repair 6 Health on all vehicles and upgrade 1 random card.",
         "requirement": { "resource_cost": { "supplies": 2 } },
         "outcomes": [
           {
@@ -164,7 +164,7 @@
       {
         "id": "gun_it",
         "label": "Gun It",
-        "description": "Random VEHICLE takes 8 Hull damage.",
+        "description": "Random VEHICLE takes 8 Health damage.",
         "outcomes": [
           {
             "weight": 100,
@@ -275,7 +275,7 @@
       {
         "id": "trade_cargo",
         "label": "Trade Cargo",
-        "description": "Lose 1 Cargo. Gain +4 Fuel, +4 Supplies, +4 Ammo, and full Hull repair.",
+        "description": "Lose 1 Cargo. Gain +4 Fuel, +4 Supplies, +4 Ammo, and full Health repair.",
         "requirement": { "cargo_cost": 1 },
         "outcomes": [
           {
@@ -339,7 +339,7 @@
       {
         "id": "force_engines",
         "label": "Force Engines",
-        "description": "Supply Truck takes 5 Hull damage.",
+        "description": "Supply Truck takes 5 Health damage.",
         "outcomes": [
           {
             "weight": 100,

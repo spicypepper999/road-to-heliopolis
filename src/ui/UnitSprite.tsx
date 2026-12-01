@@ -100,6 +100,7 @@ function SilhouetteSvg({
 export function UnitSprite({ id, side, className }: UnitSpriteProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const asset = getSpriteAsset(id, side);
+  const facingClass = side === 'ENEMY' ? '-scale-x-100' : '';
 
   if (!imgFailed) {
     return (
@@ -107,10 +108,14 @@ export function UnitSprite({ id, side, className }: UnitSpriteProps) {
         src={asset.spritePath}
         alt={id}
         onError={() => setImgFailed(true)}
-        className={className ?? 'h-7 w-14 object-contain'}
+        className={`${className ?? 'h-7 w-14 object-contain'} ${facingClass}`}
       />
     );
   }
 
-  return <SilhouetteSvg archetype={asset.archetype} side={side} />;
+  return (
+    <span className={`inline-flex shrink-0 ${facingClass}`}>
+      <SilhouetteSvg archetype={asset.archetype} side={side} />
+    </span>
+  );
 }
