@@ -41,7 +41,8 @@ export type TargetingMode =
   | 'ALLY_ADJACENT'
   | 'ALLY_ALL'
   | 'ENEMY_ANY'
-  | 'LANE_SELECT';
+  | 'LANE_SELECT'
+  | 'TILE_ANY';
 
 export type UnitTag =
   | 'ARMORED'

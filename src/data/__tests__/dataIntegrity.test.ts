@@ -55,12 +55,12 @@ describe('JSON Data Catalogs & Schema Integrity', () => {
     expect(UNITS.filter((u) => u.is_starter)).toHaveLength(4);
     expect(UNITS.filter((u) => !u.is_starter)).toHaveLength(6);
 
-    // League card pool: 7 starter defs (10 copies) + 10 common + 10 uncommon + 6 rare = 33 unique League cards (36 copies) + 4 status cards
+    // League card pool: 9 starter defs (12 copies) + 10 common + 10 uncommon + 6 rare + 4 status cards
     const leagueCards = CARDS.filter((c) => c.faction_id === 'faction_league');
     const starterCopies = leagueCards
       .filter((c) => c.rarity === 'STARTER')
       .reduce((sum, c) => sum + (c.starter_qty ?? 0), 0);
-    expect(starterCopies).toBe(10);
+    expect(starterCopies).toBe(12);
     expect(leagueCards.filter((c) => c.rarity === 'COMMON')).toHaveLength(10);
     expect(leagueCards.filter((c) => c.rarity === 'UNCOMMON')).toHaveLength(10);
     expect(leagueCards.filter((c) => c.rarity === 'RARE')).toHaveLength(6);
@@ -245,7 +245,7 @@ describe('Zustand Store Default League RunState', () => {
       expect(UNIT_BY_ID.has(unit.unit_id), `Missing starter unit ${unit.unit_id}`).toBe(true);
     }
 
-    expect(run.deck).toHaveLength(10);
+    expect(run.deck).toHaveLength(12);
     for (const card of run.deck) {
       expect(CARD_BY_ID.has(card.card_id), `Missing starter card ${card.card_id}`).toBe(true);
     }
@@ -259,7 +259,7 @@ describe('Zustand Store Default League RunState', () => {
     const storeRun = useGameStore.getState().run;
     expect(storeRun.faction_id).toBe('faction_league');
     expect(storeRun.roster).toHaveLength(4);
-    expect(storeRun.deck).toHaveLength(10);
+    expect(storeRun.deck).toHaveLength(12);
   });
 });
 

@@ -39,14 +39,16 @@
 
 ## 3. Complete League Card Pool (36 Cards)
 
-### 3.1 Starter Deck (10 Cards)
+### 3.1 Starter Deck (12 Cards)
 | Card ID | Name | Qty | Tag | CP | Res | Target | Effect |
 | :--- | :--- | :---: | :--- | :---: | :---: | :--- | :--- |
 | `card_lg_autocannon` | Autocannon Burst | 2 | `ARMORED` | 1 | - | `DIRECT_SAME_LANE` | Deal 6 damage. |
 | `card_lg_hulldown` | Hull Down | 1 | `ARMORED` | 1 | - | `SELF` | Gain 5 Shield and `FORTIFIED` (1 turn). |
 | `card_lg_riflevolley` | Rifle Volley | 2 | `INFANTRY` | 1 | - | `DIRECT_ADJACENT_LANE` | Deal 4 damage. |
 | `card_lg_suppress` | Suppressive Fire | 1 | `INFANTRY` | 1 | - | `DIRECT_ADJACENT_LANE` | Deal 2 damage. Apply `SUPPRESSED` (1 turn). |
+| `card_lg_barricade` | Barricade | 1 | `INFANTRY` | 1 | - | `SELF` | Gain 5 Shield and `BARRICADE` (3). Deals 3 damage to same/adjacent lane enemies that fire upon this unit this turn. |
 | `card_lg_hemortar` | HE Mortar Shell | 2 | `ARTILLERY` | 1 | 1 Ammo | `INDIRECT_ANY` | Deal 7 damage. |
+| `card_lg_smoke_round` | Smoke Round | 1 | `ARTILLERY` | 1 | - | `TILE_ANY` | Deal 0 damage. Apply `SMOKE` (1 turn) to selected tile. |
 | `card_lg_shift` | Shift Formation | 1 | `UNIVERSAL` | 1 | - | `ALLY_ANY` | Move 1 unit to an adjacent empty tile OR swap 2 adjacent units. |
 | `card_lg_throttle` | Emergency Throttle | 1 | `SUPPLY` | 0 | 1 Fuel | `SELF` | Move Supply Truck 1 tile. Advance `escape_progress` by 1. |
 
@@ -71,7 +73,7 @@
 | `card_lg_overdrive` | Diesel Overdrive | `VEHICLE` | 0 | 1 Fuel | `SELF` | Gain +2 CP this turn. Add 1 `card_overheat` to discard pile. |
 | `card_lg_breach_loader` | Rapid Breach-Load | `ARMORED` | 1 | - | `SELF` | The next `ARMORED` or `ARTILLERY` card played this turn fires twice. Add 1 `card_overheat` to discard pile. |
 | `card_lg_steel_wall` | Phalanx Formation | `UNIVERSAL` | 2 | - | `ALLY_ALL` | All units in `ROW_FRONT` gain 7 Shield and `FORTIFIED` (1 turn). |
-| `card_lg_spotter` | Forward Observer | `INFANTRY` | 1 | - | `ENEMY_ANY` | Apply `MARKED` (2 turns). Reduce cost of next `ARTILLERY` card in hand by 1 CP and 1 Ammo. |
+| `card_lg_spotter` | Forward Observer | `INFANTRY` | 1 | - | `ENEMY_ANY` | Apply `MARKED` (2 turns). Reduce cost of next `ARTILLERY` card played by 1 CP and 1 Ammo (persists between turns). |
 | `card_lg_shredder` | Flak Shredder | `ARMORED` | 1 | 1 Ammo | `DIRECT_SAME_LANE` | Deal 5 damage. Apply 2 `SHREDDED`. |
 | `card_lg_convoy_push` | Full Steam Ahead | `SUPPLY` | 2 | 2 Fuel | `SELF` | Advance `escape_progress` by 2. All friendly units gain 5 Shield. |
 | `card_lg_counterbattery` | Counter-Battery Radar | `ARTILLERY` | 1 | 1 Ammo | `INDIRECT_ANY` | Deal 6 damage. If target's intent is `INDIRECT`, deal +6 damage and apply `STUNNED` (1 turn). |

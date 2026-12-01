@@ -125,7 +125,7 @@ function startPlayerTurn(initialState: CombatState, rng: Rng): CombatState {
     cp: initialState.max_cp,
     lane_fire_count: [0, 0, 0],
     repeat_next_armored_or_artillery: false,
-    next_artillery_discount: null,
+    // next_artillery_discount (Forward Observer) intentionally persists across turns until consumed by an ARTILLERY card
     war_economy_triggered_this_turn: false,
     diesel_injector_used_this_turn: false,
     player_units: initialState.player_units.map((u) =>
@@ -154,11 +154,11 @@ function startPlayerTurn(initialState: CombatState, rng: Rng): CombatState {
     ),
   };
 
-  // Command Car passive: Draw +1 card on Turn 1
+  // Command Car passive: Draw +1 card on Turn 1 (base draw is 6 cards per round)
   const hasCommandCar =
     state.turn === 1 &&
     getAlivePlayerUnits(state).some((u) => u.unit_id === 'unit_lg_command');
-  const drawCount = 5 + (hasCommandCar ? 1 : 0);
+  const drawCount = 6 + (hasCommandCar ? 1 : 0);
 
   state = drawCards(state, drawCount, rng);
   return state;

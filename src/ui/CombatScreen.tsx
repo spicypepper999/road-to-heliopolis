@@ -19,6 +19,11 @@ import {
 } from '../engine/combat';
 import { useGameStore } from '../store/useGameStore';
 import type { LaneIndex, RelativeTileCoordinate, RowIndex } from '../types';
+import {
+  CARD_UNIT_TAG_STYLES,
+  CardDescription,
+  getMatchingUnitNames,
+} from './CardDescription';
 import { CombatVfxOverlay } from './CombatVfxOverlay';
 import type { PlaybackSpeed } from './playback/types';
 import { useCombatPlayback } from './playback/useCombatPlayback';
@@ -168,6 +173,9 @@ export function CombatScreen() {
     !isMoveMode &&
     selectedCardDef.targeting === 'ALLY_ANY';
 
+  const isPlayerTileTarget =
+    selectedCardDef !== null && selectedCardDef.targeting === 'TILE_ANY';
+
   function handleCardClick(cardInstanceId: string) {
     if (!combat || inputLocked) {
       return;
@@ -250,6 +258,15 @@ export function CombatScreen() {
       return;
     }
 
+    if (isPlayerTileTarget) {
+      playSelectedCard({
+        sourceUnitId: activeSourceUnit?.instance_id,
+        targetTile: { lane, row },
+      });
+      setHoveredCardInstanceId(null);
+      return;
+    }
+
     if (isAllySingleTarget && occupant) {
       playSelectedCard({
         sourceUnitId: activeSourceUnit?.instance_id,
@@ -320,6 +337,15 @@ export function CombatScreen() {
             Turn {combat.turn} · Phase: {combat.phase}
             {inputLocked && (
               <span className="ml-2 text-amber-400">· Resolving...</span>
+            )}
+            {combat.next_artillery_discount && (
+              <span
+                data-testid="spotter-discount-badge"
+                className="ml-2 rounded border border-orange-600/70 bg-orange-950/60 px-1.5 py-0.5 text-[10px] font-bold text-orange-200"
+              >
+                SPOTTER: Next Artillery -{combat.next_artillery_discount.cp} CP /
+                -{combat.next_artillery_discount.ammo} Ammo
+              </span>
             )}
           </p>
         </div>
@@ -442,11 +468,13 @@ export function CombatScreen() {
             Selected: <strong>{selectedCardDef.name}</strong> —{' '}
             {isSelectedEnemyTargeting
               ? 'Click a highlighted Enemy tile to fire.'
-              : isMoveMode
-                ? activeMover
-                  ? `Click an adjacent Player tile to move/swap ${UNIT_BY_ID.get(activeMover.unit_id)?.name}.`
-                  : 'Click a Player unit to move, then an adjacent tile.'
-                : 'Click a highlighted Player unit.'}
+              : isPlayerTileTarget
+                ? 'Click any Player tile to deploy SMOKE.'
+                : isMoveMode
+                  ? activeMover
+                    ? `Click an adjacent Player tile to move/swap ${UNIT_BY_ID.get(activeMover.unit_id)?.name}.`
+                    : 'Click a Player unit to move, then an adjacent tile.'
+                  : 'Click a highlighted Player unit.'}
           </span>
           <button
             type="button"
@@ -682,8 +710,15 @@ export function CombatScreen() {
                   isDeployment &&
                   (unit !== null || selectedDeployUnitId !== null);
 
+                const isActiveCardOwner =
+                  !isDeployment &&
+                  unit !== null &&
+                  activeSourceUnit !== null &&
+                  unit.instance_id === activeSourceUnit.instance_id;
+
                 const isHighlighted =
                   canMoveHere ||
+                  isPlayerTileTarget ||
                   (isAllySingleTarget && unit !== null) ||
                   (isMoveMode && !activeMover && unit !== null);
 
@@ -702,9 +737,11 @@ export function CombatScreen() {
                             ? 'border-sky-700/80 bg-stone-950/80 hover:border-emerald-400 cursor-pointer'
                             : isHighlighted
                               ? 'border-amber-400 bg-amber-950/30 ring-1 ring-amber-400/60 cursor-pointer'
-                              : row === ROW_FRONT
-                                ? 'border-sky-900/70 bg-stone-950/80'
-                                : 'border-stone-800 bg-stone-950/60'
+                              : isActiveCardOwner
+                                ? 'border-sky-400 bg-sky-950/30 ring-2 ring-sky-400/70'
+                                : row === ROW_FRONT
+                                  ? 'border-sky-900/70 bg-stone-950/80'
+                                  : 'border-stone-800 bg-stone-950/60'
                     }`}
                   >
                     <div className="flex items-center justify-between font-mono text-[10px] text-stone-500">
@@ -804,7 +841,7 @@ export function CombatScreen() {
             draw your Turn 1 opening hand.
           </div>
         ) : (
-          <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+          <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
             <AnimatePresence mode="popLayout">
               {combat.hand.map((cardInst) => {
                 const def = CARD_BY_ID.get(cardInst.card_id);
@@ -815,6 +852,15 @@ export function CombatScreen() {
                 const isSelected =
                   selectedCardInstanceId === cardInst.instance_id;
                 const disabled = !validation.valid || inputLocked;
+                const tagStyle = CARD_UNIT_TAG_STYLES[def.unit_tag];
+                const matchingUnits = getMatchingUnitNames(
+                  def.unit_tag,
+                  combat.player_units,
+                );
+                const effectiveAmmo =
+                  validation.effectiveResourceCost?.ammo ??
+                  def.resource_cost.ammo ??
+                  0;
 
                 return (
                   <motion.button
@@ -840,7 +886,7 @@ export function CombatScreen() {
                       );
                     }}
                     onClick={() => handleCardClick(cardInst.instance_id)}
-                    className={`flex flex-col justify-between rounded-lg border p-2.5 text-left transition ${
+                    className={`flex flex-col justify-between rounded-lg border p-2.5 text-left transition ${tagStyle.accentBorderClass} ${
                       isSelected
                         ? 'border-amber-400 bg-amber-950/40 ring-2 ring-amber-400/70'
                         : !disabled
@@ -848,7 +894,7 @@ export function CombatScreen() {
                           : 'border-stone-800 bg-stone-950/40 opacity-50 cursor-not-allowed'
                     }`}
                   >
-                    <div className="space-y-1">
+                    <div className="space-y-1.5">
                       <div className="flex items-start justify-between gap-1">
                         <span className="text-xs font-bold text-stone-100">
                           {def.name}
@@ -860,23 +906,28 @@ export function CombatScreen() {
                         </span>
                       </div>
                       <div className="flex flex-wrap gap-1 font-mono text-[10px]">
-                        <span className="rounded bg-stone-800 px-1 text-stone-300">
-                          {def.unit_tag}
+                        <span
+                          className={`rounded px-1.5 py-0.5 font-bold ${tagStyle.badgeClass}`}
+                        >
+                          {tagStyle.icon} {tagStyle.label}
                         </span>
-                        {def.resource_cost.ammo && (
-                          <span className="rounded bg-sky-950 px-1 text-sky-300">
-                            {def.resource_cost.ammo} Ammo
+                        {effectiveAmmo > 0 && (
+                          <span className="rounded bg-sky-950 px-1 py-0.5 text-sky-300">
+                            {effectiveAmmo} Ammo
                           </span>
                         )}
                         {def.resource_cost.fuel && (
-                          <span className="rounded bg-orange-950 px-1 text-orange-300">
+                          <span className="rounded bg-orange-950 px-1 py-0.5 text-orange-300">
                             {def.resource_cost.fuel} Fuel
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] leading-snug text-stone-300">
-                        {def.description}
-                      </p>
+                      <div className="truncate font-mono text-[10px] text-stone-400">
+                        {matchingUnits.length > 0
+                          ? `Unit: ${matchingUnits.join(', ')}`
+                          : 'No matching unit'}
+                      </div>
+                      <CardDescription text={def.description} />
                     </div>
 
                     <div className="mt-2 border-t border-stone-800 pt-1 font-mono text-[10px] text-stone-500">

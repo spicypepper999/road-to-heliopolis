@@ -24,7 +24,7 @@ describe('Automated Turn 1 Simulation — Dune Scouts (enc_s1_scouts)', () => {
     expect(state.phase).toBe('PLAYER_TURN');
     // 3 base CP + 1 from League Standard starter relic on Turn 1 = 4 CP
     expect(state.cp).toBe(4);
-    expect(state.hand).toHaveLength(5);
+    expect(state.hand).toHaveLength(6);
     expect(state.enemy_units).toHaveLength(3);
 
     // Bullion Hauler gained +1 Shield on Turn 1 start (undamaged)
@@ -137,8 +137,8 @@ describe('Automated Turn 1 Simulation — Dune Scouts (enc_s1_scouts)', () => {
     expect(turn2.cp).toBe(3);
     // Lane fire counters reset on Turn 2
     expect(turn2.lane_fire_count).toEqual([0, 0, 0]);
-    // Fresh hand of 5 cards drawn
-    expect(turn2.hand).toHaveLength(5);
+    // Fresh hand of 6 cards drawn
+    expect(turn2.hand).toHaveLength(6);
     // All surviving enemies rolled Turn 2 intents
     for (const enemy of turn2.enemy_units) {
       if (enemy.current_hull > 0) {

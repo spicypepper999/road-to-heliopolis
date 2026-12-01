@@ -66,6 +66,15 @@ export const STATUS_EFFECT_REGISTRY: Record<
     decay: 'OWNER_TURN_START_DECREMENT',
     description: 'Unit directly behind in ROW_REAR takes 0 AoE damage.',
   },
+  BARRICADE: {
+    id: 'BARRICADE',
+    name: 'Barricade',
+    target: 'UNIT',
+    stacking: 'ADDITIVE',
+    decay: 'OWNER_TURN_START_CLEAR',
+    description:
+      'When an enemy in the same or adjacent lane fires upon this unit, deal stack count retaliation damage back to that attacker.',
+  },
   OVERHEAT: {
     id: 'OVERHEAT',
     name: 'Overheat',
@@ -179,11 +188,14 @@ function decrementStatuses(
 export function decayPlayerTurnStartStatuses(
   unit: CombatUnitState,
 ): CombatUnitState {
+  const withoutCleared = unit.status_effects.filter(
+    (s) => s.id !== 'BARRICADE',
+  );
   return {
     ...unit,
     shield: 0,
     temp_armor: 0,
-    status_effects: decrementStatuses(unit.status_effects, ['FORTIFIED']),
+    status_effects: decrementStatuses(withoutCleared, ['FORTIFIED']),
   };
 }
 

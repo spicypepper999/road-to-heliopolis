@@ -1,0 +1,240 @@
+import { MODS, UNIT_BY_ID } from '../data';
+import { formatStatusDecay, STATUS_EFFECT_REGISTRY } from '../engine/combat';
+import type { CardTag, StatusEffectId, UnitInstance } from '../types';
+
+export interface CardUnitTagStyle {
+  label: string;
+  icon: string;
+  badgeClass: string;
+  accentBorderClass: string;
+}
+
+export const CARD_UNIT_TAG_STYLES: Record<CardTag, CardUnitTagStyle> = {
+  ARMORED: {
+    label: 'ARMORED',
+    icon: '🛡',
+    badgeClass: 'border border-amber-600/70 bg-amber-950/70 text-amber-200',
+    accentBorderClass: 'border-l-4 border-l-amber-500',
+  },
+  INFANTRY: {
+    label: 'INFANTRY',
+    icon: '⚑',
+    badgeClass: 'border border-emerald-600/70 bg-emerald-950/70 text-emerald-200',
+    accentBorderClass: 'border-l-4 border-l-emerald-500',
+  },
+  ARTILLERY: {
+    label: 'ARTILLERY',
+    icon: '◎',
+    badgeClass: 'border border-orange-600/70 bg-orange-950/70 text-orange-200',
+    accentBorderClass: 'border-l-4 border-l-orange-500',
+  },
+  SUPPLY: {
+    label: 'SUPPLY',
+    icon: '▣',
+    badgeClass: 'border border-yellow-600/70 bg-yellow-950/70 text-yellow-200',
+    accentBorderClass: 'border-l-4 border-l-yellow-500',
+  },
+  VEHICLE: {
+    label: 'VEHICLE',
+    icon: '⚙',
+    badgeClass: 'border border-sky-600/70 bg-sky-950/70 text-sky-200',
+    accentBorderClass: 'border-l-4 border-l-sky-500',
+  },
+  CREW: {
+    label: 'CREW',
+    icon: '⚑',
+    badgeClass: 'border border-teal-600/70 bg-teal-950/70 text-teal-200',
+    accentBorderClass: 'border-l-4 border-l-teal-500',
+  },
+  SUPPORT: {
+    label: 'SUPPORT',
+    icon: '✦',
+    badgeClass: 'border border-indigo-600/70 bg-indigo-950/70 text-indigo-200',
+    accentBorderClass: 'border-l-4 border-l-indigo-500',
+  },
+  UNIVERSAL: {
+    label: 'UNIVERSAL',
+    icon: '✦',
+    badgeClass: 'border border-stone-500/70 bg-stone-800 text-stone-100',
+    accentBorderClass: 'border-l-4 border-l-stone-400',
+  },
+  STATUS: {
+    label: 'STATUS',
+    icon: '⚠',
+    badgeClass: 'border border-rose-600/70 bg-rose-950/70 text-rose-200',
+    accentBorderClass: 'border-l-4 border-l-rose-500',
+  },
+};
+
+export function getMatchingUnitNames(
+  unitTag: CardTag,
+  roster: readonly Pick<UnitInstance, 'unit_id' | 'current_hull'>[],
+): string[] {
+  if (unitTag === 'UNIVERSAL') {
+    return ['Any Unit'];
+  }
+  if (unitTag === 'STATUS') {
+    return ['Status Card'];
+  }
+  const names: string[] = [];
+  for (const unit of roster) {
+    if (unit.current_hull <= 0) {
+      continue;
+    }
+    const def = UNIT_BY_ID.get(unit.unit_id);
+    if (def && def.tags.includes(unitTag)) {
+      if (!names.includes(def.name)) {
+        names.push(def.name);
+      }
+    }
+  }
+  return names;
+}
+
+interface TooltipEntry {
+  title: string;
+  description: string;
+  footer?: string;
+}
+
+const KEYWORD_TOOLTIPS: Record<string, TooltipEntry> = {
+  EXHAUST: {
+    title: 'Exhaust',
+    description: 'Removed from your deck for the remainder of this combat after being played.',
+  },
+  RETAIN: {
+    title: 'Retain',
+    description: 'Stays in your hand at the end of your turn instead of being discarded.',
+  },
+  POWER: {
+    title: 'Power',
+    description: 'Grants a persistent buff for the rest of combat, then exhausts.',
+  },
+  'Massed Fire': {
+    title: 'PASSIVE_MASSED_FIRE',
+    description:
+      '2nd shot down the same lane this turn deals +2 damage, 3rd shot +4, stacking per additional shot.',
+  },
+  'Rigid Doctrine': {
+    title: 'PASSIVE_RIGID_DOCTRINE',
+    description:
+      'Moving ARMORED or ARTILLERY units costs +1 CP unless ignored by a card, Gyro Stabilizer, or adjacent Command Car.',
+  },
+  armor_pierce: {
+    title: 'Armor Pierce',
+    description: 'Ignores this amount of target Armor when calculating damage.',
+  },
+  INCENDIARY: {
+    title: 'Incendiary Damage',
+    description:
+      'Enemies killed by INCENDIARY damage burn their tanks and drop 0 Fuel salvage.',
+  },
+};
+
+function buildTooltipMap(): Map<string, TooltipEntry> {
+  const map = new Map<string, TooltipEntry>();
+
+  for (const status of Object.values(STATUS_EFFECT_REGISTRY)) {
+    const entry: TooltipEntry = {
+      title: status.name,
+      description: status.description,
+      footer: formatStatusDecay(status.decay),
+    };
+    map.set(status.id, entry);
+    map.set(status.name, entry);
+  }
+
+  // Alias status card IDs in card descriptions
+  map.set('card_overheat', map.get('OVERHEAT')!);
+  map.set('card_gridlock', map.get('GRIDLOCK')!);
+  map.set('card_exhaustion', map.get('EXHAUSTION')!);
+
+  for (const mod of MODS) {
+    const entry: TooltipEntry = {
+      title: `Mod: ${mod.name}`,
+      description: mod.description,
+      footer: `Allowed: ${mod.allowed_tags.join(', ')}`,
+    };
+    map.set(mod.id, entry);
+    map.set(mod.name, entry);
+  }
+
+  for (const [key, entry] of Object.entries(KEYWORD_TOOLTIPS)) {
+    map.set(key, entry);
+  }
+
+  return map;
+}
+
+const TOOLTIP_MAP = buildTooltipMap();
+
+function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// Sort longest keys first so multi-word phrases ("Massed Fire", "Rigid Doctrine", "Reactive Plate") match before shorter tokens
+const TOKEN_PATTERN = new RegExp(
+  `\\b(${[...TOOLTIP_MAP.keys()]
+    .sort((a, b) => b.length - a.length)
+    .map(escapeRegex)
+    .join('|')})\\b`,
+  'g',
+);
+
+const STATUS_ID_SET = new Set<string>(
+  Object.keys(STATUS_EFFECT_REGISTRY) as StatusEffectId[],
+);
+
+interface CardDescriptionProps {
+  text: string;
+  className?: string;
+}
+
+/**
+ * Renders card description text with interactive inline hover tooltips
+ * for all status effects, mods, and combat keywords.
+ */
+export function CardDescription({ text, className }: CardDescriptionProps) {
+  const parts = text.split(TOKEN_PATTERN);
+
+  return (
+    <p className={className ?? 'text-[11px] leading-snug text-stone-300'}>
+      {parts.map((part, idx) => {
+        const entry = TOOLTIP_MAP.get(part);
+        if (!entry) {
+          return <span key={idx}>{part}</span>;
+        }
+        const isStatus = STATUS_ID_SET.has(part) || part.startsWith('card_');
+        return (
+          <span
+            key={idx}
+            data-testid={`card-tooltip-trigger-${part}`}
+            title={`${entry.title}: ${entry.description}${entry.footer ? ` (${entry.footer})` : ''}`}
+            className={`group/tip relative inline-block cursor-help font-semibold underline decoration-dotted underline-offset-2 ${
+              isStatus ? 'text-amber-300' : 'text-sky-300'
+            }`}
+          >
+            {part}
+            <span
+              role="tooltip"
+              data-testid={`card-tooltip-body-${part}`}
+              className="pointer-events-none invisible absolute bottom-full left-0 z-50 mb-1.5 w-52 rounded-md border border-amber-700/80 bg-stone-950 p-2 text-left font-sans text-[11px] font-normal leading-snug text-stone-200 opacity-0 shadow-2xl transition-opacity group-hover/tip:visible group-hover/tip:opacity-100"
+            >
+              <span className="block font-bold text-amber-300">
+                {entry.title}
+              </span>
+              <span className="mt-0.5 block text-stone-200">
+                {entry.description}
+              </span>
+              {entry.footer && (
+                <span className="mt-1 block font-mono text-[10px] text-stone-400">
+                  {entry.footer}
+                </span>
+              )}
+            </span>
+          </span>
+        );
+      })}
+    </p>
+  );
+}

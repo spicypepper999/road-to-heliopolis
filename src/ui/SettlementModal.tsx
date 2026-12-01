@@ -6,6 +6,11 @@ import {
   SETTLEMENT_SUPPLY_PRICES,
 } from '../engine/economy';
 import { useGameStore } from '../store/useGameStore';
+import {
+  CARD_UNIT_TAG_STYLES,
+  CardDescription,
+  getMatchingUnitNames,
+} from './CardDescription';
 
 export function SettlementModal() {
   const run = useGameStore((s) => s.run);
@@ -141,18 +146,47 @@ export function SettlementModal() {
                 </h3>
                 {settlement.cards.map((offer) => {
                   const card = CARD_BY_ID.get(offer.card_id);
+                  const tagStyle = card
+                    ? CARD_UNIT_TAG_STYLES[card.unit_tag]
+                    : null;
+                  const matching = card
+                    ? getMatchingUnitNames(card.unit_tag, run.roster)
+                    : [];
                   return (
                     <button
                       key={offer.card_id}
                       type="button"
                       disabled={offer.sold || run.resources.scrap < offer.price}
                       onClick={() => buyCard(offer.card_id)}
-                      className="flex w-full items-center justify-between rounded border border-stone-800 bg-stone-950 px-3 py-1.5 text-xs disabled:opacity-40 hover:border-amber-500"
+                      className={`flex w-full flex-col gap-1 rounded border border-stone-800 bg-stone-950 px-3 py-2 text-left text-xs disabled:opacity-40 hover:border-amber-500 ${
+                        tagStyle?.accentBorderClass ?? ''
+                      }`}
                     >
-                      <span>{card?.name ?? offer.card_id}</span>
-                      <span className="font-mono text-amber-300">
-                        {offer.sold ? 'SOLD' : `${offer.price} Scrap`}
-                      </span>
+                      <div className="flex w-full items-center justify-between gap-2">
+                        <span className="font-bold text-stone-100">
+                          {card?.name ?? offer.card_id}
+                        </span>
+                        <span className="font-mono text-amber-300">
+                          {offer.sold ? 'SOLD' : `${offer.price} Scrap`}
+                        </span>
+                      </div>
+                      {card && tagStyle && (
+                        <>
+                          <div className="flex flex-wrap items-center gap-1 font-mono text-[10px]">
+                            <span
+                              className={`rounded px-1.5 py-0.5 font-bold ${tagStyle.badgeClass}`}
+                            >
+                              {tagStyle.icon} {tagStyle.label}
+                            </span>
+                            <span className="text-stone-400">
+                              {matching.length > 0
+                                ? `For: ${matching.join(', ')}`
+                                : 'No matching unit'}
+                            </span>
+                          </div>
+                          <CardDescription text={card.description} />
+                        </>
+                      )}
                     </button>
                   );
                 })}

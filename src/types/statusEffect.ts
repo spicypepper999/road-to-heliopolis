@@ -6,6 +6,7 @@ export type StatusEffectId =
   | 'SHREDDED'
   | 'SMOKE'
   | 'FORTIFIED'
+  | 'BARRICADE'
   | 'OVERHEAT'
   | 'GRIDLOCK'
   | 'EXHAUSTION';
@@ -18,6 +19,7 @@ export const STATUS_EFFECT_IDS: readonly StatusEffectId[] = [
   'SHREDDED',
   'SMOKE',
   'FORTIFIED',
+  'BARRICADE',
   'OVERHEAT',
   'GRIDLOCK',
   'EXHAUSTION',

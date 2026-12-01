@@ -89,7 +89,7 @@ Both Player and Enemy sides use a 3x2 matrix:
    * Reset `CP` (Command Points) to `max_cp` (default: `3`).
    * Reset per-turn trackers (e.g., `lane_fire_count = [0, 0, 0]`).
    * Trigger `ON_TURN_START` unit passives and relics.
-   * Draw `5` cards from `draw_pile` (reshuffle `discard_pile` into `draw_pile` if empty).
+   * Draw `6` cards from `draw_pile` (reshuffle `discard_pile` into `draw_pile` if empty).
 2. **Player Action Phase:**
    * Player plays cards by paying `cp_cost` and any `resource_cost` (`ammo`, `fuel`, `supplies`).
    * Resolve card effects immediately in listed order.
@@ -144,6 +144,7 @@ Execute incoming damage in this exact order:
 | `SHREDDED` | Unit | Additive | Persists for combat | Reduces effective `armor` by stack count (min 0). |
 | `SMOKE` | Tile | Duration (turns) | -1 at round end | Unit on tile cannot be targeted by `DIRECT` fire. |
 | `FORTIFIED` | Unit | Duration (turns) | -1 at owner's turn start | Unit behind it in `ROW_REAR` takes 0 AoE damage. |
+| `BARRICADE` | Unit | Additive | Clears at owner's turn start | Deals stack count retaliation damage to any same- or adjacent-lane enemy that fires upon this unit. |
 | `OVERHEAT` | Card | N/A | Exhausted when played | Status card in deck. 1 CP: Exhaust. If unplayed in hand at turn end, deal 2 Hull damage to a random friendly `VEHICLE`. |
 | `GRIDLOCK` | Card | N/A | Exhausted when played | Status card in deck. Unplayable unless 1 CP spent to Exhaust. Prevents movement cards while in hand. |
 | `EXHAUSTION` | Card | N/A | Persists in combat | Unplayable dead draw added when `supplies == 0`. |

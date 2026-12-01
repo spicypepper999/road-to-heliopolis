@@ -714,21 +714,69 @@ function resolveCardEffectsOnce(
         }
         const amount = effect.duration ?? effect.value ?? 1;
         if (effect.status_id === 'SMOKE') {
-          const ally =
-            (options.targetUnitId
-              ? state.player_units.find((u) => u.instance_id === options.targetUnitId)
-              : sourceUnit) ?? null;
-          if (ally) {
+          let smokeTile: RelativeTileCoordinate | null = null;
+          if (card.targeting === 'TILE_ANY' && options.targetTile) {
+            smokeTile = options.targetTile;
+          } else {
+            const ally =
+              (options.targetUnitId
+                ? state.player_units.find(
+                    (u) => u.instance_id === options.targetUnitId,
+                  )
+                : sourceUnit) ?? null;
+            if (ally) {
+              smokeTile = { lane: ally.position.lane, row: ally.position.row };
+            }
+          }
+          if (smokeTile) {
             state = {
               ...state,
               tile_statuses: [
                 ...state.tile_statuses,
                 {
                   side: 'PLAYER',
-                  lane: ally.position.lane,
-                  row: ally.position.row,
+                  lane: smokeTile.lane,
+                  row: smokeTile.row,
                   status_id: 'SMOKE',
                   duration: amount,
+                },
+              ],
+              last_events: [
+                ...state.last_events,
+                {
+                  type: 'STATUS_APPLIED',
+                  targetSide: 'PLAYER',
+                  coord: smokeTile,
+                  statusId: 'SMOKE',
+                  stacks: amount,
+                },
+              ],
+            };
+          }
+        } else if (effect.status_id === 'BARRICADE') {
+          if (sourceUnit) {
+            state = {
+              ...state,
+              player_units: state.player_units.map((u) =>
+                u.instance_id === sourceUnit.instance_id
+                  ? {
+                      ...u,
+                      status_effects: applyStatusEffect(u, 'BARRICADE', amount),
+                    }
+                  : u,
+              ),
+              last_events: [
+                ...state.last_events,
+                {
+                  type: 'STATUS_APPLIED',
+                  targetSide: 'PLAYER',
+                  targetInstanceId: sourceUnit.instance_id,
+                  coord: {
+                    lane: sourceUnit.position.lane,
+                    row: sourceUnit.position.row,
+                  },
+                  statusId: 'BARRICADE',
+                  stacks: amount,
                 },
               ],
             };

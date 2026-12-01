@@ -27,6 +27,7 @@ import {
   applyStatusEffect,
   decayEnemyTurnStartStatuses,
   decayUnitTurnEndStatuses,
+  getStatusStacks,
   hasStatus,
 } from './statusEffects';
 import type {
@@ -402,6 +403,37 @@ function resolveEnemySingleAction(
       isAoe,
     });
     state = dmgResult.state;
+
+    // BARRICADE retaliation: deals stack damage to same- or adjacent-lane enemies firing upon this unit
+    const barricadeDmg = getStatusStacks(defender, 'BARRICADE');
+    if (
+      barricadeDmg > 0 &&
+      Math.abs(activeLane - defender.position.lane) <= 1
+    ) {
+      state = {
+        ...state,
+        last_events: [
+          ...state.last_events,
+          {
+            type: 'ATTACK_FIRED',
+            attackerSide: 'PLAYER',
+            attackerInstanceId: defender.instance_id,
+            from: { lane: defender.position.lane, row: defender.position.row },
+            to: { lane: activeLane, row: enemy.position.row },
+            targeting: 'DIRECT_ADJACENT_LANE',
+            isFlanking: false,
+          },
+        ],
+        log: [
+          ...state.log,
+          `${defender.unit_id} Barricade retaliated against ${enemy.enemy_id} for ${barricadeDmg} dmg!`,
+        ],
+      };
+      const retalRes = applyDamageToEnemyUnit(state, enemy.instance_id, {
+        baseDamage: barricadeDmg,
+      });
+      state = retalRes.state;
+    }
 
     if (action.status_id && (action.status_stacks ?? 1) > 0) {
       const stacks = action.status_stacks ?? 1;

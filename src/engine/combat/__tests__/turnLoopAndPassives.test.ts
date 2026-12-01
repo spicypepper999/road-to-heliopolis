@@ -26,9 +26,9 @@ describe('Turn Loop, CP/Resources, Dead Weight, Escape Track, Status Decay & Lea
     const deadWeights = allCards.filter((c) => c.card_id === 'card_dead_weight');
     const mortars = allCards.filter((c) => c.card_id === 'card_lg_hemortar');
 
-    // Starter deck has 2 copies of card_lg_hemortar -> both converted to card_dead_weight
+    // Starter deck has 2 copies of card_lg_hemortar + 1 card_lg_smoke_round -> all 3 converted to card_dead_weight
     expect(mortars).toHaveLength(0);
-    expect(deadWeights).toHaveLength(2);
+    expect(deadWeights).toHaveLength(3);
 
     // Verify card_dead_weight is unplayable
     const stateWithDeadWeightInHand = {
@@ -292,5 +292,128 @@ describe('Turn Loop, CP/Resources, Dead Weight, Escape Track, Status Decay & Lea
       .filter((u) => u.unit_id === 'unit_lg_halftrack' || u.unit_id === 'unit_lg_hauler')
       .reduce((sum, u) => sum + u.current_hull, 0);
     expect(totalVehicleHullAfter).toBeLessThanOrEqual(totalVehicleHullBefore - 2);
+  });
+
+  it('persists Forward Observer (card_lg_spotter) Artillery discount across turns until consumed', () => {
+    const run = createInitialLeagueRunState();
+    let state = initCombat(run, 'enc_s1_scouts', createSeededRng(21));
+    const rifles = state.player_units.find((u) => u.unit_id === 'unit_lg_rifles')!;
+    const mortar = state.player_units.find((u) => u.unit_id === 'unit_lg_mortar')!;
+
+    state = {
+      ...state,
+      cp: 3,
+      hand: [
+        { instance_id: 'spot_1', card_id: 'card_lg_spotter', upgraded: false },
+      ],
+    };
+
+    // Play Forward Observer on Turn 1
+    state = playCard(state, 'spot_1', {
+      sourceUnitId: rifles.instance_id,
+      targetTile: { lane: 1, row: ROW_FRONT },
+    });
+    expect(state.next_artillery_discount).toEqual({ cp: 1, ammo: 1 });
+
+    // End Turn 1 -> discount MUST persist into Turn 2!
+    let turn2 = endPlayerTurn(state, createSeededRng(21));
+    expect(turn2.turn).toBe(2);
+    expect(turn2.next_artillery_discount).toEqual({ cp: 1, ammo: 1 });
+
+    // Play HE Mortar Shell (normally 1 CP, 1 Ammo) on Turn 2 -> costs 0 CP and 0 Ammo, and clears discount
+    turn2 = {
+      ...turn2,
+      hand: [
+        { instance_id: 'hm_disc', card_id: 'card_lg_hemortar', upgraded: false },
+        ...turn2.hand,
+      ],
+    };
+    const cpBefore = turn2.cp;
+    const ammoBefore = turn2.resources.ammo;
+    turn2 = playCard(turn2, 'hm_disc', {
+      sourceUnitId: mortar.instance_id,
+      targetTile: { lane: 2, row: ROW_REAR },
+    });
+    expect(turn2.cp).toBe(cpBefore);
+    expect(turn2.resources.ammo).toBe(ammoBefore);
+    expect(turn2.next_artillery_discount).toBeNull();
+  });
+
+  it('Smoke Round (card_lg_smoke_round) uses 0 Ammo, deals 0 damage, and applies SMOKE to selected tile', () => {
+    const run = createInitialLeagueRunState();
+    let state = initCombat(run, 'enc_s1_scouts', createSeededRng(22));
+    const mortar = state.player_units.find((u) => u.unit_id === 'unit_lg_mortar')!;
+    const ammoBefore = state.resources.ammo;
+
+    state = {
+      ...state,
+      cp: 3,
+      hand: [
+        { instance_id: 'sr_1', card_id: 'card_lg_smoke_round', upgraded: false },
+      ],
+    };
+
+    state = playCard(state, 'sr_1', {
+      sourceUnitId: mortar.instance_id,
+      targetTile: { lane: 0, row: ROW_FRONT },
+    });
+
+    expect(state.resources.ammo).toBe(ammoBefore);
+    expect(state.tile_statuses).toContainEqual({
+      side: 'PLAYER',
+      lane: 0,
+      row: ROW_FRONT,
+      status_id: 'SMOKE',
+      duration: 1,
+    });
+  });
+
+  it('Barricade (card_lg_barricade) grants +5 Shield and deals 3 retaliation damage to same/adjacent-lane attackers', () => {
+    const run = createInitialLeagueRunState();
+    let state = initCombat(run, 'enc_s1_scouts', createSeededRng(23));
+    const rifles = state.player_units.find((u) => u.unit_id === 'unit_lg_rifles')!; // Player (0,0)
+    const tech = state.enemy_units.find((e) => e.enemy_id === 'en_technical')!; // Enemy (0,0) - same lane
+
+    state = {
+      ...state,
+      cp: 3,
+      hand: [
+        { instance_id: 'bar_1', card_id: 'card_lg_barricade', upgraded: false },
+      ],
+      enemy_units: [
+        {
+          ...tech,
+          current_intent: {
+            action: {
+              id: 'tech_direct',
+              targeting: 'DIRECT_SAME_LANE',
+              damage: 6,
+              description: 'Direct 6 damage.',
+            },
+          },
+        },
+      ],
+    };
+
+    state = playCard(state, 'bar_1', { sourceUnitId: rifles.instance_id });
+    const riflesAfterPlay = state.player_units.find(
+      (u) => u.instance_id === rifles.instance_id,
+    )!;
+    expect(riflesAfterPlay.shield).toBe(5);
+    expect(getStatusStacks(riflesAfterPlay, 'BARRICADE')).toBe(3);
+
+    // End turn -> Raider Technical (lane 0, 12 HP, 0 Armor) fires at Rifles (lane 0) and takes 3 retaliation dmg (12 -> 9 HP)
+    const turn2 = endPlayerTurn(state, createSeededRng(23));
+    expect(
+      turn2.enemy_units.find((e) => e.instance_id === tech.instance_id)
+        ?.current_hull,
+    ).toBe(9);
+    // BARRICADE clears at owner's next turn start
+    expect(
+      getStatusStacks(
+        turn2.player_units.find((u) => u.instance_id === rifles.instance_id)!,
+        'BARRICADE',
+      ),
+    ).toBe(0);
   });
 });

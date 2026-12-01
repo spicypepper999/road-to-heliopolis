@@ -22,7 +22,7 @@ describe('Pre-Battle Unit Placement Phase (DEPLOYMENT) & Status Registry', () =>
     expect(state.phase).toBe('DEPLOYMENT');
     expect(state.turn).toBe(1);
     expect(state.hand).toHaveLength(0);
-    expect(state.draw_pile).toHaveLength(10);
+    expect(state.draw_pile).toHaveLength(12);
     // Enemies already spawned and rolled Turn 1 intents
     expect(state.enemy_units.length).toBeGreaterThan(0);
     for (const enemy of state.enemy_units) {
@@ -87,7 +87,7 @@ describe('Pre-Battle Unit Placement Phase (DEPLOYMENT) & Status Registry', () =>
     expect(turn1.phase).toBe('PLAYER_TURN');
     expect(turn1.turn).toBe(1);
     expect(turn1.cp).toBe(4); // 3 base + 1 League Standard
-    expect(turn1.hand).toHaveLength(5);
+    expect(turn1.hand).toHaveLength(6);
     expect(
       turn1.player_units.find((u) => u.unit_id === 'unit_lg_hauler')?.shield,
     ).toBe(1);

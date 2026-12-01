@@ -66,6 +66,23 @@
     ]
   },
   {
+    "id": "card_lg_barricade",
+    "faction_id": "faction_league",
+    "name": "Barricade",
+    "rarity": "STARTER",
+    "starter_qty": 1,
+    "unit_tag": "INFANTRY",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "SELF",
+    "keywords": [],
+    "description": "Gain 5 SHIELD and BARRICADE (3): deals 3 damage to same/adjacent lane enemies that fire upon this unit this turn.",
+    "effects": [
+      { "type": "SHIELD", "value": 5 },
+      { "type": "APPLY_STATUS", "status_id": "BARRICADE", "value": 3 }
+    ]
+  },
+  {
     "id": "card_lg_hemortar",
     "faction_id": "faction_league",
     "name": "HE Mortar Shell",
@@ -79,6 +96,22 @@
     "description": "Deal 7 damage.",
     "effects": [
       { "type": "DAMAGE", "value": 7, "damage_type": "EXPLOSIVE" }
+    ]
+  },
+  {
+    "id": "card_lg_smoke_round",
+    "faction_id": "faction_league",
+    "name": "Smoke Round",
+    "rarity": "STARTER",
+    "starter_qty": 1,
+    "unit_tag": "ARTILLERY",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "TILE_ANY",
+    "keywords": [],
+    "description": "Deal 0 damage. Apply SMOKE (1 turn) to selected tile.",
+    "effects": [
+      { "type": "APPLY_STATUS", "status_id": "SMOKE", "duration": 1 }
     ]
   },
   {
@@ -342,7 +375,7 @@
     "resource_cost": {},
     "targeting": "ENEMY_ANY",
     "keywords": [],
-    "description": "Apply MARKED (2 turns). Reduce cost of next ARTILLERY card in hand by 1 CP and 1 Ammo.",
+    "description": "Apply MARKED (2 turns). Reduce cost of next ARTILLERY card played by 1 CP and 1 Ammo (persists between turns).",
     "effects": [
       { "type": "APPLY_STATUS", "status_id": "MARKED", "duration": 2 },
       { "type": "COST_REDUCTION", "value": 1, "notes": "Reduces next ARTILLERY card in hand by 1 CP and 1 Ammo." }

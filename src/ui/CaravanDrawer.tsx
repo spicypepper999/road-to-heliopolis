@@ -2,6 +2,11 @@ import { useEffect, useState } from 'react';
 import { CARD_BY_ID, MOD_BY_ID, RELIC_BY_ID, UNIT_BY_ID } from '../data';
 import { useGameStore } from '../store/useGameStore';
 import type { CardInstance } from '../types';
+import {
+  CARD_UNIT_TAG_STYLES,
+  CardDescription,
+  getMatchingUnitNames,
+} from './CardDescription';
 import { StatusBadge } from './StatusBadge';
 
 export type InspectorTab = 'UNITS' | 'DECK' | 'RELICS';
@@ -326,10 +331,15 @@ export function CaravanDrawer({
                     if (!def) {
                       return null;
                     }
+                    const tagStyle = CARD_UNIT_TAG_STYLES[def.unit_tag];
+                    const matchingUnits = getMatchingUnitNames(
+                      def.unit_tag,
+                      displayUnits,
+                    );
                     return (
                       <div
                         key={cardInst.instance_id}
-                        className="rounded-lg border border-stone-800 bg-stone-900/80 p-2.5 space-y-1.5"
+                        className={`rounded-lg border border-stone-800 bg-stone-900/80 p-2.5 space-y-1.5 ${tagStyle.accentBorderClass}`}
                       >
                         <div className="flex items-start justify-between gap-1">
                           <span className="text-xs font-bold text-stone-100">
@@ -343,8 +353,10 @@ export function CaravanDrawer({
                           </span>
                         </div>
                         <div className="flex flex-wrap gap-1 font-mono text-[10px]">
-                          <span className="rounded bg-stone-800 px-1 text-stone-300">
-                            {def.unit_tag}
+                          <span
+                            className={`rounded px-1.5 py-0.5 font-bold ${tagStyle.badgeClass}`}
+                          >
+                            {tagStyle.icon} {tagStyle.label}
                           </span>
                           <span className="rounded bg-stone-950 px-1 text-stone-400">
                             {def.rarity}
@@ -360,9 +372,12 @@ export function CaravanDrawer({
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] leading-snug text-stone-300">
-                          {def.description}
-                        </p>
+                        <div className="truncate font-mono text-[10px] text-stone-400">
+                          {matchingUnits.length > 0
+                            ? `Unit: ${matchingUnits.join(', ')}`
+                            : 'No matching unit'}
+                        </div>
+                        <CardDescription text={def.description} />
                         <div className="border-t border-stone-800 pt-1 font-mono text-[10px] text-stone-500">
                           {def.targeting ?? 'UNPLAYABLE'}
                         </div>
