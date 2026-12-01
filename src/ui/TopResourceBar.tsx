@@ -1,3 +1,4 @@
+import { RELIC_BY_ID } from '../data';
 import { useGameStore } from '../store/useGameStore';
 import type { InspectorTab } from './CaravanDrawer';
 
@@ -100,6 +101,19 @@ export function TopResourceBar({ onOpenInspector }: TopResourceBarProps) {
           </button>
           <button
             type="button"
+            data-testid="open-relics-btn"
+            title={
+              run.relics
+                .map((id) => RELIC_BY_ID.get(id)?.name ?? id)
+                .join(', ') || 'No relics'
+            }
+            onClick={() => onOpenInspector('RELICS')}
+            className="rounded border border-purple-700/70 bg-purple-950/40 px-2.5 py-1 text-xs font-semibold text-purple-200 transition hover:border-purple-400 hover:bg-purple-900/50 cursor-pointer"
+          >
+            Relics ({run.relics.length})
+          </button>
+          <button
+            type="button"
             onClick={() => resetRun()}
             className="rounded border border-stone-700 bg-stone-900 px-2.5 py-1 text-xs font-medium text-stone-200 hover:border-amber-600 hover:text-amber-300 cursor-pointer"
           >
@@ -107,6 +121,36 @@ export function TopResourceBar({ onOpenInspector }: TopResourceBarProps) {
           </button>
         </div>
       </div>
+
+      {run.relics.length > 0 && (
+        <div
+          data-testid="relics-bar"
+          className="border-t border-stone-800/80 bg-stone-950/90 px-4 py-1"
+        >
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-1.5 text-[11px]">
+            <span className="font-mono uppercase tracking-wider text-purple-400">
+              Relics:
+            </span>
+            {run.relics.map((relicId) => {
+              const relic = RELIC_BY_ID.get(relicId);
+              if (!relic) {
+                return null;
+              }
+              return (
+                <button
+                  key={relic.id}
+                  type="button"
+                  title={relic.description}
+                  onClick={() => onOpenInspector('RELICS')}
+                  className="rounded border border-purple-800/60 bg-purple-950/40 px-2 py-0.5 font-medium text-purple-200 transition hover:border-purple-400 hover:bg-purple-900/50 cursor-pointer"
+                >
+                  ✦ {relic.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {statusBanner && (
         <div className="border-t border-stone-800 bg-stone-900/90 px-4 py-1 text-center text-xs text-amber-200">

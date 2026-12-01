@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { CARD_BY_ID, MOD_BY_ID, UNIT_BY_ID } from '../data';
+import { CARD_BY_ID, MOD_BY_ID, RELIC_BY_ID, UNIT_BY_ID } from '../data';
 import { useGameStore } from '../store/useGameStore';
 import type { CardInstance } from '../types';
 
-export type InspectorTab = 'UNITS' | 'DECK';
+export type InspectorTab = 'UNITS' | 'DECK' | 'RELICS';
 type DeckFilter = 'ALL' | 'DRAW' | 'HAND' | 'DISCARD' | 'EXHAUST';
 
 interface CaravanDrawerProps {
@@ -110,6 +110,18 @@ export function CaravanDrawer({
               }`}
             >
               Deck ({run.deck.length})
+            </button>
+            <button
+              type="button"
+              data-testid="drawer-tab-relics"
+              onClick={() => onChangeTab('RELICS')}
+              className={`rounded px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition cursor-pointer ${
+                activeTab === 'RELICS'
+                  ? 'bg-amber-600 text-stone-950'
+                  : 'border border-stone-700 bg-stone-900 text-stone-300 hover:border-amber-600'
+              }`}
+            >
+              Relics ({run.relics.length})
             </button>
           </div>
 
@@ -265,7 +277,7 @@ export function CaravanDrawer({
                 })}
               </div>
             </>
-          ) : (
+          ) : activeTab === 'DECK' ? (
             <>
               {/* Combat pile sub-filters when in combat */}
               {inCombat && combat && (
@@ -351,6 +363,50 @@ export function CaravanDrawer({
                         </p>
                         <div className="border-t border-stone-800 pt-1 font-mono text-[10px] text-stone-500">
                           {def.targeting ?? 'UNPLAYABLE'}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="flex items-center justify-between text-xs text-stone-400">
+                <span>Equipped Caravan Relics</span>
+                <span className="font-mono">{run.relics.length} active</span>
+              </div>
+
+              {run.relics.length === 0 ? (
+                <div className="rounded border border-stone-800 bg-stone-900/50 p-6 text-center text-xs text-stone-500">
+                  No relics equipped yet.
+                </div>
+              ) : (
+                <div className="space-y-2.5" data-testid="relics-list">
+                  {run.relics.map((relicId) => {
+                    const relic = RELIC_BY_ID.get(relicId);
+                    if (!relic) {
+                      return null;
+                    }
+                    return (
+                      <div
+                        key={relic.id}
+                        data-testid={`relic-item-${relic.id}`}
+                        className="rounded-lg border border-purple-800/60 bg-stone-900/80 p-3 space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-purple-200">
+                            ✦ {relic.name}
+                          </span>
+                          <span className="rounded bg-purple-950/80 px-2 py-0.5 font-mono text-[10px] text-purple-300">
+                            {relic.is_starter ? 'STARTER RELIC' : 'RELIC'}
+                          </span>
+                        </div>
+                        <p className="text-xs text-stone-200">
+                          {relic.description}
+                        </p>
+                        <div className="font-mono text-[10px] text-stone-500">
+                          Trigger: {relic.trigger}
                         </div>
                       </div>
                     );
