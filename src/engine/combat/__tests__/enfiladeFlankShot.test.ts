@@ -65,11 +65,12 @@ describe('Enfilade / Flank Shot Rule (DIRECT_SAME_LANE)', () => {
         ?.current_hull,
     ).toBe(halftrackBefore);
 
-    // Bullion Hauler at Center Rear (1,1) took the Flank Shot: 6 dmg - 3 armor = 3 -> 1 shield + 2 hull (18 -> 16)
+    // Bullion Hauler at Center Rear (1,1) took the Flank Shot:
+    // 6 base + 3 Rigid Doctrine Flank Vulnerability = 9 dmg - 3 armor = 6 -> 1 shield + 5 hull (18 -> 13)
     expect(
       turn2.player_units.find((u) => u.unit_id === 'unit_lg_hauler')
         ?.current_hull,
-    ).toBe(haulerBefore - 2);
+    ).toBe(haulerBefore - 5);
   });
 
   it('empty Right lane with empty Center Rear -> Enemy Right-lane unit falls back to Center Front', () => {

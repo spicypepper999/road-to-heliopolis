@@ -118,7 +118,7 @@ const KEYWORD_TOOLTIPS: Record<string, TooltipEntry> = {
   'Rigid Doctrine': {
     title: 'PASSIVE_RIGID_DOCTRINE',
     description:
-      'Moving ARMORED or ARTILLERY units costs +1 CP unless ignored by a card, Gyro Stabilizer, or adjacent Command Car.',
+      'Moving ARMORED or ARTILLERY units costs +1 CP unless ignored by a card, Gyro Stabilizer, or adjacent Command Car. Enemy Enfilade Flank Shots deal +3 bonus damage.',
   },
   armor_pierce: {
     title: 'Armor Pierce',

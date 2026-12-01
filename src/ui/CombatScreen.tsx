@@ -6,6 +6,7 @@ import {
   canPlayCard,
   getEnemyUnitAt,
   getPlayerUnitAt,
+  getRigidDoctrineFlankDamageBonus,
   getUnitCrossEffects,
   getValidEnemyTargets,
   hasSmokeOnTile,
@@ -120,20 +121,27 @@ export function CombatScreen() {
     ? CARD_BY_ID.get(selectedCardInst.card_id) ?? null
     : null;
 
-  // Determine default source unit for the active (selected or hovered) card
-  const activeSourceUnit: CombatUnitState | null = activeCardDef
-    ? combat.player_units.find((u) => {
+  // Determine default source unit AND all owning units for the active (selected or hovered) card
+  const activeCardOwnerUnits: CombatUnitState[] = activeCardDef
+    ? combat.player_units.filter((u) => {
         if (u.current_hull <= 0) {
           return false;
         }
-        if (
-          activeCardDef.unit_tag === 'UNIVERSAL' ||
-          activeCardDef.unit_tag === 'STATUS'
-        ) {
+        if (activeCardDef.unit_tag === 'STATUS') {
           return false;
         }
+        if (activeCardDef.unit_tag === 'UNIVERSAL') {
+          return activeCardDef.targeting === 'ALLY_ALL';
+        }
         return UNIT_BY_ID.get(u.unit_id)?.tags.includes(activeCardDef.unit_tag);
-      }) ?? null
+      })
+    : [];
+  const activeSourceUnit: CombatUnitState | null = activeCardOwnerUnits[0] ?? null;
+  const activeCardOwnerIds = new Set(
+    activeCardOwnerUnits.map((u) => u.instance_id),
+  );
+  const activeCardTagStyle = activeCardDef
+    ? CARD_UNIT_TAG_STYLES[activeCardDef.unit_tag]
     : null;
 
   const isEnemyTargetingActive =
@@ -332,8 +340,12 @@ export function CombatScreen() {
       return `Multi-Weapon (${intent.lane_weapons.length} lanes)`;
     }
     const parts: string[] = [];
+    const flankBonus =
+      combat && intent.isFlanking ? getRigidDoctrineFlankDamageBonus(combat) : 0;
     if (intent.action.damage) {
-      parts.push(`⚔ ${intent.action.damage} dmg`);
+      parts.push(
+        `⚔ ${intent.action.damage + flankBonus} dmg${flankBonus > 0 ? ` (+${flankBonus})` : ''}`,
+      );
     }
     if (intent.action.shield) {
       parts.push(`🛡 +${intent.action.shield}`);
@@ -581,8 +593,7 @@ export function CombatScreen() {
                   const isActiveCardOwner =
                     !isDeployment &&
                     unit !== null &&
-                    activeSourceUnit !== null &&
-                    unit.instance_id === activeSourceUnit.instance_id;
+                    activeCardOwnerIds.has(unit.instance_id);
 
                   const isHighlighted =
                     canMoveHere ||
@@ -632,7 +643,7 @@ export function CombatScreen() {
                                   : isHighlighted
                                     ? 'border-amber-400 bg-amber-950/30 ring-1 ring-amber-400/60 cursor-pointer'
                                     : isActiveCardOwner
-                                      ? 'border-sky-400 bg-sky-950/30 ring-2 ring-sky-400/70'
+                                      ? 'border-amber-300 bg-amber-950/35 ring-2 ring-amber-300/90 shadow-[0_0_16px_rgba(251,191,36,0.28)]'
                                       : row === ROW_FRONT
                                         ? 'border-sky-900/70 bg-stone-950/80'
                                         : 'border-stone-800 bg-stone-950/60'
@@ -644,6 +655,14 @@ export function CombatScreen() {
                           {row === ROW_FRONT ? 'FRONT ►' : 'REAR'}
                         </span>
                         <div className="flex items-center gap-1">
+                          {isActiveCardOwner && activeCardTagStyle && (
+                            <span
+                              data-testid="card-owner-badge"
+                              className="rounded bg-amber-400 px-1 font-bold text-stone-950"
+                            >
+                              {activeCardTagStyle.icon} CARD UNIT
+                            </span>
+                          )}
                           {isLogHighlighted && (
                             <span
                               data-testid="log-highlight-badge"
@@ -1007,20 +1026,12 @@ export function CombatScreen() {
                   0;
 
                 return (
-                  <motion.button
+                  <div
                     key={cardInst.instance_id}
-                    layout
-                    initial={{ opacity: 0, y: 18, scale: 0.96 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -16, scale: 0.92 }}
-                    whileHover={disabled ? undefined : { y: -4 }}
-                    transition={{ duration: 0.18 }}
-                    type="button"
-                    data-testid={`hand-card-${def.id}`}
-                    disabled={disabled}
+                    className="flex"
                     onMouseEnter={() => {
+                      setHoveredCardInstanceId(cardInst.instance_id);
                       if (!disabled) {
-                        setHoveredCardInstanceId(cardInst.instance_id);
                         soundManager.play('card_hover');
                       }
                     }}
@@ -1029,8 +1040,19 @@ export function CombatScreen() {
                         prev === cardInst.instance_id ? null : prev,
                       );
                     }}
-                    onClick={() => handleCardClick(cardInst.instance_id)}
-                    className={`flex flex-col justify-between rounded-lg border p-2.5 text-left transition ${tagStyle.accentBorderClass} ${
+                  >
+                    <motion.button
+                      layout
+                      initial={{ opacity: 0, y: 18, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -16, scale: 0.92 }}
+                      whileHover={disabled ? undefined : { y: -4 }}
+                      transition={{ duration: 0.18 }}
+                      type="button"
+                      data-testid={`hand-card-${def.id}`}
+                      disabled={disabled}
+                      onClick={() => handleCardClick(cardInst.instance_id)}
+                      className={`flex w-full flex-col justify-between rounded-lg border p-2.5 text-left transition ${tagStyle.accentBorderClass} ${
                       isSelected
                         ? 'border-amber-400 bg-amber-950/40 ring-2 ring-amber-400/70'
                         : !disabled
@@ -1077,7 +1099,8 @@ export function CombatScreen() {
                     <div className="mt-2 border-t border-stone-800 pt-1 font-mono text-[10px] text-stone-500">
                       {def.targeting ?? 'UNPLAYABLE'}
                     </div>
-                  </motion.button>
+                    </motion.button>
+                  </div>
                 );
               })}
             </AnimatePresence>

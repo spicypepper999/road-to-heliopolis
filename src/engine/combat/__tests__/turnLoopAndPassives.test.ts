@@ -97,7 +97,7 @@ describe('Turn Loop, CP/Resources, Dead Weight, Escape Track, Status Decay & Lea
     ).toBe(2);
   });
 
-  it('enforces PASSIVE_RIGID_DOCTRINE (+1 CP moving ARMORED/ARTILLERY, Gridlock on 5+ units)', () => {
+  it('enforces PASSIVE_RIGID_DOCTRINE (+1 CP moving ARMORED/ARTILLERY, no 5+ unit Gridlock)', () => {
     const run = createInitialLeagueRunState();
     // Add a 5th unit (Command Car) in Rear-R (2,1) so 5 tiles are occupied
     const cmdDef = UNIT_BY_ID.get('unit_lg_command')!;
@@ -117,8 +117,8 @@ describe('Turn Loop, CP/Resources, Dead Weight, Escape Track, Status Decay & Lea
 
     let state = initCombat(run, 'enc_s1_scouts', createSeededRng(13));
     const allCards = [...state.hand, ...state.draw_pile, ...state.discard_pile];
-    // 5 units occupied => 1 copy of card_gridlock shuffled into deck
-    expect(allCards.filter((c) => c.card_id === 'card_gridlock')).toHaveLength(1);
+    // 5 units occupied => NO card_gridlock shuffled into deck (League relies on numbers)
+    expect(allCards.filter((c) => c.card_id === 'card_gridlock')).toHaveLength(0);
 
     // Remove Command Car from board so Half-Track is NOT adjacent to Command Car
     state = {

@@ -21,10 +21,10 @@
         "id": "PASSIVE_RIGID_DOCTRINE",
         "name": "Rigid Doctrine",
         "kind": "WEAKNESS",
-        "summary": "Heavy units cost extra CP to reposition, and crowded formations risk Gridlock.",
+        "summary": "Heavy units cost extra CP to reposition, and exposed flanks take bonus damage.",
         "details": [
           "Moving an ARMORED or ARTILLERY unit costs +1 CP unless ignored by a card, Gyro Stabilizer, or an adjacent Command Car.",
-          "If 5 or 6 player grid tiles are occupied at combat start, 1 copy of Gridlock is shuffled into your draw pile."
+          "Rigid Frontline: Enemy Enfilade Flank Shots (firing through an empty lane into ROW_REAR) deal +3 bonus damage."
         ]
       }
     ]

@@ -99,17 +99,19 @@ export function getRigidDoctrineMovePenalty(
   return 0;
 }
 
+export const RIGID_DOCTRINE_FLANK_BONUS = 3;
+
 /**
- * PASSIVE_RIGID_DOCTRINE (Part 2):
- * If 5 or 6 player grid tiles are occupied at combat start, shuffle 1 copy of
- * card_gridlock into the draw pile.
+ * PASSIVE_RIGID_DOCTRINE (Part 2 — Rigid Frontline):
+ * Because League doctrine relies on unbroken front-to-back formations,
+ * enemy Enfilade Flank Shots (firing through an empty lane into ROW_REAR)
+ * deal +3 bonus damage.
  */
-export function shouldShuffleRigidDoctrineGridlock(
-  state: Pick<CombatState, 'faction_id' | 'player_units'>,
-): boolean {
+export function getRigidDoctrineFlankDamageBonus(
+  state: Pick<CombatState, 'faction_id'>,
+): number {
   if (state.faction_id !== 'faction_league') {
-    return false;
+    return 0;
   }
-  const aliveCount = state.player_units.filter((u) => u.current_hull > 0).length;
-  return aliveCount >= 5;
+  return RIGID_DOCTRINE_FLANK_BONUS;
 }

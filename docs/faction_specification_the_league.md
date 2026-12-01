@@ -11,7 +11,7 @@
 * **Strength — `PASSIVE_MASSED_FIRE`:** Whenever a friendly unit fires down a lane (`lane_index`), increment `lane_fire_count[lane_index]`. If `lane_fire_count[lane_index] >= 2` in the same turn, that attack and all subsequent attacks down that lane this turn gain **+2 Damage** (stacks per additional shot: 2nd shot = +2, 3rd shot = +4).
 * **Weakness — `PASSIVE_RIGID_DOCTRINE`:**
   1. Moving a unit with tag `ARMORED` or `ARTILLERY` costs **+1 CP** unless the card explicitly states `Ignore Rigid Doctrine`.
-  2. If `5` or `6` player grid tiles are occupied at the start of combat, shuffle `1` copy of `card_gridlock` into the draw pile.
+  2. **Rigid Frontline:** Enemy **Enfilade Flank Shots** (firing through an empty lane into `ROW_REAR`) deal **+3 bonus damage**.
 
 ---
 

@@ -22,6 +22,7 @@ import {
   ROW_FRONT,
   ROW_REAR,
 } from './grid';
+import { getRigidDoctrineFlankDamageBonus } from './passives';
 import { pickWeighted, type Rng } from './rng';
 import {
   applyStatusEffect,
@@ -502,17 +503,20 @@ function resolveEnemySingleAction(
       // so moving into/out of a lane before enemy turn plugs or opens Enfilade Flank Shots.
       const resolved = resolveDirectSameLaneTarget(state, 'PLAYER', activeLane);
       if (resolved.targetCoord) {
+        const flankBonus = resolved.isFlanking
+          ? getRigidDoctrineFlankDamageBonus(state)
+          : 0;
         if (resolved.isFlanking) {
           state = {
             ...state,
             log: [
               ...state.log,
-              `${enemy.enemy_id} executed an Enfilade Flank Shot -> (${resolved.targetCoord.lane},${resolved.targetCoord.row})!`,
+              `${enemy.enemy_id} executed an Enfilade Flank Shot${flankBonus > 0 ? ` (+${flankBonus} Rigid Doctrine)` : ''} -> (${resolved.targetCoord.lane},${resolved.targetCoord.row})!`,
             ],
           };
         }
         emitEnemyAttack(resolved.targetCoord, resolved.isFlanking);
-        hitTile(resolved.targetCoord, action.damage, false);
+        hitTile(resolved.targetCoord, action.damage + flankBonus, false);
         if (
           action.rear_splash_damage &&
           !resolved.isFlanking &&

@@ -18,7 +18,6 @@ import {
   getPlayerUnitAt,
   isInBounds,
 } from './grid';
-import { shouldShuffleRigidDoctrineGridlock } from './passives';
 import { createSeededRng, shuffleArray, type Rng } from './rng';
 import {
   decayPlayerTurnStartStatuses,
@@ -234,20 +233,6 @@ export function initCombat(
       { instance_id: 'card_exhaustion_1', card_id: 'card_exhaustion', upgraded: false },
       { instance_id: 'card_exhaustion_2', card_id: 'card_exhaustion', upgraded: false },
     );
-  }
-
-  // League PASSIVE_RIGID_DOCTRINE: 5-6 player tiles occupied => shuffle 1 card_gridlock
-  if (
-    shouldShuffleRigidDoctrineGridlock({
-      faction_id: runState.faction_id,
-      player_units: playerUnits,
-    })
-  ) {
-    drawPile.push({
-      instance_id: 'card_gridlock_doctrine_1',
-      card_id: 'card_gridlock',
-      upgraded: false,
-    });
   }
 
   drawPile = shuffleArray(drawPile, rng);
