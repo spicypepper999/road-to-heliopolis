@@ -70,10 +70,16 @@ export function createSettlementState(
 ): SettlementState {
   const tradeLocked = runState.resources.bounty >= 2;
 
+  const aliveUnitIds = new Set(
+    runState.roster
+      .filter((u) => u.current_hull > 0)
+      .map((u) => u.unit_id),
+  );
   const factionCards = CARDS.filter(
     (c) =>
       c.faction_id === runState.faction_id &&
-      (c.rarity === 'COMMON' || c.rarity === 'UNCOMMON' || c.rarity === 'RARE'),
+      (c.rarity === 'COMMON' || c.rarity === 'UNCOMMON' || c.rarity === 'RARE') &&
+      (!c.unit_id || aliveUnitIds.has(c.unit_id)),
   );
   const selectedCards = shuffleArray(factionCards, rng)
     .slice(0, 3)
@@ -327,6 +333,11 @@ export function hireSettlementUnit(
   };
 
   const maxCargoBonus = unitDef.max_cargo_bonus ?? 0;
+  const recruitedCards = unitDef.default_cards.map((cardId, idx) => ({
+    instance_id: `${cardId}_hired_${runState.deck.length + idx + 1}`,
+    card_id: cardId,
+    upgraded: false,
+  }));
 
   return {
     runState: {
@@ -337,6 +348,7 @@ export function hireSettlementUnit(
         max_cargo: runState.resources.max_cargo + maxCargoBonus,
       },
       roster: [...runState.roster, newUnit],
+      deck: [...runState.deck, ...recruitedCards],
     },
     settlement: {
       ...settlement,

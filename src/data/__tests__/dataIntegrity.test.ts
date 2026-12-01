@@ -58,15 +58,11 @@ describe('JSON Data Catalogs & Schema Integrity', () => {
     expect(UNITS.filter((u) => u.is_starter)).toHaveLength(4);
     expect(UNITS.filter((u) => !u.is_starter)).toHaveLength(6);
 
-    // League card pool: 9 starter defs (12 copies) + 10 common + 10 uncommon + 6 rare + 4 status cards
+    // League card pool: unit default/starter cards + 10 common + 14 uncommon + 8 rare + 4 status cards
     const leagueCards = CARDS.filter((c) => c.faction_id === 'faction_league');
-    const starterCopies = leagueCards
-      .filter((c) => c.rarity === 'STARTER')
-      .reduce((sum, c) => sum + (c.starter_qty ?? 0), 0);
-    expect(starterCopies).toBe(12);
     expect(leagueCards.filter((c) => c.rarity === 'COMMON')).toHaveLength(10);
-    expect(leagueCards.filter((c) => c.rarity === 'UNCOMMON')).toHaveLength(10);
-    expect(leagueCards.filter((c) => c.rarity === 'RARE')).toHaveLength(6);
+    expect(leagueCards.filter((c) => c.rarity === 'UNCOMMON')).toHaveLength(14);
+    expect(leagueCards.filter((c) => c.rarity === 'RARE')).toHaveLength(8);
     expect(CARDS.filter((c) => c.rarity === 'STATUS')).toHaveLength(4);
 
     // Enemies: 10 standard + 4 boss units
@@ -95,11 +91,24 @@ describe('JSON Data Catalogs & Schema Integrity', () => {
       if (!unit.is_starter) {
         expect(unit.scrap_cost, `Recruitable unit ${unit.id} missing scrap_cost`).toBeGreaterThan(0);
       }
+      expect(unit.default_cards, `Unit ${unit.id} must define exactly 3 default_cards`).toHaveLength(3);
+      for (const cardId of unit.default_cards) {
+        expect(CARD_BY_ID.has(cardId), `Unknown default_card ${cardId} on ${unit.id}`).toBe(true);
+      }
+      expect(unit.unique_cards.length, `Unit ${unit.id} must define at least 1 unique card`).toBeGreaterThan(0);
+      for (const cardId of unit.unique_cards) {
+        const card = CARD_BY_ID.get(cardId);
+        expect(card, `Unknown unique_card ${cardId} on ${unit.id}`).toBeDefined();
+        expect(card?.unit_id, `Unique card ${cardId} must have unit_id=${unit.id}`).toBe(unit.id);
+      }
     }
   });
 
-  it('validates all card cross-references (status IDs and generated card IDs)', () => {
+  it('validates all card cross-references (status IDs, unit_id, and generated card IDs)', () => {
     for (const card of CARDS) {
+      if (card.unit_id) {
+        expect(UNIT_BY_ID.has(card.unit_id), `Card ${card.id} references unknown unit_id ${card.unit_id}`).toBe(true);
+      }
       if (card.cp_cost !== null) {
         expect(card.cp_cost).toBeGreaterThanOrEqual(0);
       }
@@ -254,7 +263,7 @@ describe('Zustand Store Default League RunState', () => {
       expect(UNIT_BY_ID.has(unit.unit_id), `Missing starter unit ${unit.unit_id}`).toBe(true);
     }
 
-    expect(run.deck).toHaveLength(12);
+    expect(run.deck).toHaveLength(13);
     for (const card of run.deck) {
       expect(CARD_BY_ID.has(card.card_id), `Missing starter card ${card.card_id}`).toBe(true);
     }
@@ -268,7 +277,7 @@ describe('Zustand Store Default League RunState', () => {
     const storeRun = useGameStore.getState().run;
     expect(storeRun.faction_id).toBe('faction_league');
     expect(storeRun.roster).toHaveLength(4);
-    expect(storeRun.deck).toHaveLength(12);
+    expect(storeRun.deck).toHaveLength(13);
   });
 });
 

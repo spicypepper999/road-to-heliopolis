@@ -1,5 +1,6 @@
 import { CARD_BY_ID, ENEMY_BY_ID, UNIT_BY_ID } from '../../data';
 import type { GridSide, RelativeTileCoordinate, StatusEffectId } from '../../types';
+import { doesUnitMatchCard } from './cardResolver';
 import {
   getAliveEnemyUnits,
   getAlivePlayerUnits,
@@ -137,8 +138,7 @@ export function resolveCombatLogEntryMeta(
         cardDef.unit_tag !== 'STATUS'
       ) {
         for (const unit of getAlivePlayerUnits(state)) {
-          const def = UNIT_BY_ID.get(unit.unit_id);
-          if (def?.tags.includes(cardDef.unit_tag)) {
+          if (doesUnitMatchCard(unit, cardDef)) {
             pushPlayerUnit(unit);
           }
         }

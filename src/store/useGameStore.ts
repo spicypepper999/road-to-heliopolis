@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { CARDS, ENCOUNTER_BY_ID, EVENT_BY_ID, RELICS, UNITS } from '../data';
+import { ENCOUNTER_BY_ID, EVENT_BY_ID, RELICS, UNITS } from '../data';
 import {
   canPlayCard,
   confirmDeployment,
@@ -84,23 +84,23 @@ export function createInitialLeagueRunState(): RunState {
 
   const deck: CardInstance[] = [];
   let cardSerial = 1;
-  for (const card of CARDS) {
-    if (
-      card.faction_id === 'faction_league' &&
-      card.rarity === 'STARTER' &&
-      card.starter_qty &&
-      card.starter_qty > 0
-    ) {
-      for (let i = 0; i < card.starter_qty; i += 1) {
-        deck.push({
-          instance_id: `${card.id}_${cardSerial}`,
-          card_id: card.id,
-          upgraded: false,
-        });
-        cardSerial += 1;
-      }
+  // Every starter unit brings its 3 default cards
+  for (const unit of starterUnits) {
+    for (const cardId of unit.default_cards) {
+      deck.push({
+        instance_id: `${cardId}_${cardSerial}`,
+        card_id: cardId,
+        upgraded: false,
+      });
+      cardSerial += 1;
     }
   }
+  // Plus 1 UNIVERSAL Shift Formation card for tactical repositioning from Turn 1
+  deck.push({
+    instance_id: `card_lg_shift_${cardSerial}`,
+    card_id: 'card_lg_shift',
+    upgraded: false,
+  });
 
   const starterRelics = RELICS.filter(
     (relic) => relic.faction_id === 'faction_league' && relic.is_starter,
@@ -854,6 +854,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
           res.runState.faction_id,
           res.grant_card_draft,
           createSeededRng(state.seed + nextRngStep * 93),
+          res.runState.roster,
         );
         eventRewards = {
           scrap: 0,

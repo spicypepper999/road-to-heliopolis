@@ -41,6 +41,26 @@ import type {
   PredictedDamage,
 } from './types';
 
+/**
+ * Returns true if the given friendly unit is eligible to own/activate `card`.
+ * - If `card.unit_id` is set, only that exact unit matches.
+ * - `UNIVERSAL` and `STATUS` cards are not owned by a specific unit tag.
+ * - Otherwise, any unit possessing `card.unit_tag` matches.
+ */
+export function doesUnitMatchCard(
+  unit: { unit_id: string },
+  card: CardDefinition,
+): boolean {
+  if (card.unit_id) {
+    return unit.unit_id === card.unit_id;
+  }
+  if (card.unit_tag === 'UNIVERSAL' || card.unit_tag === 'STATUS') {
+    return false;
+  }
+  const def = UNIT_BY_ID.get(unit.unit_id);
+  return def ? def.tags.includes(card.unit_tag) : false;
+}
+
 function resolveSourceUnit(
   state: CombatState,
   card: CardDefinition,
@@ -54,8 +74,7 @@ function resolveSourceUnit(
       return null;
     }
     if (card.unit_tag !== 'UNIVERSAL' && card.unit_tag !== 'STATUS') {
-      const def = UNIT_BY_ID.get(explicit.unit_id);
-      if (!def || !def.tags.includes(card.unit_tag)) {
+      if (!doesUnitMatchCard(explicit, card)) {
         return null;
       }
     }
@@ -67,7 +86,7 @@ function resolveSourceUnit(
   }
 
   const matching = getAlivePlayerUnits(state).filter((u) =>
-    UNIT_BY_ID.get(u.unit_id)?.tags.includes(card.unit_tag as never),
+    doesUnitMatchCard(u, card),
   );
   return matching[0] ?? null;
 }
@@ -673,6 +692,67 @@ function resolveCardEffectsOnce(
                 ? { ...u, shield: u.shield + shieldAmount }
                 : u,
             ),
+          };
+        } else if (card.id === 'card_lg_ht_overwatch' && sourceUnit) {
+          const rearAlly =
+            sourceUnit.position.row === ROW_FRONT
+              ? getPlayerUnitAt(state, sourceUnit.position.lane, ROW_REAR)
+              : null;
+          if (rearAlly) {
+            state = {
+              ...state,
+              player_units: state.player_units.map((u) =>
+                u.instance_id === rearAlly.instance_id
+                  ? { ...u, shield: u.shield + shieldAmount }
+                  : u,
+              ),
+              last_events: [
+                ...state.last_events,
+                {
+                  type: 'SHIELD_GAINED',
+                  targetSide: 'PLAYER',
+                  targetInstanceId: rearAlly.instance_id,
+                  coord: {
+                    lane: rearAlly.position.lane,
+                    row: rearAlly.position.row,
+                  },
+                  amount: shieldAmount,
+                },
+              ],
+            };
+          }
+        } else if (card.id === 'card_lg_landship_bastion' && sourceUnit) {
+          const adjShield = 4;
+          const shieldedEvents: CombatState['last_events'] = [];
+          state = {
+            ...state,
+            player_units: state.player_units.map((u) => {
+              if (u.current_hull <= 0) {
+                return u;
+              }
+              if (u.instance_id === sourceUnit.instance_id) {
+                shieldedEvents.push({
+                  type: 'SHIELD_GAINED',
+                  targetSide: 'PLAYER',
+                  targetInstanceId: u.instance_id,
+                  coord: { lane: u.position.lane, row: u.position.row },
+                  amount: shieldAmount,
+                });
+                return { ...u, shield: u.shield + shieldAmount };
+              }
+              if (isOrthogonallyAdjacent(sourceUnit.position, u.position)) {
+                shieldedEvents.push({
+                  type: 'SHIELD_GAINED',
+                  targetSide: 'PLAYER',
+                  targetInstanceId: u.instance_id,
+                  coord: { lane: u.position.lane, row: u.position.row },
+                  amount: adjShield,
+                });
+                return { ...u, shield: u.shield + adjShield };
+              }
+              return u;
+            }),
+            last_events: [...state.last_events, ...shieldedEvents],
           };
         } else {
           const targetId = options.targetUnitId ?? sourceUnit?.instance_id;

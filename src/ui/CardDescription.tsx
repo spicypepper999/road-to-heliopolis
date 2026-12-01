@@ -1,6 +1,6 @@
 import { MODS, UNIT_BY_ID } from '../data';
 import { formatStatusDecay, STATUS_EFFECT_REGISTRY } from '../engine/combat';
-import type { CardTag, StatusEffectId, UnitInstance } from '../types';
+import type { CardTag, UnitInstance } from '../types';
 
 export interface CardUnitTagStyle {
   label: string;
@@ -69,7 +69,18 @@ export const CARD_UNIT_TAG_STYLES: Record<CardTag, CardUnitTagStyle> = {
 export function getMatchingUnitNames(
   unitTag: CardTag,
   roster: readonly Pick<UnitInstance, 'unit_id' | 'current_hull'>[],
+  unitId?: string,
 ): string[] {
+  if (unitId) {
+    const uniqueDef = UNIT_BY_ID.get(unitId);
+    const hasAlive = roster.some(
+      (u) => u.current_hull > 0 && u.unit_id === unitId,
+    );
+    if (hasAlive && uniqueDef) {
+      return [uniqueDef.name];
+    }
+    return uniqueDef ? [`${uniqueDef.name} (Unique)`] : [];
+  }
   if (unitTag === 'UNIVERSAL') {
     return ['Any Unit'];
   }
@@ -91,13 +102,22 @@ export function getMatchingUnitNames(
   return names;
 }
 
+type TooltipKind = 'STATUS' | 'MOD' | 'KEYWORD';
+
 interface TooltipEntry {
+  kind: TooltipKind;
   title: string;
   description: string;
   footer?: string;
 }
 
-const KEYWORD_TOOLTIPS: Record<string, TooltipEntry> = {
+const TOOLTIP_TRIGGER_CLASSES: Record<TooltipKind, string> = {
+  STATUS: 'text-amber-300',
+  MOD: 'text-emerald-300',
+  KEYWORD: 'text-sky-300',
+};
+
+const KEYWORD_TOOLTIPS: Record<string, Omit<TooltipEntry, 'kind'>> = {
   EXHAUST: {
     title: 'Exhaust',
     description: 'Removed from your deck for the remainder of this combat after being played.',
@@ -136,6 +156,7 @@ function buildTooltipMap(): Map<string, TooltipEntry> {
 
   for (const status of Object.values(STATUS_EFFECT_REGISTRY)) {
     const entry: TooltipEntry = {
+      kind: 'STATUS',
       title: status.name,
       description: status.description,
       footer: formatStatusDecay(status.decay),
@@ -145,12 +166,16 @@ function buildTooltipMap(): Map<string, TooltipEntry> {
   }
 
   // Alias status card IDs in card descriptions
-  map.set('card_overheat', map.get('OVERHEAT')!);
-  map.set('card_gridlock', map.get('GRIDLOCK')!);
-  map.set('card_exhaustion', map.get('EXHAUSTION')!);
+  const overheat = map.get('OVERHEAT');
+  if (overheat) map.set('card_overheat', overheat);
+  const gridlock = map.get('GRIDLOCK');
+  if (gridlock) map.set('card_gridlock', gridlock);
+  const exhaustion = map.get('EXHAUSTION');
+  if (exhaustion) map.set('card_exhaustion', exhaustion);
 
   for (const mod of MODS) {
     const entry: TooltipEntry = {
+      kind: 'MOD',
       title: `Mod: ${mod.name}`,
       description: mod.description,
       footer: `Allowed: ${mod.allowed_tags.join(', ')}`,
@@ -160,7 +185,7 @@ function buildTooltipMap(): Map<string, TooltipEntry> {
   }
 
   for (const [key, entry] of Object.entries(KEYWORD_TOOLTIPS)) {
-    map.set(key, entry);
+    map.set(key, { kind: 'KEYWORD', ...entry });
   }
 
   return map;
@@ -181,17 +206,13 @@ const TOKEN_PATTERN = new RegExp(
   'g',
 );
 
-const STATUS_ID_SET = new Set<string>(
-  Object.keys(STATUS_EFFECT_REGISTRY) as StatusEffectId[],
-);
-
 interface CardDescriptionProps {
   text: string;
   className?: string;
 }
 
 /**
- * Renders card description text with interactive inline hover tooltips
+ * Renders card or mod description text with consistent interactive inline hover tooltips
  * for all status effects, mods, and combat keywords.
  */
 export function CardDescription({ text, className }: CardDescriptionProps) {
@@ -204,15 +225,12 @@ export function CardDescription({ text, className }: CardDescriptionProps) {
         if (!entry) {
           return <span key={idx}>{part}</span>;
         }
-        const isStatus = STATUS_ID_SET.has(part) || part.startsWith('card_');
         return (
           <span
             key={idx}
             data-testid={`card-tooltip-trigger-${part}`}
             title={`${entry.title}: ${entry.description}${entry.footer ? ` (${entry.footer})` : ''}`}
-            className={`group/tip relative inline-block cursor-help font-semibold underline decoration-dotted underline-offset-2 ${
-              isStatus ? 'text-amber-300' : 'text-sky-300'
-            }`}
+            className={`group/tip relative inline-block cursor-help font-semibold underline decoration-dotted underline-offset-2 ${TOOLTIP_TRIGGER_CLASSES[entry.kind]}`}
           >
             {part}
             <span

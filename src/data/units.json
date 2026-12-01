@@ -12,7 +12,9 @@
     "is_starter": true,
     "scrap_cost": null,
     "passive_id": "PASSIVE_HALFTRACK_COVER",
-    "passive_description": "Rear unit directly behind gains +1 Armor."
+    "passive_description": "Rear unit directly behind gains +1 Armor.",
+    "default_cards": ["card_lg_autocannon", "card_lg_autocannon", "card_lg_hulldown"],
+    "unique_cards": ["card_lg_ht_overwatch"]
   },
   {
     "id": "unit_lg_rifles",
@@ -27,7 +29,9 @@
     "is_starter": true,
     "scrap_cost": null,
     "passive_id": "PASSIVE_INFANTRY_RECOVERY",
-    "passive_description": "Heals 20% max Health after every encounter."
+    "passive_description": "Heals 20% max Health after every encounter.",
+    "default_cards": ["card_lg_riflevolley", "card_lg_suppress", "card_lg_barricade"],
+    "unique_cards": ["card_lg_spotter", "card_lg_bayonet_screen"]
   },
   {
     "id": "unit_lg_mortar",
@@ -42,7 +46,9 @@
     "is_starter": true,
     "scrap_cost": null,
     "passive_id": "PASSIVE_INDIRECT_FIRE",
-    "passive_description": "Attacks ignore ROW_FRONT cover."
+    "passive_description": "Attacks ignore ROW_FRONT cover.",
+    "default_cards": ["card_lg_hemortar", "card_lg_hemortar", "card_lg_smoke_round"],
+    "unique_cards": ["card_lg_shrapnel", "card_lg_counterbattery"]
   },
   {
     "id": "unit_lg_hauler",
@@ -58,6 +64,8 @@
     "scrap_cost": null,
     "passive_id": "PASSIVE_HAULER_SHIELD",
     "passive_description": "Holds up to 4 Cargo. At turn start, if undamaged this combat, gain +1 Shield.",
+    "default_cards": ["card_lg_throttle", "card_lg_ammo_pass", "card_lg_hauler_brace"],
+    "unique_cards": ["card_lg_convoy_push", "card_lg_war_economy"],
     "cargo_capacity": 4,
     "cargo_threshold_ratio": 0.5
   },
@@ -74,7 +82,9 @@
     "is_starter": false,
     "scrap_cost": 140,
     "passive_id": "PASSIVE_LANDSHIP_IMMOBILE",
-    "passive_description": "Immune to SUPPRESSED. Cannot be moved during combat."
+    "passive_description": "Immune to SUPPRESSED. Cannot be moved during combat.",
+    "default_cards": ["card_lg_landship_cannon", "card_lg_landship_cannon", "card_lg_hulldown"],
+    "unique_cards": ["card_lg_armored_spear", "card_lg_landship_bastion"]
   },
   {
     "id": "unit_lg_howitzer",
@@ -89,7 +99,9 @@
     "is_starter": false,
     "scrap_cost": 120,
     "passive_id": "PASSIVE_HEAVY_ORDNANCE",
-    "passive_description": "All ARTILLERY cards cost +1 Ammo when fired by this unit, but deal +4 Damage."
+    "passive_description": "All ARTILLERY cards cost +1 Ammo when fired by this unit, but deal +4 Damage.",
+    "default_cards": ["card_lg_howitzer_shell", "card_lg_howitzer_shell", "card_lg_smoke_round"],
+    "unique_cards": ["card_lg_rolling_barrage", "card_lg_incendiary", "card_lg_siege_protocol"]
   },
   {
     "id": "unit_lg_flaktruck",
@@ -104,7 +116,9 @@
     "is_starter": false,
     "scrap_cost": 95,
     "passive_id": "PASSIVE_DOUBLE_MASSED_FIRE",
-    "passive_description": "Counts as 2 shots for PASSIVE_MASSED_FIRE when firing."
+    "passive_description": "Counts as 2 shots for PASSIVE_MASSED_FIRE when firing.",
+    "default_cards": ["card_lg_flak_burst", "card_lg_flak_burst", "card_lg_shredder"],
+    "unique_cards": ["card_lg_flak_curtain"]
   },
   {
     "id": "unit_lg_engineers",
@@ -119,7 +133,9 @@
     "is_starter": false,
     "scrap_cost": 80,
     "passive_id": "PASSIVE_POST_COMBAT_REPAIR",
-    "passive_description": "At end of combat, repair 2 Health on all adjacent VEHICLE units. Infantry: heals 20% max Health after every encounter."
+    "passive_description": "At end of combat, repair 2 Health on all adjacent VEHICLE units. Infantry: heals 20% max Health after every encounter.",
+    "default_cards": ["card_lg_eng_carbine", "card_lg_eng_carbine", "card_lg_entrench"],
+    "unique_cards": ["card_lg_eng_fortify"]
   },
   {
     "id": "unit_lg_command",
@@ -134,7 +150,9 @@
     "is_starter": false,
     "scrap_cost": 110,
     "passive_id": "PASSIVE_COMMAND_COORDINATION",
-    "passive_description": "Draw +1 card on Turn 1. Reduces movement CP penalty of Rigid Doctrine to 0 for adjacent units."
+    "passive_description": "Draw +1 card on Turn 1. Reduces movement CP penalty of Rigid Doctrine to 0 for adjacent units.",
+    "default_cards": ["card_lg_cmd_orders", "card_lg_cmd_orders", "card_lg_cmd_target"],
+    "unique_cards": ["card_lg_cmd_salvo"]
   },
   {
     "id": "unit_lg_armored_hauler",
@@ -150,6 +168,8 @@
     "scrap_cost": 130,
     "passive_id": "PASSIVE_VAULT_CAPACITY",
     "passive_description": "Holds +2 Max Cargo (increases run score ceiling).",
+    "default_cards": ["card_lg_vault_turret", "card_lg_vault_turret", "card_lg_hulldown"],
+    "unique_cards": ["card_lg_vault_lockdown"],
     "cargo_capacity": 2,
     "max_cargo_bonus": 2,
     "cargo_threshold_ratio": 0.5

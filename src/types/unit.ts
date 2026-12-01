@@ -20,6 +20,8 @@ export interface UnitDefinition {
   scrap_cost: number | null;
   passive_id: string | null;
   passive_description: string | null;
+  default_cards: [string, string, string];
+  unique_cards: string[];
   cargo_capacity?: number;
   max_cargo_bonus?: number;
   cargo_threshold_ratio?: number;

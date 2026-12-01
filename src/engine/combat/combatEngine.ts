@@ -4,8 +4,13 @@ import {
   ENEMY_BY_ID,
   UNIT_BY_ID,
 } from '../../data';
-import type { RelativeTileCoordinate, RunState, UnitTag } from '../../types';
-import { drawCards, resolvePlayCard, validatePlayCard } from './cardResolver';
+import type { RelativeTileCoordinate, RunState } from '../../types';
+import {
+  doesUnitMatchCard,
+  drawCards,
+  resolvePlayCard,
+  validatePlayCard,
+} from './cardResolver';
 import { applyDamageToPlayerUnit } from './damagePipeline';
 import {
   executeEnemyTurn,
@@ -88,25 +93,15 @@ export function convertDeadUnitCards(
   deck: readonly CombatCardInstance[],
   playerUnits: readonly CombatUnitState[],
 ): CombatCardInstance[] {
-  const aliveTags = new Set<UnitTag>();
-  for (const unit of playerUnits) {
-    if (unit.current_hull <= 0) {
-      continue;
-    }
-    const def = UNIT_BY_ID.get(unit.unit_id);
-    if (def) {
-      for (const tag of def.tags) {
-        aliveTags.add(tag);
-      }
-    }
-  }
+  const aliveUnits = playerUnits.filter((u) => u.current_hull > 0);
 
   return deck.map((cardInst) => {
     const def = CARD_BY_ID.get(cardInst.card_id);
     if (!def || def.unit_tag === 'UNIVERSAL' || def.unit_tag === 'STATUS') {
       return cardInst;
     }
-    if (!aliveTags.has(def.unit_tag)) {
+    const hasOwner = aliveUnits.some((unit) => doesUnitMatchCard(unit, def));
+    if (!hasOwner) {
       return {
         ...cardInst,
         original_card_id: cardInst.original_card_id ?? cardInst.card_id,

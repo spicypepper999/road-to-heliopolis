@@ -4,6 +4,7 @@ import { soundManager } from '../audio/soundManager';
 import { CARD_BY_ID, ENCOUNTER_BY_ID, ENEMY_BY_ID, UNIT_BY_ID } from '../data';
 import {
   canPlayCard,
+  doesUnitMatchCard,
   getEnemyUnitAt,
   getPlayerUnitAt,
   getRigidDoctrineFlankDamageBonus,
@@ -76,6 +77,9 @@ export function CombatScreen() {
   );
 
   const [selectedMoverId, setSelectedMoverId] = useState<string | null>(null);
+  const [selectedSourceUnitId, setSelectedSourceUnitId] = useState<
+    string | null
+  >(null);
   const [selectedDeployUnitId, setSelectedDeployUnitId] = useState<
     string | null
   >(null);
@@ -121,22 +125,32 @@ export function CombatScreen() {
     ? CARD_BY_ID.get(selectedCardInst.card_id) ?? null
     : null;
 
-  // Determine default source unit AND all owning units for the active (selected or hovered) card
+  // Determine all owning units AND active source unit for the active (selected or hovered) card
   const activeCardOwnerUnits: CombatUnitState[] = activeCardDef
     ? combat.player_units.filter((u) => {
         if (u.current_hull <= 0) {
           return false;
         }
-        if (activeCardDef.unit_tag === 'STATUS') {
-          return false;
-        }
         if (activeCardDef.unit_tag === 'UNIVERSAL') {
           return activeCardDef.targeting === 'ALLY_ALL';
         }
-        return UNIT_BY_ID.get(u.unit_id)?.tags.includes(activeCardDef.unit_tag);
+        return doesUnitMatchCard(u, activeCardDef);
       })
     : [];
-  const activeSourceUnit: CombatUnitState | null = activeCardOwnerUnits[0] ?? null;
+  const selectedCardOwnerUnits: CombatUnitState[] = selectedCardDef
+    ? combat.player_units.filter((u) => {
+        if (u.current_hull <= 0) {
+          return false;
+        }
+        return doesUnitMatchCard(u, selectedCardDef);
+      })
+    : [];
+  const activeSourceUnit: CombatUnitState | null =
+    (selectedSourceUnitId
+      ? activeCardOwnerUnits.find((u) => u.instance_id === selectedSourceUnitId)
+      : null) ??
+    activeCardOwnerUnits[0] ??
+    null;
   const activeCardOwnerIds = new Set(
     activeCardOwnerUnits.map((u) => u.instance_id),
   );
@@ -193,6 +207,17 @@ export function CombatScreen() {
   const isPlayerTileTarget =
     selectedCardDef !== null && selectedCardDef.targeting === 'TILE_ANY';
 
+  const isMultiUnitSelfSelect =
+    selectedCardDef !== null &&
+    !isMoveMode &&
+    selectedCardDef.targeting === 'SELF' &&
+    selectedCardOwnerUnits.length > 1;
+
+  const isMultiUnitAttackSelect =
+    selectedCardDef !== null &&
+    isSelectedEnemyTargeting &&
+    selectedCardOwnerUnits.length > 1;
+
   const recentLogs = combat.log.slice(-8);
   const hoveredLogMeta =
     hoveredLogIndex !== null && recentLogs[hoveredLogIndex] !== undefined
@@ -227,12 +252,21 @@ export function CombatScreen() {
     if (selectedCardInstanceId === cardInstanceId) {
       selectCard(null);
       setSelectedMoverId(null);
+      setSelectedSourceUnitId(null);
       return;
     }
 
-    // Immediate play for non-movement SELF / ALLY_ALL / STATUS cards
+    // Immediate play for non-movement SELF (single owner) / ALLY_ALL / STATUS cards.
+    // If a SELF card can be applied to 2+ alive player units, enter unit selection mode instead.
+    const eligibleOwners = combat.player_units.filter(
+      (u) => u.current_hull > 0 && doesUnitMatchCard(u, cardDef),
+    );
+    const needsMultiUnitSelfPick =
+      cardDef.targeting === 'SELF' && eligibleOwners.length > 1;
+
     if (
       !isMovementCard(cardDef) &&
+      !needsMultiUnitSelfPick &&
       (cardDef.targeting === 'SELF' ||
         cardDef.targeting === 'ALLY_ALL' ||
         cardDef.targeting === null)
@@ -240,12 +274,14 @@ export function CombatScreen() {
       selectCard(cardInstanceId);
       playSelectedCard();
       setSelectedMoverId(null);
+      setSelectedSourceUnitId(null);
       setHoveredCardInstanceId(null);
       return;
     }
 
     selectCard(cardInstanceId);
     setSelectedMoverId(null);
+    setSelectedSourceUnitId(null);
   }
 
   function handleEnemyTileClick(lane: LaneIndex, row: RowIndex) {
@@ -263,6 +299,7 @@ export function CombatScreen() {
       targetTile: { lane, row },
     });
     setSelectedMoverId(null);
+    setSelectedSourceUnitId(null);
     setHoveredCardInstanceId(null);
   }
 
@@ -291,6 +328,31 @@ export function CombatScreen() {
     }
 
     if (!selectedCardDef) {
+      return;
+    }
+
+    if (isMultiUnitSelfSelect && occupant) {
+      const isEligible = selectedCardOwnerUnits.some(
+        (u) => u.instance_id === occupant.instance_id,
+      );
+      if (isEligible) {
+        playSelectedCard({
+          sourceUnitId: occupant.instance_id,
+        });
+        setSelectedSourceUnitId(null);
+        setHoveredCardInstanceId(null);
+      }
+      return;
+    }
+
+    if (isMultiUnitAttackSelect && occupant) {
+      const isEligible = selectedCardOwnerUnits.some(
+        (u) => u.instance_id === occupant.instance_id,
+      );
+      if (isEligible) {
+        soundManager.play('ui_click');
+        setSelectedSourceUnitId(occupant.instance_id);
+      }
       return;
     }
 
@@ -506,21 +568,26 @@ export function CombatScreen() {
         <div className="flex items-center justify-between rounded border border-amber-500/60 bg-amber-950/30 px-3 py-1.5 text-xs text-amber-200">
           <span>
             Selected: <strong>{selectedCardDef.name}</strong> —{' '}
-            {isSelectedEnemyTargeting
-              ? 'Click a highlighted Enemy tile to fire.'
-              : isPlayerTileTarget
-                ? 'Click any Player tile to deploy SMOKE.'
-                : isMoveMode
-                  ? activeMover
-                    ? `Click an adjacent Player tile to move/swap ${UNIT_BY_ID.get(activeMover.unit_id)?.name}.`
-                    : 'Click a Player unit to move, then an adjacent tile.'
-                  : 'Click a highlighted Player unit.'}
+            {isMultiUnitSelfSelect
+              ? 'Click which eligible Player unit should use this card.'
+              : isMultiUnitAttackSelect
+                ? `Firing from ${UNIT_BY_ID.get(activeSourceUnit?.unit_id ?? '')?.name ?? 'unit'} (click another highlighted Player unit to switch firer), then click a highlighted Enemy tile.`
+                : isSelectedEnemyTargeting
+                  ? 'Click a highlighted Enemy tile to fire.'
+                  : isPlayerTileTarget
+                    ? 'Click any Player tile to deploy SMOKE.'
+                    : isMoveMode
+                      ? activeMover
+                        ? `Click an adjacent Player tile to move/swap ${UNIT_BY_ID.get(activeMover.unit_id)?.name}.`
+                        : 'Click a Player unit to move, then an adjacent tile.'
+                      : 'Click a highlighted Player unit.'}
           </span>
           <button
             type="button"
             onClick={() => {
               selectCard(null);
               setSelectedMoverId(null);
+              setSelectedSourceUnitId(null);
             }}
             className="rounded border border-amber-700 px-2 py-0.5 text-[11px] hover:bg-amber-900/50 cursor-pointer"
           >
@@ -598,6 +665,8 @@ export function CombatScreen() {
                   const isHighlighted =
                     canMoveHere ||
                     isPlayerTileTarget ||
+                    (isMultiUnitSelfSelect && isActiveCardOwner) ||
+                    (isMultiUnitAttackSelect && isActiveCardOwner) ||
                     (isAllySingleTarget && unit !== null) ||
                     (isMoveMode && !activeMover && unit !== null);
 
@@ -655,13 +724,36 @@ export function CombatScreen() {
                           {row === ROW_FRONT ? 'FRONT ►' : 'REAR'}
                         </span>
                         <div className="flex items-center gap-1">
-                          {isActiveCardOwner && activeCardTagStyle && (
+                          {isMultiUnitSelfSelect && isActiveCardOwner ? (
                             <span
-                              data-testid="card-owner-badge"
+                              data-testid="select-source-unit-badge"
                               className="rounded bg-amber-400 px-1 font-bold text-stone-950"
                             >
-                              {activeCardTagStyle.icon} CARD UNIT
+                              SELECT UNIT
                             </span>
+                          ) : isMultiUnitAttackSelect && isActiveCardOwner ? (
+                            <span
+                              data-testid="select-source-unit-badge"
+                              className={`rounded px-1 font-bold ${
+                                unit?.instance_id === activeSourceUnit?.instance_id
+                                  ? 'bg-emerald-400 text-stone-950'
+                                  : 'bg-amber-400 text-stone-950'
+                              }`}
+                            >
+                              {unit?.instance_id === activeSourceUnit?.instance_id
+                                ? 'ACTIVE FIRER'
+                                : 'SWITCH FIRER'}
+                            </span>
+                          ) : (
+                            isActiveCardOwner &&
+                            activeCardTagStyle && (
+                              <span
+                                data-testid="card-owner-badge"
+                                className="rounded bg-amber-400 px-1 font-bold text-stone-950"
+                              >
+                                {activeCardTagStyle.icon} CARD UNIT
+                              </span>
+                            )
                           )}
                           {isLogHighlighted && (
                             <span
@@ -1019,6 +1111,7 @@ export function CombatScreen() {
                 const matchingUnits = getMatchingUnitNames(
                   def.unit_tag,
                   combat.player_units,
+                  def.unit_id,
                 );
                 const effectiveAmmo =
                   validation.effectiveResourceCost?.ammo ??

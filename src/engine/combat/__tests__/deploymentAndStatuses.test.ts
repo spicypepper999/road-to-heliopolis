@@ -22,7 +22,7 @@ describe('Pre-Battle Unit Placement Phase (DEPLOYMENT) & Status Registry', () =>
     expect(state.phase).toBe('DEPLOYMENT');
     expect(state.turn).toBe(1);
     expect(state.hand).toHaveLength(0);
-    expect(state.draw_pile).toHaveLength(12);
+    expect(state.draw_pile).toHaveLength(13);
     // Enemies already spawned and rolled Turn 1 intents
     expect(state.enemy_units.length).toBeGreaterThan(0);
     for (const enemy of state.enemy_units) {

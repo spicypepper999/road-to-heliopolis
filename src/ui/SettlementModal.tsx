@@ -150,7 +150,11 @@ export function SettlementModal() {
                     ? CARD_UNIT_TAG_STYLES[card.unit_tag]
                     : null;
                   const matching = card
-                    ? getMatchingUnitNames(card.unit_tag, run.roster)
+                    ? getMatchingUnitNames(
+                        card.unit_tag,
+                        run.roster,
+                        card.unit_id,
+                      )
                     : [];
                   return (
                     <button
@@ -211,21 +215,73 @@ export function SettlementModal() {
                 </div>
                 {settlement.mods.map((offer) => {
                   const mod = MOD_BY_ID.get(offer.mod_id);
+                  const compatibleUnits = mod
+                    ? run.roster
+                        .filter((u) => {
+                          if (u.current_hull <= 0) return false;
+                          const def = UNIT_BY_ID.get(u.unit_id);
+                          return (
+                            def?.tags.some((t) =>
+                              mod.allowed_tags.includes(t),
+                            ) ?? false
+                          );
+                        })
+                        .map((u) => UNIT_BY_ID.get(u.unit_id)?.name ?? u.unit_id)
+                    : [];
                   return (
-                    <button
+                    <div
                       key={offer.mod_id}
-                      type="button"
-                      disabled={offer.sold || run.resources.scrap < offer.price}
-                      onClick={() => buyMod(offer.mod_id, selectedUnitId)}
-                      className="flex w-full items-center justify-between rounded border border-stone-800 bg-stone-950 px-3 py-1.5 text-xs disabled:opacity-40 hover:border-amber-500"
+                      data-testid={`shop-mod-offer-${offer.mod_id}`}
+                      className="group/mod relative"
                     >
-                      <span>
-                        {mod?.name ?? offer.mod_id} ({mod?.allowed_tags.join('/')})
-                      </span>
-                      <span className="font-mono text-amber-300">
-                        {offer.sold ? 'SOLD' : `${offer.price} Scrap`}
-                      </span>
-                    </button>
+                      <button
+                        type="button"
+                        disabled={offer.sold || run.resources.scrap < offer.price}
+                        onClick={() => buyMod(offer.mod_id, selectedUnitId)}
+                        className="flex w-full flex-col gap-1 rounded border border-stone-800 bg-stone-950 px-3 py-2 text-left text-xs disabled:opacity-40 hover:border-amber-500 cursor-pointer"
+                      >
+                        <div className="flex w-full items-center justify-between gap-2">
+                          <span className="font-bold text-emerald-200">
+                            {mod?.name ?? offer.mod_id}
+                          </span>
+                          <span className="font-mono text-amber-300">
+                            {offer.sold ? 'SOLD' : `${offer.price} Scrap`}
+                          </span>
+                        </div>
+                        {mod && (
+                          <>
+                            <div className="font-mono text-[10px] text-stone-400">
+                              Tags: {mod.allowed_tags.join(' / ')}
+                            </div>
+                            <CardDescription text={mod.description} />
+                          </>
+                        )}
+                      </button>
+
+                      {mod && (
+                        <div
+                          role="tooltip"
+                          data-testid={`shop-mod-tooltip-${offer.mod_id}`}
+                          className="pointer-events-none invisible absolute bottom-full right-0 z-50 mb-1.5 w-64 rounded-md border border-amber-700/80 bg-stone-950 p-2.5 text-left font-sans text-[11px] leading-snug text-stone-200 opacity-0 shadow-2xl transition-opacity group-hover/mod:visible group-hover/mod:opacity-100"
+                        >
+                          <div className="font-bold text-amber-300">
+                            Mod: {mod.name} ({offer.price} Scrap)
+                          </div>
+                          <div className="mt-1 text-stone-200">
+                            {mod.description}
+                          </div>
+                          <div className="mt-1.5 border-t border-stone-800 pt-1 font-mono text-[10px] text-stone-400">
+                            <div>Allowed: {mod.allowed_tags.join(', ')}</div>
+                            <div>
+                              Compatible:{' '}
+                              {compatibleUnits.length > 0
+                                ? compatibleUnits.join(', ')
+                                : 'None in roster'}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   );
                 })}
               </div>

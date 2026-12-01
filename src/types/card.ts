@@ -54,6 +54,8 @@ export interface CardDefinition {
   rarity: CardRarity;
   starter_qty?: number;
   unit_tag: CardTag;
+  /** Optional specific unit ID this card belongs to exclusively (e.g. unit_lg_landship). */
+  unit_id?: string;
   cp_cost: number | null;
   resource_cost: ResourceCost;
   targeting: TargetingMode | null;

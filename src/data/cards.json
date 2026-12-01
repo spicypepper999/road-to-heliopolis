@@ -201,6 +201,7 @@
     "name": "Airburst Shrapnel",
     "rarity": "COMMON",
     "unit_tag": "ARTILLERY",
+    "unit_id": "unit_lg_mortar",
     "cp_cost": 1,
     "resource_cost": { "ammo": 1 },
     "targeting": "INDIRECT_ANY",
@@ -309,6 +310,7 @@
     "name": "Rolling Barrage",
     "rarity": "UNCOMMON",
     "unit_tag": "ARTILLERY",
+    "unit_id": "unit_lg_howitzer",
     "cp_cost": 2,
     "resource_cost": { "ammo": 2 },
     "targeting": "INDIRECT_ANY",
@@ -372,6 +374,7 @@
     "name": "Forward Observer",
     "rarity": "UNCOMMON",
     "unit_tag": "INFANTRY",
+    "unit_id": "unit_lg_rifles",
     "cp_cost": 1,
     "resource_cost": {},
     "targeting": "ENEMY_ANY",
@@ -404,6 +407,7 @@
     "name": "Full Steam Ahead",
     "rarity": "UNCOMMON",
     "unit_tag": "SUPPLY",
+    "unit_id": "unit_lg_hauler",
     "cp_cost": 2,
     "resource_cost": { "fuel": 2 },
     "targeting": "SELF",
@@ -420,6 +424,7 @@
     "name": "Counter-Battery Radar",
     "rarity": "UNCOMMON",
     "unit_tag": "ARTILLERY",
+    "unit_id": "unit_lg_mortar",
     "cp_cost": 1,
     "resource_cost": { "ammo": 1 },
     "targeting": "INDIRECT_ANY",
@@ -436,6 +441,7 @@
     "name": "Hold the Line",
     "rarity": "UNCOMMON",
     "unit_tag": "INFANTRY",
+    "unit_id": "unit_lg_rifles",
     "cp_cost": 1,
     "resource_cost": {},
     "targeting": "SELF",
@@ -483,6 +489,7 @@
     "name": "Armored Spearhead",
     "rarity": "RARE",
     "unit_tag": "ARMORED",
+    "unit_id": "unit_lg_landship",
     "cp_cost": 2,
     "resource_cost": { "fuel": 1 },
     "targeting": "DIRECT_SAME_LANE",
@@ -498,6 +505,7 @@
     "name": "Siege Protocol",
     "rarity": "RARE",
     "unit_tag": "ARTILLERY",
+    "unit_id": "unit_lg_howitzer",
     "cp_cost": 2,
     "resource_cost": {},
     "targeting": "SELF",
@@ -513,6 +521,7 @@
     "name": "War Economy",
     "rarity": "RARE",
     "unit_tag": "SUPPLY",
+    "unit_id": "unit_lg_hauler",
     "cp_cost": 1,
     "resource_cost": {},
     "targeting": "SELF",
@@ -528,6 +537,7 @@
     "name": "White Phosphorus",
     "rarity": "RARE",
     "unit_tag": "ARTILLERY",
+    "unit_id": "unit_lg_howitzer",
     "cp_cost": 2,
     "resource_cost": { "ammo": 2 },
     "targeting": "INDIRECT_AOE_CROSS",
@@ -551,6 +561,242 @@
     "description": "Power (Rest of Combat): Exhaust all GRIDLOCK and OVERHEAT cards when drawn, and draw a replacement card.",
     "effects": [
       { "type": "POWER_BUFF", "notes": "Auto-exhaust card_gridlock and card_overheat on draw and replace." }
+    ]
+  },
+  {
+    "id": "card_lg_ht_overwatch",
+    "faction_id": "faction_league",
+    "name": "Armored Overwatch",
+    "rarity": "UNCOMMON",
+    "unit_tag": "ARMORED",
+    "unit_id": "unit_lg_halftrack",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "DIRECT_SAME_LANE",
+    "keywords": [],
+    "description": "Deal 7 damage. Grant +4 Shield to the friendly unit directly behind this unit (if any).",
+    "effects": [
+      { "type": "DAMAGE", "value": 7 },
+      { "type": "SHIELD", "value": 4, "notes": "Applies to rear ally directly behind source unit." }
+    ]
+  },
+  {
+    "id": "card_lg_hauler_brace",
+    "faction_id": "faction_league",
+    "name": "Convoy Plating",
+    "rarity": "STARTER",
+    "unit_tag": "SUPPLY",
+    "unit_id": "unit_lg_hauler",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "SELF",
+    "keywords": [],
+    "description": "Gain 6 Shield and +1 Armor this turn.",
+    "effects": [
+      { "type": "SHIELD", "value": 6 },
+      { "type": "GAIN_ARMOR_TEMP", "value": 1, "duration": 1 }
+    ]
+  },
+  {
+    "id": "card_lg_landship_cannon",
+    "faction_id": "faction_league",
+    "name": "Main Battery Salvo",
+    "rarity": "STARTER",
+    "unit_tag": "ARMORED",
+    "unit_id": "unit_lg_landship",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "DIRECT_SAME_LANE",
+    "keywords": [],
+    "description": "Deal 8 damage with armor_pierce: 2.",
+    "effects": [
+      { "type": "DAMAGE", "value": 8, "armor_pierce": 2 }
+    ]
+  },
+  {
+    "id": "card_lg_landship_bastion",
+    "faction_id": "faction_league",
+    "name": "Rolling Fortress",
+    "rarity": "RARE",
+    "unit_tag": "ARMORED",
+    "unit_id": "unit_lg_landship",
+    "cp_cost": 2,
+    "resource_cost": {},
+    "targeting": "SELF",
+    "keywords": [],
+    "description": "Gain 10 Shield and FORTIFIED (1 turn). Adjacent friendly units gain 4 Shield.",
+    "effects": [
+      { "type": "SHIELD", "value": 10 },
+      { "type": "APPLY_STATUS", "status_id": "FORTIFIED", "duration": 1 }
+    ]
+  },
+  {
+    "id": "card_lg_howitzer_shell",
+    "faction_id": "faction_league",
+    "name": "Siege Shell",
+    "rarity": "STARTER",
+    "unit_tag": "ARTILLERY",
+    "unit_id": "unit_lg_howitzer",
+    "cp_cost": 1,
+    "resource_cost": { "ammo": 1 },
+    "targeting": "INDIRECT_AOE_CROSS",
+    "keywords": [],
+    "description": "Deal 6 damage in a cross pattern.",
+    "effects": [
+      { "type": "DAMAGE", "value": 6 }
+    ]
+  },
+  {
+    "id": "card_lg_flak_burst",
+    "faction_id": "faction_league",
+    "name": "Quad-Barrel Burst",
+    "rarity": "STARTER",
+    "unit_tag": "ARMORED",
+    "unit_id": "unit_lg_flaktruck",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "DIRECT_ADJACENT_LANE",
+    "keywords": [],
+    "description": "Deal 3 damage twice (triggers Massed Fire on the 2nd hit).",
+    "effects": [
+      { "type": "DAMAGE", "value": 3, "hits": 2 }
+    ]
+  },
+  {
+    "id": "card_lg_flak_curtain",
+    "faction_id": "faction_league",
+    "name": "Flak Curtain",
+    "rarity": "UNCOMMON",
+    "unit_tag": "ARMORED",
+    "unit_id": "unit_lg_flaktruck",
+    "cp_cost": 1,
+    "resource_cost": { "ammo": 1 },
+    "targeting": "DIRECT_ADJACENT_LANE",
+    "keywords": [],
+    "description": "Deal 4 damage twice and apply SUPPRESSED (1 turn).",
+    "effects": [
+      { "type": "DAMAGE", "value": 4, "hits": 2 },
+      { "type": "APPLY_STATUS", "status_id": "SUPPRESSED", "duration": 1 }
+    ]
+  },
+  {
+    "id": "card_lg_eng_carbine",
+    "faction_id": "faction_league",
+    "name": "Sapper Shot",
+    "rarity": "STARTER",
+    "unit_tag": "INFANTRY",
+    "unit_id": "unit_lg_engineers",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "DIRECT_SAME_LANE",
+    "keywords": [],
+    "description": "Deal 5 damage. Apply 1 SHREDDED.",
+    "effects": [
+      { "type": "DAMAGE", "value": 5 },
+      { "type": "APPLY_STATUS", "status_id": "SHREDDED", "value": 1 }
+    ]
+  },
+  {
+    "id": "card_lg_eng_fortify",
+    "faction_id": "faction_league",
+    "name": "Field Fortifications",
+    "rarity": "UNCOMMON",
+    "unit_tag": "INFANTRY",
+    "unit_id": "unit_lg_engineers",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "ALLY_ANY",
+    "keywords": [],
+    "description": "Target friendly unit gains 7 Shield and FORTIFIED (1 turn).",
+    "effects": [
+      { "type": "SHIELD", "value": 7 },
+      { "type": "APPLY_STATUS", "status_id": "FORTIFIED", "duration": 1 }
+    ]
+  },
+  {
+    "id": "card_lg_cmd_orders",
+    "faction_id": "faction_league",
+    "name": "Tactical Relay",
+    "rarity": "STARTER",
+    "unit_tag": "SUPPORT",
+    "unit_id": "unit_lg_command",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "ALLY_ANY",
+    "keywords": [],
+    "description": "Target friendly unit gains 4 Shield. Draw 1 card.",
+    "effects": [
+      { "type": "SHIELD", "value": 4 },
+      { "type": "DRAW", "value": 1 }
+    ]
+  },
+  {
+    "id": "card_lg_cmd_target",
+    "faction_id": "faction_league",
+    "name": "Priority Target",
+    "rarity": "STARTER",
+    "unit_tag": "SUPPORT",
+    "unit_id": "unit_lg_command",
+    "cp_cost": 0,
+    "resource_cost": {},
+    "targeting": "ENEMY_ANY",
+    "keywords": [],
+    "description": "Apply MARKED (2 turns). Draw 1 card.",
+    "effects": [
+      { "type": "APPLY_STATUS", "status_id": "MARKED", "duration": 2 },
+      { "type": "DRAW", "value": 1 }
+    ]
+  },
+  {
+    "id": "card_lg_cmd_salvo",
+    "faction_id": "faction_league",
+    "name": "Coordinated Volley",
+    "rarity": "RARE",
+    "unit_tag": "SUPPORT",
+    "unit_id": "unit_lg_command",
+    "cp_cost": 2,
+    "resource_cost": {},
+    "targeting": "ALLY_ALL",
+    "keywords": [],
+    "description": "All friendly units gain 5 Shield. Draw 2 cards.",
+    "effects": [
+      { "type": "SHIELD", "value": 5 },
+      { "type": "DRAW", "value": 2 }
+    ]
+  },
+  {
+    "id": "card_lg_vault_turret",
+    "faction_id": "faction_league",
+    "name": "Escort Pintle",
+    "rarity": "STARTER",
+    "unit_tag": "SUPPLY",
+    "unit_id": "unit_lg_armored_hauler",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "DIRECT_SAME_LANE",
+    "keywords": [],
+    "description": "Deal 5 damage. Gain 2 Shield.",
+    "effects": [
+      { "type": "DAMAGE", "value": 5 },
+      { "type": "SHIELD", "value": 2 }
+    ]
+  },
+  {
+    "id": "card_lg_vault_lockdown",
+    "faction_id": "faction_league",
+    "name": "Armored Lockdown",
+    "rarity": "UNCOMMON",
+    "unit_tag": "SUPPLY",
+    "unit_id": "unit_lg_armored_hauler",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "SELF",
+    "keywords": [],
+    "description": "Gain 8 Shield, +2 Armor this turn, and advance Escape by 1.",
+    "effects": [
+      { "type": "SHIELD", "value": 8 },
+      { "type": "GAIN_ARMOR_TEMP", "value": 2, "duration": 1 },
+      { "type": "ESCAPE_PROGRESS", "value": 1 }
     ]
   },
   {

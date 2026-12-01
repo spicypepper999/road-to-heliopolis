@@ -63,15 +63,27 @@ function rollIntInclusive(min: number, max: number, rng: Rng): number {
   return min + Math.floor(rng.next() * (max - min + 1));
 }
 
+function isCardEligibleForRoster(
+  card: (typeof CARDS)[number],
+  roster?: readonly UnitInstance[],
+): boolean {
+  if (!card.unit_id || !roster) {
+    return true;
+  }
+  return roster.some((u) => u.current_hull > 0 && u.unit_id === card.unit_id);
+}
+
 function rollCardDraft(
   factionId: RunState['faction_id'],
   rareWeighted: boolean,
   rng: Rng,
+  roster?: readonly UnitInstance[],
 ): string[] {
   const pool = CARDS.filter(
     (c) =>
       c.faction_id === factionId &&
-      (c.rarity === 'COMMON' || c.rarity === 'UNCOMMON' || c.rarity === 'RARE'),
+      (c.rarity === 'COMMON' || c.rarity === 'UNCOMMON' || c.rarity === 'RARE') &&
+      isCardEligibleForRoster(c, roster),
   );
 
   const chosen: string[] = [];
@@ -113,14 +125,16 @@ export function rollEventCardDraft(
   factionId: RunState['faction_id'],
   mode: 'STANDARD' | 'UNCOMMON_OR_RARE',
   rng: Rng,
+  roster?: readonly UnitInstance[],
 ): string[] {
   if (mode === 'STANDARD') {
-    return rollCardDraft(factionId, false, rng);
+    return rollCardDraft(factionId, false, rng, roster);
   }
   const pool = CARDS.filter(
     (c) =>
       c.faction_id === factionId &&
-      (c.rarity === 'UNCOMMON' || c.rarity === 'RARE'),
+      (c.rarity === 'UNCOMMON' || c.rarity === 'RARE') &&
+      isCardEligibleForRoster(c, roster),
   );
   return shuffleArray(pool, rng)
     .slice(0, 3)
@@ -216,6 +230,7 @@ export function calculateCombatRewards(
         runState.faction_id,
         encounter.rewards.rare_weighted_draft ?? false,
         rng,
+        runState.roster,
       )
     : [];
 
