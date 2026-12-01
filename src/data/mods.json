@@ -1,0 +1,50 @@
+[
+  {
+    "id": "mod_reactive_plate",
+    "name": "Reactive Plate",
+    "scrap_cost": 50,
+    "allowed_tags": ["VEHICLE"],
+    "description": "+2 Armor.",
+    "armor_bonus": 2
+  },
+  {
+    "id": "mod_autoloader",
+    "name": "Autoloader",
+    "scrap_cost": 65,
+    "allowed_tags": ["ARMORED", "ARTILLERY"],
+    "description": "First attack each combat from this unit costs 0 Ammo.",
+    "first_attack_free_ammo": true
+  },
+  {
+    "id": "mod_auxiliary_tank",
+    "name": "Auxiliary Tank",
+    "scrap_cost": 45,
+    "allowed_tags": ["VEHICLE"],
+    "description": "-1 Fuel upkeep on map travel (min 0).",
+    "fuel_upkeep_delta": -1
+  },
+  {
+    "id": "mod_gyro_stabilizer",
+    "name": "Gyro Stabilizer",
+    "scrap_cost": 60,
+    "allowed_tags": ["VEHICLE"],
+    "description": "Ignores Rigid Doctrine movement CP penalty.",
+    "ignores_rigid_doctrine": true
+  },
+  {
+    "id": "mod_optics",
+    "name": "Rangefinder Optics",
+    "scrap_cost": 55,
+    "allowed_tags": ["INFANTRY", "ARMORED"],
+    "description": "+2 base damage on all attacks.",
+    "base_damage_bonus": 2
+  },
+  {
+    "id": "mod_reinforced_bed",
+    "name": "Reinforced Bed",
+    "scrap_cost": 50,
+    "allowed_tags": ["SUPPLY"],
+    "description": "Cargo damage threshold lowered from 50% Hull to 25% Hull.",
+    "cargo_threshold_ratio": 0.25
+  }
+]

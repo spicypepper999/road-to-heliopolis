@@ -1,0 +1,278 @@
+import { describe, expect, it } from 'vitest';
+import { ENCOUNTER_BY_ID, EVENT_BY_ID } from '../../../data';
+import { createInitialLeagueRunState } from '../../../store/useGameStore';
+import { createSeededRng } from '../../combat/rng';
+import type { MapEdge } from '../../map/types';
+import {
+  applyBivouacAction,
+  applyCombatRewards,
+  buySettlementSupply,
+  calculateCombatRewards,
+  calculateFinalScore,
+  calculateTravelUpkeep,
+  createSettlementState,
+  raidSettlement,
+  repairUnitAtSettlement,
+  resolveEventChoice,
+  sellCargoEmergency,
+  travelAlongEdge,
+} from '../index';
+
+describe('Travel Upkeep & Zero-Resource Deficit Penalties', () => {
+  it('calculates travel upkeep with terrain multipliers and mod_auxiliary_tank', () => {
+    const run = createInitialLeagueRunState();
+    // Starter League roster: Half-Track (2 fuel), Hauler (2 fuel), Rifles (1 sup), Mortar (1 sup) => 4 fuel, 2 supplies
+    expect(calculateTravelUpkeep(run.roster, 'HARDPACK_ROAD')).toEqual({
+      base_fuel: 4,
+      terrain_multiplier: 0.5,
+      fuel_cost: 2,
+      supply_cost: 2,
+    });
+    expect(calculateTravelUpkeep(run.roster, 'SALT_FLATS').fuel_cost).toBe(4);
+    expect(calculateTravelUpkeep(run.roster, 'DEEP_DUNES').fuel_cost).toBe(6);
+    expect(calculateTravelUpkeep(run.roster, 'RAIDER_PASS').fuel_cost).toBe(3);
+
+    // Equip mod_auxiliary_tank on Half-Track -> base fuel drops 4 -> 3; DEEP_DUNES = ceil(3 * 1.5) = 5
+    const moddedRoster = run.roster.map((u) =>
+      u.unit_id === 'unit_lg_halftrack'
+        ? { ...u, mod_id: 'mod_auxiliary_tank' }
+        : u,
+    );
+    expect(calculateTravelUpkeep(moddedRoster, 'DEEP_DUNES').fuel_cost).toBe(5);
+  });
+
+  it('deducts resources on normal travel and applies zero-fuel & zero-supply hull penalties', () => {
+    const run = createInitialLeagueRunState();
+    const edge: MapEdge = {
+      id: 'e_salt',
+      from_node_id: 's1_start',
+      to_node_id: 's1_r1_c0',
+      terrain: 'SALT_FLATS',
+    };
+
+    // Normal travel: 10 -> 6 fuel, 10 -> 8 supplies, 0 damage
+    const normal = travelAlongEdge(run, edge);
+    expect(normal.fuel_deficit_triggered).toBe(false);
+    expect(normal.supply_deficit_triggered).toBe(false);
+    expect(normal.runState.resources.fuel).toBe(6);
+    expect(normal.runState.resources.supplies).toBe(8);
+    expect(normal.damaged_unit_ids).toHaveLength(0);
+
+    // Zero Fuel & Zero Supplies travel:
+    // VEHICLE units (Half-Track 26->24, Hauler 18->16) take 2 Hull dmg
+    // INFANTRY/CREW units (Rifles 14->12, Mortar 10->8) take 2 Hull dmg (once, not doubled for dual-tag)
+    const emptyRun = {
+      ...run,
+      resources: { ...run.resources, fuel: 0, supplies: 0 },
+    };
+    const deficit = travelAlongEdge(emptyRun, edge);
+    expect(deficit.fuel_deficit_triggered).toBe(true);
+    expect(deficit.supply_deficit_triggered).toBe(true);
+    expect(deficit.damaged_unit_ids).toHaveLength(4);
+
+    expect(
+      deficit.runState.roster.find((u) => u.unit_id === 'unit_lg_halftrack')
+        ?.current_hull,
+    ).toBe(24);
+    expect(
+      deficit.runState.roster.find((u) => u.unit_id === 'unit_lg_hauler')
+        ?.current_hull,
+    ).toBe(16);
+    expect(
+      deficit.runState.roster.find((u) => u.unit_id === 'unit_lg_rifles')
+        ?.current_hull,
+    ).toBe(12);
+    expect(
+      deficit.runState.roster.find((u) => u.unit_id === 'unit_lg_mortar')
+        ?.current_hull,
+    ).toBe(8);
+  });
+});
+
+describe('Settlement Trade & Loot State Machine', () => {
+  it('supports Trade actions and locks Trade Menu when bounty >= 2', () => {
+    let run = createInitialLeagueRunState();
+    run.roster = run.roster.map((u) =>
+      u.unit_id === 'unit_lg_halftrack' ? { ...u, current_hull: 20 } : u,
+    );
+    const settlement = createSettlementState(run, createSeededRng(50));
+    expect(settlement.trade_locked).toBe(false);
+    expect(settlement.cards).toHaveLength(3);
+    expect(settlement.mods).toHaveLength(2);
+    expect(settlement.recruitable_unit).not.toBeNull();
+
+    // Buy 2 Fuel (24 Scrap: 60 -> 36)
+    run = buySettlementSupply(run, settlement, 'fuel', 2);
+    expect(run.resources.scrap).toBe(36);
+    expect(run.resources.fuel).toBe(12);
+
+    // Repair Half-Track 2 steps (+4 Hull for 10 Scrap: 36 -> 26)
+    const halftrack = run.roster.find((u) => u.unit_id === 'unit_lg_halftrack')!;
+    run = repairUnitAtSettlement(run, settlement, halftrack.instance_id, 2);
+    expect(run.resources.scrap).toBe(26);
+    expect(
+      run.roster.find((u) => u.unit_id === 'unit_lg_halftrack')?.current_hull,
+    ).toBe(24);
+
+    // Emergency Cargo Sale (-1 Cargo, +80 Scrap)
+    run = sellCargoEmergency(run, settlement);
+    expect(run.resources.cargo).toBe(3);
+    expect(run.resources.scrap).toBe(106);
+
+    // Bounty >= 2 locks Trade Menu
+    const wantedRun = { ...run, resources: { ...run.resources, bounty: 2 } };
+    const lockedSettlement = createSettlementState(wantedRun, createSeededRng(51));
+    expect(lockedSettlement.trade_locked).toBe(true);
+    expect(() =>
+      buySettlementSupply(wantedRun, lockedSettlement, 'ammo', 1),
+    ).toThrow(/locked/i);
+  });
+
+  it('resolves Raid Settlement 60% Militia Ambush (+1 Bounty) and 40% No-Fight (+2 Bounty)', () => {
+    const run = createInitialLeagueRunState();
+    const settlement = createSettlementState(run, createSeededRng(52));
+
+    // Roll 0.25 (< 0.60) -> Militia Ambush (enc_el_militia) + bounty += 1
+    const ambush = raidSettlement(run, settlement, { next: () => 0.25 });
+    expect(ambush.militia_ambush_triggered).toBe(true);
+    expect(ambush.encounter_id).toBe('enc_el_militia');
+    expect(ambush.runState.resources.bounty).toBe(1);
+    expect(ambush.runState.resources.scrap).toBe(120);
+    expect(ambush.runState.resources.fuel).toBe(15);
+    expect(ambush.runState.resources.supplies).toBe(15);
+    expect(ambush.runState.resources.ammo).toBe(12);
+
+    // Roll 0.75 (>= 0.60) -> No immediate fight, bounty += 2
+    const getaway = raidSettlement(run, settlement, { next: () => 0.75 });
+    expect(getaway.militia_ambush_triggered).toBe(false);
+    expect(getaway.encounter_id).toBeNull();
+    expect(getaway.runState.resources.bounty).toBe(2);
+  });
+});
+
+describe('Events, Bivouac, Combat Salvage & Final Score', () => {
+  it('resolves Unknown Events with deterministic outcomes and requirements', () => {
+    const run = createInitialLeagueRunState();
+    const tanker = EVENT_BY_ID.get('evt_buried_tanker')!;
+
+    // Option A: Spend 1 Supply -> +4 Fuel, +20 Scrap
+    const siphon = resolveEventChoice(run, tanker, 'siphon', createSeededRng(1));
+    expect(siphon.runState.resources.supplies).toBe(9);
+    expect(siphon.runState.resources.fuel).toBe(14);
+    expect(siphon.runState.resources.scrap).toBe(80);
+
+    // Option B (Strip Plating): Roll 0.8 -> 40% branch triggers enc_s1_scouts + grants mod_reactive_plate
+    const stripAmbush = resolveEventChoice(run, tanker, 'strip_plating', {
+      next: () => 0.8,
+    });
+    expect(stripAmbush.granted_mod_id).toBe('mod_reactive_plate');
+    expect(stripAmbush.triggered_encounter_id).toBe('enc_s1_scouts');
+    expect(stripAmbush.runState.phase).toBe('COMBAT_STATE');
+  });
+
+  it('applies Bivouac rest, repair, upgrade, and card removal actions', () => {
+    const run = createInitialLeagueRunState();
+    run.roster = run.roster.map((u) => ({
+      ...u,
+      current_hull: Math.max(1, u.max_hull - 10),
+    }));
+
+    const repaired = applyBivouacAction(run, { type: 'REPAIR_VEHICLES' });
+    expect(
+      repaired.roster.find((u) => u.unit_id === 'unit_lg_halftrack')?.current_hull,
+    ).toBe(24);
+    // Non-vehicle Rifles unchanged by REPAIR_VEHICLES
+    expect(
+      repaired.roster.find((u) => u.unit_id === 'unit_lg_rifles')?.current_hull,
+    ).toBe(4);
+
+    const rested = applyBivouacAction(run, { type: 'REST_CREW' });
+    expect(
+      rested.roster.find((u) => u.unit_id === 'unit_lg_rifles')?.current_hull,
+    ).toBe(12);
+
+    const firstCard = run.deck[0]!;
+    const upgraded = applyBivouacAction(run, {
+      type: 'UPGRADE_CARD',
+      cardInstanceId: firstCard.instance_id,
+    });
+    expect(
+      upgraded.deck.find((c) => c.instance_id === firstCard.instance_id)?.upgraded,
+    ).toBe(true);
+
+    const removed = applyBivouacAction(run, {
+      type: 'REMOVE_CARD',
+      cardInstanceId: firstCard.instance_id,
+    });
+    expect(removed.deck).toHaveLength(run.deck.length - 1);
+  });
+
+  it('calculates combat salvage drops (respecting INCENDIARY 0-fuel and Escape 0-reward rules) and Final Score', () => {
+    const run = createInitialLeagueRunState();
+    const scouts = ENCOUNTER_BY_ID.get('enc_s1_scouts')!;
+
+    // Escape Victory => 0 rewards
+    const escapeRewards = calculateCombatRewards(
+      run,
+      scouts,
+      'VICTORY_ESCAPED',
+      [],
+      createSeededRng(10),
+    );
+    expect(escapeRewards.scrap).toBe(0);
+    expect(escapeRewards.fuel).toBe(0);
+    expect(escapeRewards.card_draft_ids).toHaveLength(0);
+
+    // Elimination Victory with 2 vehicles (1 killed by INCENDIARY -> 0 fuel, 1 non-incendiary -> 1 fuel) + 1 infantry (-> 1 supply)
+    const elimRewards = calculateCombatRewards(
+      run,
+      scouts,
+      'VICTORY_ELIMINATION',
+      [
+        { enemy_id: 'en_technical', tags: ['VEHICLE'], killed_by_incendiary: false },
+        { enemy_id: 'en_guntruck', tags: ['VEHICLE', 'ARMORED'], killed_by_incendiary: true },
+        { enemy_id: 'en_raider_inf', tags: ['INFANTRY'], killed_by_incendiary: false },
+      ],
+      createSeededRng(10),
+      { incomingTerrain: 'RAIDER_PASS' },
+    );
+    expect(elimRewards.fuel).toBe(1);
+    expect(elimRewards.supplies).toBe(1);
+    expect(elimRewards.card_draft_ids).toHaveLength(3);
+
+    // Skipping card draft grants +10 Scrap
+    const afterSkip = applyCombatRewards(run, elimRewards, 'SKIP');
+    expect(afterSkip.resources.scrap).toBe(
+      run.resources.scrap + elimRewards.scrap + 10,
+    );
+
+    // Final Score formula:
+    // Victory: (4*250) + (3*300) + (10*50) + (2*150) + (3*400) + 120 - (1*25) = 1000+900+500+300+1200+120-25 = 3995
+    const victoryScore = calculateFinalScore({
+      is_victory: true,
+      cargo_remaining: 4,
+      sectors_cleared: 3,
+      skirmishes_won: 10,
+      elites_won: 2,
+      bosses_won: 3,
+      remaining_scrap: 120,
+      escapes_used: 1,
+      difficulty_multiplier: 1,
+    });
+    expect(victoryScore).toBe(3995);
+
+    // Defeat sets Cargo_Delivered = 0 -> 3995 - 1000 = 2995
+    const defeatScore = calculateFinalScore({
+      is_victory: false,
+      cargo_remaining: 4,
+      sectors_cleared: 3,
+      skirmishes_won: 10,
+      elites_won: 2,
+      bosses_won: 3,
+      remaining_scrap: 120,
+      escapes_used: 1,
+      difficulty_multiplier: 1,
+    });
+    expect(defeatScore).toBe(2995);
+  });
+});

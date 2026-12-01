@@ -1,0 +1,18 @@
+appId: com.roadtoheliopolis.app
+productName: Road to Heliopolis
+directories:
+  output: release
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - package.json
+win:
+  target:
+    - nsis
+    - portable
+mac:
+  target:
+    - dmg
+linux:
+  target:
+    - AppImage

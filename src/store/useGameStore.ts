@@ -1,0 +1,812 @@
+import { create } from 'zustand';
+import { CARDS, ENCOUNTER_BY_ID, EVENT_BY_ID, RELICS, UNITS } from '../data';
+import {
+  canPlayCard,
+  createSeededRng,
+  endPlayerTurn,
+  initCombat,
+  playCard,
+  type CombatState,
+  type PlayCardOptions,
+} from '../engine/combat';
+import {
+  applyBivouacAction,
+  applyCombatRewards,
+  buySettlementCard,
+  buySettlementMod,
+  buySettlementSupply,
+  calculateCombatRewards,
+  createSettlementState,
+  hireSettlementUnit,
+  raidSettlement,
+  repairUnitAtSettlement,
+  resolveEventChoice,
+  sellCargoEmergency,
+  travelAlongEdge,
+  type BivouacAction,
+  type CombatRewardBundle,
+  type EventResolutionOptions,
+  type SettlementState,
+} from '../engine/economy';
+import {
+  generateSectorMap,
+  getMapNode,
+  resolveNodeEntry,
+  type MapEdge,
+  type SectorMap,
+} from '../engine/map';
+import type {
+  CardInstance,
+  GridCoordinate,
+  RelativeTileCoordinate,
+  RunState,
+  SectorNumber,
+  UnitInstance,
+} from '../types';
+
+const DEFAULT_LEAGUE_FORMATION: Record<string, GridCoordinate> = {
+  unit_lg_halftrack: { side: 'PLAYER', lane: 1, row: 0 },
+  unit_lg_rifles: { side: 'PLAYER', lane: 0, row: 0 },
+  unit_lg_mortar: { side: 'PLAYER', lane: 0, row: 1 },
+  unit_lg_hauler: { side: 'PLAYER', lane: 1, row: 1 },
+};
+
+export function createInitialLeagueRunState(): RunState {
+  const starterUnits = UNITS.filter(
+    (unit) => unit.faction_id === 'faction_league' && unit.is_starter,
+  );
+
+  const roster: UnitInstance[] = starterUnits.map((unit, index) => {
+    const position: GridCoordinate = DEFAULT_LEAGUE_FORMATION[unit.id] ?? {
+      side: 'PLAYER',
+      lane: (index % 3) as 0 | 1 | 2,
+      row: (Math.floor(index / 3) % 2) as 0 | 1,
+    };
+
+    return {
+      instance_id: `${unit.id}_${index + 1}`,
+      unit_id: unit.id,
+      current_hull: unit.max_hull,
+      max_hull: unit.max_hull,
+      armor: unit.armor,
+      shield: 0,
+      position,
+      mod_id: null,
+      status_effects: [],
+      cargo_assigned: unit.cargo_capacity ?? 0,
+      cargo_threshold_triggered: false,
+    };
+  });
+
+  const deck: CardInstance[] = [];
+  let cardSerial = 1;
+  for (const card of CARDS) {
+    if (
+      card.faction_id === 'faction_league' &&
+      card.rarity === 'STARTER' &&
+      card.starter_qty &&
+      card.starter_qty > 0
+    ) {
+      for (let i = 0; i < card.starter_qty; i += 1) {
+        deck.push({
+          instance_id: `${card.id}_${cardSerial}`,
+          card_id: card.id,
+          upgraded: false,
+        });
+        cardSerial += 1;
+      }
+    }
+  }
+
+  const starterRelics = RELICS.filter(
+    (relic) => relic.faction_id === 'faction_league' && relic.is_starter,
+  ).map((relic) => relic.id);
+
+  return {
+    faction_id: 'faction_league',
+    sector: 1,
+    current_node_id: 's1_start',
+    phase: 'MAP_NAVIGATION',
+    max_cp: 3,
+    resources: {
+      scrap: 60,
+      fuel: 10,
+      supplies: 10,
+      ammo: 8,
+      cargo: 4,
+      max_cargo: 4,
+      bounty: 0,
+    },
+    roster,
+    deck,
+    relics: starterRelics,
+    score_log: [],
+  };
+}
+
+export interface CampaignStats {
+  sectors_cleared: number;
+  skirmishes_won: number;
+  elites_won: number;
+  bosses_won: number;
+  escapes_used: number;
+}
+
+export interface GameStoreState {
+  seed: number;
+  rngStep: number;
+  run: RunState;
+  sectorMap: SectorMap;
+  visitedNodeIds: string[];
+  visitedEventIds: string[];
+  lastEdge: MapEdge | null;
+  combat: CombatState | null;
+  selectedCardInstanceId: string | null;
+  settlement: SettlementState | null;
+  activeEventId: string | null;
+  lastEventSummary: string | null;
+  pendingRewards: CombatRewardBundle | null;
+  pendingDoubleScrapAndFuel: boolean;
+  stats: CampaignStats;
+  statusBanner: string | null;
+
+  resetRun: (seed?: number) => void;
+  getAvailableEdges: () => MapEdge[];
+  travelToNode: (edge: MapEdge) => void;
+  selectCard: (cardInstanceId: string | null) => void;
+  playSelectedCard: (options?: PlayCardOptions) => void;
+  endCombatTurn: () => void;
+  claimCombatRewards: (selectedCardId: string | 'SKIP') => void;
+
+  buySupply: (resource: 'fuel' | 'supplies' | 'ammo', qty?: number) => void;
+  repairUnit: (unitInstanceId: string, steps?: number) => void;
+  buyCard: (cardId: string) => void;
+  buyMod: (modId: string, unitInstanceId: string) => void;
+  hireUnit: (position: RelativeTileCoordinate) => void;
+  sellCargo: () => void;
+  raidCurrentSettlement: () => void;
+  leaveSettlement: () => void;
+
+  chooseEventOption: (
+    choiceId: string,
+    options?: EventResolutionOptions,
+  ) => void;
+  dismissEventSummary: () => void;
+
+  chooseBivouacAction: (action: BivouacAction) => void;
+}
+
+const DEFAULT_SEED = 2026;
+
+function createInitialStoreSlice(seed = DEFAULT_SEED) {
+  const run = createInitialLeagueRunState();
+  const sectorMap = generateSectorMap(1, seed);
+  return {
+    seed,
+    rngStep: 1,
+    run,
+    sectorMap,
+    visitedNodeIds: [] as string[],
+    visitedEventIds: [] as string[],
+    lastEdge: null as MapEdge | null,
+    combat: null as CombatState | null,
+    selectedCardInstanceId: null as string | null,
+    settlement: null as SettlementState | null,
+    activeEventId: null as string | null,
+    lastEventSummary: null as string | null,
+    pendingRewards: null as CombatRewardBundle | null,
+    pendingDoubleScrapAndFuel: false,
+    stats: {
+      sectors_cleared: 0,
+      skirmishes_won: 0,
+      elites_won: 0,
+      bosses_won: 0,
+      escapes_used: 0,
+    },
+    statusBanner: null as string | null,
+  };
+}
+
+function syncCombatOutcomeToRun(
+  run: RunState,
+  combat: CombatState,
+  stats: CampaignStats,
+  lastEdge: MapEdge | null,
+  doubleScrapAndFuel: boolean,
+  rngSeed: number,
+): {
+  run: RunState;
+  stats: CampaignStats;
+  pendingRewards: CombatRewardBundle | null;
+  statusBanner: string;
+} {
+  // Sync surviving unit hull & combat resources back to persistent RunState
+  const syncedRoster = run.roster.map((unit) => {
+    const combatUnit = combat.player_units.find(
+      (cu) => cu.instance_id === unit.instance_id,
+    );
+    if (!combatUnit) {
+      return unit;
+    }
+    return {
+      ...unit,
+      current_hull: combatUnit.current_hull,
+      position: { ...combatUnit.position },
+      shield: 0,
+      status_effects: [],
+      cargo_assigned: combatUnit.cargo_assigned,
+      cargo_threshold_triggered: false,
+    };
+  });
+
+  const baseRun: RunState = {
+    ...run,
+    resources: { ...combat.resources },
+    roster: syncedRoster,
+  };
+
+  if (combat.phase === 'DEFEAT') {
+    return {
+      run: { ...baseRun, phase: 'GAME_OVER' },
+      stats,
+      pendingRewards: null,
+      statusBanner: 'Caravan destroyed — Run ended in defeat.',
+    };
+  }
+
+  const encounter = ENCOUNTER_BY_ID.get(combat.encounter_id);
+  const outcome =
+    combat.phase === 'VICTORY_ESCAPED'
+      ? 'VICTORY_ESCAPED'
+      : 'VICTORY_ELIMINATION';
+
+  const nextStats: CampaignStats = { ...stats };
+  if (outcome === 'VICTORY_ESCAPED') {
+    nextStats.escapes_used += 1;
+  } else if (encounter) {
+    if (encounter.node_type === 'NODE_SKIRMISH') {
+      nextStats.skirmishes_won += 1;
+    } else if (encounter.node_type === 'NODE_ELITE') {
+      nextStats.elites_won += 1;
+    } else if (encounter.node_type === 'NODE_BOSS') {
+      nextStats.bosses_won += 1;
+    }
+  }
+
+  const rewards = encounter
+    ? calculateCombatRewards(
+        baseRun,
+        encounter,
+        outcome,
+        combat.enemy_kill_log,
+        createSeededRng(rngSeed),
+        {
+          incomingTerrain: lastEdge?.terrain,
+          doubleScrapAndFuel,
+        },
+      )
+    : null;
+
+  return {
+    run: { ...baseRun, phase: 'POST_NODE_REWARDS' },
+    stats: nextStats,
+    pendingRewards: rewards,
+    statusBanner:
+      outcome === 'VICTORY_ESCAPED'
+        ? 'Caravan escaped! Preserved hull and cargo (0 salvage).'
+        : 'Combat Victory! Claim your salvage and card draft.',
+  };
+}
+
+export const useGameStore = create<GameStoreState>((set, get) => ({
+  ...createInitialStoreSlice(DEFAULT_SEED),
+
+  resetRun: (seed = DEFAULT_SEED) => {
+    set(createInitialStoreSlice(seed));
+  },
+
+  getAvailableEdges: () => {
+    const { run, sectorMap } = get();
+    if (run.current_node_id === `s${run.sector}_start`) {
+      // Entry edges from Staging Outpost into Row 1 nodes
+      return sectorMap.start_node_ids.map((nodeId, idx) => ({
+        id: `entry_${nodeId}`,
+        from_node_id: run.current_node_id,
+        to_node_id: nodeId,
+        terrain: idx % 2 === 0 ? 'HARDPACK_ROAD' : 'SALT_FLATS',
+      }));
+    }
+    const current = getMapNode(sectorMap, run.current_node_id);
+    return current?.outgoing_edges ?? [];
+  },
+
+  travelToNode: (edge: MapEdge) => {
+    const state = get();
+    if (state.run.phase !== 'MAP_NAVIGATION') {
+      return;
+    }
+
+    const available = state.getAvailableEdges();
+    if (!available.some((e) => e.id === edge.id)) {
+      return;
+    }
+
+    const targetNode = getMapNode(state.sectorMap, edge.to_node_id);
+    if (!targetNode) {
+      return;
+    }
+
+    const travelRes = travelAlongEdge(state.run, edge);
+    const nextRngStep = state.rngStep + 1;
+    const rng = createSeededRng(state.seed + nextRngStep * 31);
+
+    if (travelRes.runState.phase === 'GAME_OVER') {
+      set({
+        run: travelRes.runState,
+        lastEdge: edge,
+        rngStep: nextRngStep,
+        statusBanner: 'Caravan lost during desert transit!',
+      });
+      return;
+    }
+
+    const entry = resolveNodeEntry(travelRes.runState, targetNode, rng, {
+      incomingEdge: edge,
+      visitedEventIds: state.visitedEventIds,
+    });
+
+    const upkeepNote = `Traveled via ${edge.terrain.replace('_', ' ')} (-${travelRes.upkeep.fuel_cost} Fuel, -${travelRes.upkeep.supply_cost} Supplies).`;
+    const deficitNote =
+      travelRes.fuel_deficit_triggered || travelRes.supply_deficit_triggered
+        ? ' Deficit hull damage taken!'
+        : '';
+
+    const updatedRun: RunState = {
+      ...travelRes.runState,
+      phase: entry.next_phase,
+    };
+
+    const visitedNodeIds = [...state.visitedNodeIds, targetNode.id];
+
+    if (entry.next_phase === 'COMBAT_STATE' && entry.encounter_id) {
+      const combatState = initCombat(
+        updatedRun,
+        entry.encounter_id,
+        createSeededRng(state.seed + nextRngStep * 97),
+      );
+      set({
+        run: updatedRun,
+        visitedNodeIds,
+        lastEdge: edge,
+        rngStep: nextRngStep + 1,
+        combat: combatState,
+        selectedCardInstanceId: null,
+        pendingDoubleScrapAndFuel: false,
+        statusBanner: entry.bounty_ambush_triggered
+          ? `${upkeepNote} BOUNTY HUNTER AMBUSH!${deficitNote}`
+          : `${upkeepNote}${deficitNote}`,
+      });
+      return;
+    }
+
+    if (entry.next_phase === 'SETTLEMENT_STATE') {
+      const settlement = createSettlementState(
+        updatedRun,
+        createSeededRng(state.seed + nextRngStep * 53),
+      );
+      set({
+        run: updatedRun,
+        visitedNodeIds,
+        lastEdge: edge,
+        rngStep: nextRngStep + 1,
+        settlement,
+        statusBanner: `${upkeepNote}${deficitNote}`,
+      });
+      return;
+    }
+
+    if (entry.next_phase === 'EVENT_STATE' && entry.event_id) {
+      set({
+        run: updatedRun,
+        visitedNodeIds,
+        visitedEventIds: [...state.visitedEventIds, entry.event_id],
+        lastEdge: edge,
+        rngStep: nextRngStep + 1,
+        activeEventId: entry.event_id,
+        lastEventSummary: null,
+        statusBanner: `${upkeepNote}${deficitNote}`,
+      });
+      return;
+    }
+
+    // BIVOUAC_STATE
+    set({
+      run: updatedRun,
+      visitedNodeIds,
+      lastEdge: edge,
+      rngStep: nextRngStep + 1,
+      statusBanner: `${upkeepNote}${deficitNote}`,
+    });
+  },
+
+  selectCard: (cardInstanceId) => {
+    set({ selectedCardInstanceId: cardInstanceId });
+  },
+
+  playSelectedCard: (options = {}) => {
+    const state = get();
+    if (!state.combat || !state.selectedCardInstanceId) {
+      return;
+    }
+
+    const validation = canPlayCard(
+      state.combat,
+      state.selectedCardInstanceId,
+      options,
+    );
+    if (!validation.valid) {
+      set({ statusBanner: validation.reason ?? 'Cannot play that card.' });
+      return;
+    }
+
+    const nextRngStep = state.rngStep + 1;
+    const rng = createSeededRng(state.seed + nextRngStep * 17);
+    const nextCombat = playCard(
+      state.combat,
+      state.selectedCardInstanceId,
+      options,
+      rng,
+    );
+
+    if (
+      nextCombat.phase === 'VICTORY_ELIMINATION' ||
+      nextCombat.phase === 'VICTORY_ESCAPED' ||
+      nextCombat.phase === 'DEFEAT'
+    ) {
+      const synced = syncCombatOutcomeToRun(
+        state.run,
+        nextCombat,
+        state.stats,
+        state.lastEdge,
+        state.pendingDoubleScrapAndFuel,
+        state.seed + nextRngStep * 41,
+      );
+      set({
+        combat: nextCombat,
+        selectedCardInstanceId: null,
+        rngStep: nextRngStep,
+        run: synced.run,
+        stats: synced.stats,
+        pendingRewards: synced.pendingRewards,
+        pendingDoubleScrapAndFuel: false,
+        statusBanner: synced.statusBanner,
+      });
+      return;
+    }
+
+    set({
+      combat: nextCombat,
+      selectedCardInstanceId: null,
+      rngStep: nextRngStep,
+      statusBanner: null,
+    });
+  },
+
+  endCombatTurn: () => {
+    const state = get();
+    if (!state.combat || state.combat.phase !== 'PLAYER_TURN') {
+      return;
+    }
+    const nextRngStep = state.rngStep + 1;
+    const rng = createSeededRng(state.seed + nextRngStep * 23);
+    const nextCombat = endPlayerTurn(state.combat, rng);
+
+    if (
+      nextCombat.phase === 'VICTORY_ELIMINATION' ||
+      nextCombat.phase === 'VICTORY_ESCAPED' ||
+      nextCombat.phase === 'DEFEAT'
+    ) {
+      const synced = syncCombatOutcomeToRun(
+        state.run,
+        nextCombat,
+        state.stats,
+        state.lastEdge,
+        state.pendingDoubleScrapAndFuel,
+        state.seed + nextRngStep * 41,
+      );
+      set({
+        combat: nextCombat,
+        selectedCardInstanceId: null,
+        rngStep: nextRngStep,
+        run: synced.run,
+        stats: synced.stats,
+        pendingRewards: synced.pendingRewards,
+        pendingDoubleScrapAndFuel: false,
+        statusBanner: synced.statusBanner,
+      });
+      return;
+    }
+
+    set({
+      combat: nextCombat,
+      selectedCardInstanceId: null,
+      rngStep: nextRngStep,
+      statusBanner: `Turn ${nextCombat.turn} started.`,
+    });
+  },
+
+  claimCombatRewards: (selectedCardId) => {
+    const state = get();
+    if (!state.pendingRewards) {
+      set({
+        combat: null,
+        run: { ...state.run, phase: 'MAP_NAVIGATION' },
+      });
+      return;
+    }
+
+    const rewardedRun = applyCombatRewards(
+      state.run,
+      state.pendingRewards,
+      selectedCardId,
+    );
+
+    if (state.pendingRewards.advances_sector) {
+      const nextStats = {
+        ...state.stats,
+        sectors_cleared: state.stats.sectors_cleared + 1,
+      };
+      if (state.run.sector === 3) {
+        set({
+          run: { ...rewardedRun, phase: 'VICTORY_SCORE' },
+          stats: nextStats,
+          combat: null,
+          pendingRewards: null,
+          statusBanner: 'Heliopolis reached! Campaign Victory!',
+        });
+        return;
+      }
+
+      const nextSector = (state.run.sector + 1) as SectorNumber;
+      const nextMap = generateSectorMap(nextSector, state.seed + nextSector * 101);
+      set({
+        run: {
+          ...rewardedRun,
+          sector: nextSector,
+          current_node_id: `s${nextSector}_start`,
+          phase: 'MAP_NAVIGATION',
+        },
+        sectorMap: nextMap,
+        visitedNodeIds: [],
+        stats: nextStats,
+        combat: null,
+        pendingRewards: null,
+        statusBanner: `Entered Sector ${nextSector}: ${nextMap.name}.`,
+      });
+      return;
+    }
+
+    set({
+      run: { ...rewardedRun, phase: 'MAP_NAVIGATION' },
+      combat: null,
+      pendingRewards: null,
+      statusBanner: 'Salvage stowed. Select your next route.',
+    });
+  },
+
+  buySupply: (resource, qty = 1) => {
+    const state = get();
+    if (!state.settlement) {
+      return;
+    }
+    try {
+      const nextRun = buySettlementSupply(
+        state.run,
+        state.settlement,
+        resource,
+        qty,
+      );
+      set({ run: nextRun, statusBanner: `Purchased +${qty} ${resource}.` });
+    } catch (err) {
+      set({ statusBanner: err instanceof Error ? err.message : 'Purchase failed.' });
+    }
+  },
+
+  repairUnit: (unitInstanceId, steps = 1) => {
+    const state = get();
+    if (!state.settlement) {
+      return;
+    }
+    try {
+      const nextRun = repairUnitAtSettlement(
+        state.run,
+        state.settlement,
+        unitInstanceId,
+        steps,
+      );
+      set({ run: nextRun, statusBanner: 'Field repairs completed.' });
+    } catch (err) {
+      set({ statusBanner: err instanceof Error ? err.message : 'Repair failed.' });
+    }
+  },
+
+  buyCard: (cardId) => {
+    const state = get();
+    if (!state.settlement) {
+      return;
+    }
+    try {
+      const res = buySettlementCard(state.run, state.settlement, cardId);
+      set({
+        run: res.runState,
+        settlement: res.settlement,
+        statusBanner: `Added ${cardId} to deck.`,
+      });
+    } catch (err) {
+      set({ statusBanner: err instanceof Error ? err.message : 'Purchase failed.' });
+    }
+  },
+
+  buyMod: (modId, unitInstanceId) => {
+    const state = get();
+    if (!state.settlement) {
+      return;
+    }
+    try {
+      const res = buySettlementMod(
+        state.run,
+        state.settlement,
+        modId,
+        unitInstanceId,
+      );
+      set({
+        run: res.runState,
+        settlement: res.settlement,
+        statusBanner: `Installed ${modId}.`,
+      });
+    } catch (err) {
+      set({ statusBanner: err instanceof Error ? err.message : 'Mod install failed.' });
+    }
+  },
+
+  hireUnit: (position) => {
+    const state = get();
+    if (!state.settlement) {
+      return;
+    }
+    try {
+      const res = hireSettlementUnit(state.run, state.settlement, position);
+      set({
+        run: res.runState,
+        settlement: res.settlement,
+        statusBanner: 'New unit hired to caravan roster.',
+      });
+    } catch (err) {
+      set({ statusBanner: err instanceof Error ? err.message : 'Hire failed.' });
+    }
+  },
+
+  sellCargo: () => {
+    const state = get();
+    if (!state.settlement) {
+      return;
+    }
+    try {
+      const nextRun = sellCargoEmergency(state.run, state.settlement);
+      set({
+        run: nextRun,
+        statusBanner: 'Sold 1 Cargo Crate for +80 Scrap.',
+      });
+    } catch (err) {
+      set({ statusBanner: err instanceof Error ? err.message : 'Sale failed.' });
+    }
+  },
+
+  raidCurrentSettlement: () => {
+    const state = get();
+    if (!state.settlement) {
+      return;
+    }
+    const nextRngStep = state.rngStep + 1;
+    const rng = createSeededRng(state.seed + nextRngStep * 61);
+    const res = raidSettlement(state.run, state.settlement, rng);
+
+    if (res.militia_ambush_triggered && res.encounter_id) {
+      const combat = initCombat(
+        res.runState,
+        res.encounter_id,
+        createSeededRng(state.seed + nextRngStep * 71),
+      );
+      set({
+        run: res.runState,
+        settlement: null,
+        combat,
+        rngStep: nextRngStep,
+        statusBanner:
+          'Settlement raided! Town Militia Ambush triggered (+1 Bounty).',
+      });
+      return;
+    }
+
+    set({
+      run: res.runState,
+      settlement: null,
+      rngStep: nextRngStep,
+      statusBanner:
+        'Settlement raided cleanly! Escaped with supplies (+2 Bounty).',
+    });
+  },
+
+  leaveSettlement: () => {
+    const state = get();
+    set({
+      settlement: null,
+      run: { ...state.run, phase: 'MAP_NAVIGATION' },
+      statusBanner: 'Departed settlement.',
+    });
+  },
+
+  chooseEventOption: (choiceId, options = {}) => {
+    const state = get();
+    if (!state.activeEventId) {
+      return;
+    }
+    const event = EVENT_BY_ID.get(state.activeEventId);
+    if (!event) {
+      return;
+    }
+
+    try {
+      const nextRngStep = state.rngStep + 1;
+      const rng = createSeededRng(state.seed + nextRngStep * 83);
+      const res = resolveEventChoice(state.run, event, choiceId, rng, options);
+
+      if (res.triggered_encounter_id) {
+        const combat = initCombat(
+          res.runState,
+          res.triggered_encounter_id,
+          createSeededRng(state.seed + nextRngStep * 89),
+        );
+        set({
+          run: res.runState,
+          activeEventId: null,
+          lastEventSummary: null,
+          combat,
+          pendingDoubleScrapAndFuel: res.double_scrap_and_fuel ?? false,
+          rngStep: nextRngStep,
+          statusBanner: res.outcome.description,
+        });
+        return;
+      }
+
+      set({
+        run: res.runState,
+        rngStep: nextRngStep,
+        lastEventSummary: res.outcome.description,
+        statusBanner: res.outcome.description,
+      });
+    } catch (err) {
+      set({ statusBanner: err instanceof Error ? err.message : 'Choice unavailable.' });
+    }
+  },
+
+  dismissEventSummary: () => {
+    set({
+      activeEventId: null,
+      lastEventSummary: null,
+    });
+  },
+
+  chooseBivouacAction: (action) => {
+    const state = get();
+    try {
+      const nextRun = applyBivouacAction(state.run, action);
+      set({
+        run: nextRun,
+        statusBanner: 'Bivouac rest completed.',
+      });
+    } catch (err) {
+      set({ statusBanner: err instanceof Error ? err.message : 'Action failed.' });
+    }
+  },
+}));

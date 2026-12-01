@@ -1,0 +1,328 @@
+[
+  {
+    "id": "en_technical",
+    "name": "Raider Technical",
+    "tags": ["VEHICLE"],
+    "max_hull": 12,
+    "armor": 0,
+    "intent_mode": "WEIGHTED",
+    "intents": [
+      {
+        "id": "tech_direct",
+        "weight": 70,
+        "targeting": "DIRECT_SAME_LANE",
+        "damage": 6,
+        "description": "Direct 6 damage."
+      },
+      {
+        "id": "tech_strafe",
+        "weight": 30,
+        "targeting": "DIRECT_SAME_LANE",
+        "damage": 4,
+        "moves_before_attack": true,
+        "description": "Move to empty lane and deal Direct 4 damage."
+      }
+    ]
+  },
+  {
+    "id": "en_guntruck",
+    "name": "Scrap Guntruck",
+    "tags": ["VEHICLE", "ARMORED"],
+    "max_hull": 20,
+    "armor": 2,
+    "intent_mode": "WEIGHTED",
+    "intents": [
+      {
+        "id": "guntruck_burst",
+        "weight": 50,
+        "targeting": "DIRECT_SAME_LANE",
+        "damage": 8,
+        "description": "Direct 8 damage."
+      },
+      {
+        "id": "guntruck_brace",
+        "weight": 50,
+        "targeting": "DIRECT_SAME_LANE",
+        "shield": 5,
+        "damage": 5,
+        "description": "Gain 5 Shield and deal Direct 5 damage."
+      }
+    ]
+  },
+  {
+    "id": "en_raider_inf",
+    "name": "Dune Skirmishers",
+    "tags": ["INFANTRY"],
+    "max_hull": 10,
+    "armor": 0,
+    "intent_mode": "WEIGHTED",
+    "intents": [
+      {
+        "id": "raider_inf_volley",
+        "weight": 60,
+        "targeting": "DIRECT_ADJACENT_LANE",
+        "damage": 4,
+        "description": "Direct (Adjacent Lane) 4 damage."
+      },
+      {
+        "id": "raider_inf_suppress",
+        "weight": 40,
+        "targeting": "DIRECT_ADJACENT_LANE",
+        "damage": 2,
+        "status_id": "SUPPRESSED",
+        "status_stacks": 1,
+        "description": "Deal 2 damage and apply SUPPRESSED (1 turn)."
+      }
+    ]
+  },
+  {
+    "id": "en_raider_mtr",
+    "name": "Scrap Mortar",
+    "tags": ["ARTILLERY"],
+    "max_hull": 9,
+    "armor": 0,
+    "intent_mode": "WEIGHTED",
+    "ai_notes": "Targets lowest-Armor player unit.",
+    "intents": [
+      {
+        "id": "raider_mtr_lob",
+        "weight": 100,
+        "targeting": "INDIRECT_ANY",
+        "damage": 6,
+        "telegraphed": true,
+        "description": "Telegraph INDIRECT 6 damage on lowest-Armor player unit."
+      }
+    ]
+  },
+  {
+    "id": "en_rammer",
+    "name": "Spike Rammer",
+    "tags": ["VEHICLE"],
+    "max_hull": 16,
+    "armor": 1,
+    "intent_mode": "WEIGHTED",
+    "intents": [
+      {
+        "id": "rammer_charge",
+        "weight": 100,
+        "targeting": "DIRECT_SAME_LANE",
+        "damage": 9,
+        "status_id": "SHREDDED",
+        "status_stacks": 2,
+        "self_damage": 3,
+        "description": "Direct 9 damage + apply 2 SHREDDED. Takes 3 self-damage."
+      }
+    ]
+  },
+  {
+    "id": "en_sniper",
+    "name": "Canyon Marksman",
+    "tags": ["INFANTRY"],
+    "max_hull": 11,
+    "armor": 0,
+    "intent_mode": "WEIGHTED",
+    "intents": [
+      {
+        "id": "sniper_shot",
+        "weight": 100,
+        "targeting": "INDIRECT_ANY",
+        "damage": 5,
+        "status_id": "MARKED",
+        "status_stacks": 1,
+        "description": "INDIRECT 5 damage (ignores cover) + apply MARKED (1 turn)."
+      }
+    ]
+  },
+  {
+    "id": "en_flamer",
+    "name": "Oil-Cult Flamer",
+    "tags": ["VEHICLE", "ARMORED"],
+    "max_hull": 24,
+    "armor": 3,
+    "intent_mode": "WEIGHTED",
+    "intents": [
+      {
+        "id": "flamer_jet",
+        "weight": 100,
+        "targeting": "DIRECT_SAME_LANE",
+        "damage": 7,
+        "rear_splash_damage": 4,
+        "damage_type": "INCENDIARY",
+        "description": "Direct 7 damage to ROW_FRONT and 4 damage to ROW_REAR behind it."
+      }
+    ]
+  },
+  {
+    "id": "en_heavy_art",
+    "name": "Siege Catapult",
+    "tags": ["ARTILLERY", "VEHICLE"],
+    "max_hull": 22,
+    "armor": 2,
+    "intent_mode": "CYCLIC",
+    "intents": [
+      {
+        "id": "catapult_lock",
+        "turn_cycle": 1,
+        "targeting": "INDIRECT_AOE_CROSS",
+        "telegraphed": true,
+        "description": "Lock INDIRECT_AOE_CROSS on Center."
+      },
+      {
+        "id": "catapult_fire",
+        "turn_cycle": 2,
+        "targeting": "INDIRECT_AOE_CROSS",
+        "damage": 9,
+        "telegraphed": true,
+        "description": "Fire 9 damage in locked cross pattern."
+      }
+    ]
+  },
+  {
+    "id": "en_turret",
+    "name": "Militia Turret",
+    "tags": ["ARMORED"],
+    "max_hull": 18,
+    "armor": 4,
+    "is_stationary": true,
+    "intent_mode": "WEIGHTED",
+    "intents": [
+      {
+        "id": "turret_fire",
+        "weight": 100,
+        "targeting": "DIRECT_SAME_LANE",
+        "damage": 7,
+        "description": "Stationary. Direct 7 damage every turn."
+      }
+    ]
+  },
+  {
+    "id": "en_bounty_rig",
+    "name": "Hunter Interceptor",
+    "tags": ["VEHICLE", "ARMORED"],
+    "max_hull": 28,
+    "armor": 3,
+    "intent_mode": "WEIGHTED",
+    "ai_notes": "Prioritizes Supply Truck lane.",
+    "intents": [
+      {
+        "id": "bounty_ap_shot",
+        "weight": 100,
+        "targeting": "DIRECT_SAME_LANE",
+        "damage": 9,
+        "armor_pierce": 2,
+        "description": "Prioritizes Supply Truck lane. Direct 9 damage (armor_pierce: 2)."
+      }
+    ]
+  },
+  {
+    "id": "en_boss_gate_bastion",
+    "name": "Gate Bastion",
+    "tags": ["ARMORED"],
+    "max_hull": 55,
+    "armor": 5,
+    "is_boss": true,
+    "is_stationary": true,
+    "intent_mode": "CYCLIC",
+    "intents": [
+      {
+        "id": "bastion_cannon",
+        "turn_cycle": 1,
+        "targeting": "DIRECT_SAME_LANE",
+        "damage": 10,
+        "description": "Fires 10 damage down Center lane."
+      },
+      {
+        "id": "bastion_cannon_2",
+        "turn_cycle": 2,
+        "targeting": "DIRECT_SAME_LANE",
+        "damage": 10,
+        "description": "Fires 10 damage down Center lane."
+      },
+      {
+        "id": "bastion_summon",
+        "turn_cycle": 3,
+        "targeting": "DIRECT_SAME_LANE",
+        "damage": 10,
+        "summon_enemy_id": "en_raider_inf",
+        "summon_interval_turns": 3,
+        "description": "Fires 10 damage down Center lane and summons Dune Skirmishers."
+      }
+    ]
+  },
+  {
+    "id": "en_boss_ash_dreadnought",
+    "name": "The Ash-Dreadnought",
+    "tags": ["VEHICLE", "ARMORED"],
+    "max_hull": 110,
+    "armor": 4,
+    "is_boss": true,
+    "multi_tile_width": 3,
+    "intent_mode": "MULTI_WEAPON",
+    "ai_notes": "Multi-tile vehicle occupying Front-L, Front-C, and Front-R with shared 110 HP pool.",
+    "intents": [
+      {
+        "id": "warrig_left_flamer",
+        "lane_weapon": 0,
+        "targeting": "DIRECT_SAME_LANE",
+        "damage": 7,
+        "rear_splash_damage": 4,
+        "damage_type": "INCENDIARY",
+        "description": "Left Flamer: 7 damage + 4 rear splash."
+      },
+      {
+        "id": "warrig_center_siege",
+        "lane_weapon": 1,
+        "targeting": "DIRECT_SAME_LANE",
+        "damage": 12,
+        "telegraphed": true,
+        "description": "Center Siege Cannon: 12 damage, telegraphed."
+      },
+      {
+        "id": "warrig_right_mortar",
+        "lane_weapon": 2,
+        "targeting": "INDIRECT_ANY",
+        "damage": 6,
+        "random_tiles_count": 2,
+        "description": "Right Mortar Barrage: 6 damage to 2 random tiles."
+      }
+    ]
+  },
+  {
+    "id": "en_boss_heavy_landship",
+    "name": "Heavy Landship",
+    "tags": ["VEHICLE", "ARMORED"],
+    "max_hull": 45,
+    "armor": 6,
+    "is_boss": true,
+    "intent_mode": "WEIGHTED",
+    "intents": [
+      {
+        "id": "syndicate_landship_cannon",
+        "weight": 100,
+        "targeting": "DIRECT_SAME_LANE",
+        "damage": 10,
+        "description": "Heavy main battery: Direct 10 damage."
+      }
+    ]
+  },
+  {
+    "id": "en_boss_cmd_dreadnought",
+    "name": "Command Dreadnought",
+    "tags": ["VEHICLE", "ARMORED", "SUPPORT"],
+    "max_hull": 70,
+    "armor": 5,
+    "is_boss": true,
+    "intent_mode": "WEIGHTED",
+    "ai_notes": "Passively buffs all allied enemy units +3 damage.",
+    "intents": [
+      {
+        "id": "cmd_dreadnought_salvo",
+        "weight": 100,
+        "targeting": "DIRECT_SAME_LANE",
+        "damage": 11,
+        "ally_damage_buff": 3,
+        "description": "Buffs all allies +3 damage and fires Direct 11 damage."
+      }
+    ]
+  }
+]

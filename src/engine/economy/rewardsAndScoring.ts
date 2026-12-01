@@ -1,0 +1,282 @@
+import { CARDS, MODS, RELICS } from '../../data';
+import type {
+  EncounterDefinition,
+  RunState,
+  TerrainType,
+} from '../../types';
+import type { EnemyKillRecord } from '../combat/types';
+import { pickWeighted, shuffleArray, type Rng } from '../combat/rng';
+import { TERRAIN_CONFIGS } from '../map/types';
+
+export const CARD_DRAFT_SKIP_SCRAP = 10;
+
+export interface CombatRewardBundle {
+  scrap: number;
+  fuel: number;
+  supplies: number;
+  ammo: number;
+  card_draft_ids: string[];
+  relic_id: string | null;
+  mod_id: string | null;
+  advances_sector: boolean;
+}
+
+export interface CombatRewardOptions {
+  incomingTerrain?: TerrainType;
+  doubleScrapAndFuel?: boolean;
+}
+
+function rollIntInclusive(min: number, max: number, rng: Rng): number {
+  if (max <= min) {
+    return min;
+  }
+  return min + Math.floor(rng.next() * (max - min + 1));
+}
+
+function rollCardDraft(
+  factionId: RunState['faction_id'],
+  rareWeighted: boolean,
+  rng: Rng,
+): string[] {
+  const pool = CARDS.filter(
+    (c) =>
+      c.faction_id === factionId &&
+      (c.rarity === 'COMMON' || c.rarity === 'UNCOMMON' || c.rarity === 'RARE'),
+  );
+
+  const chosen: string[] = [];
+  const available = [...pool];
+
+  for (let i = 0; i < 3 && available.length > 0; i += 1) {
+    const weighted = available.map((card) => ({
+      card,
+      weight:
+        card.rarity === 'RARE'
+          ? rareWeighted
+            ? 35
+            : 12
+          : card.rarity === 'UNCOMMON'
+            ? rareWeighted
+              ? 40
+              : 33
+            : rareWeighted
+              ? 25
+              : 55,
+    }));
+    const picked = pickWeighted(weighted, rng).card;
+    chosen.push(picked.id);
+    const idx = available.findIndex((c) => c.id === picked.id);
+    if (idx >= 0) {
+      available.splice(idx, 1);
+    }
+  }
+
+  return chosen;
+}
+
+/**
+ * Calculates Combat Rewards:
+ * - VICTORY_ESCAPED: 0 Scrap, 0 Salvage, 0 Card Draft.
+ * - VICTORY_ELIMINATION:
+ *   - Scrap: base roll * terrain scrap_mult * (1 + bullion_escort bonus) * (double ? 2 : 1)
+ *   - Fuel: 1 per non-INCENDIARY enemy VEHICLE destroyed + boss fuel_bonus (* 2 if double)
+ *   - Supplies: 1 per enemy INFANTRY or SUPPLY destroyed + boss supplies_bonus
+ *   - Ammo: encounter [ammo_min, ammo_max] + 1 if relic_brass_casings on Skirmish/Elite
+ *   - Card Draft: 3 faction cards (rare-weighted on Elite)
+ *   - Relic/Mod drop on Elite or guaranteed Relic on Boss
+ */
+export function calculateCombatRewards(
+  runState: RunState,
+  encounter: EncounterDefinition,
+  outcome: 'VICTORY_ELIMINATION' | 'VICTORY_ESCAPED',
+  enemyKillLog: readonly EnemyKillRecord[],
+  rng: Rng,
+  options: CombatRewardOptions = {},
+): CombatRewardBundle {
+  if (outcome === 'VICTORY_ESCAPED') {
+    return {
+      scrap: 0,
+      fuel: 0,
+      supplies: 0,
+      ammo: 0,
+      card_draft_ids: [],
+      relic_id: null,
+      mod_id: null,
+      advances_sector: false,
+    };
+  }
+
+  let scrap = rollIntInclusive(
+    encounter.rewards.scrap_min,
+    encounter.rewards.scrap_max,
+    rng,
+  );
+
+  // Terrain bonus (e.g. RAIDER_PASS +20% Scrap)
+  if (options.incomingTerrain) {
+    const mult = TERRAIN_CONFIGS[options.incomingTerrain].scrap_mult;
+    scrap = Math.floor(scrap * mult);
+  }
+
+  // relic_bullion_escort: +15% Scrap for every 2 Cargo Crates intact
+  if (runState.relics.includes('relic_bullion_escort')) {
+    const pairs = Math.floor(runState.resources.cargo / 2);
+    if (pairs > 0) {
+      scrap = Math.floor(scrap * (1 + pairs * 0.15));
+    }
+  }
+
+  // Salvage Fuel: 1 Fuel per enemy VEHICLE destroyed by non-INCENDIARY damage
+  let fuel = enemyKillLog.filter(
+    (k) => k.tags.includes('VEHICLE') && !k.killed_by_incendiary,
+  ).length;
+  fuel += encounter.rewards.fuel_bonus ?? 0;
+
+  if (options.doubleScrapAndFuel) {
+    scrap *= 2;
+    fuel *= 2;
+  }
+
+  // Salvage Supplies: 1 Supply per enemy INFANTRY or SUPPLY destroyed
+  let supplies = enemyKillLog.filter(
+    (k) => k.tags.includes('INFANTRY') || k.tags.includes('SUPPLY'),
+  ).length;
+  supplies += encounter.rewards.supplies_bonus ?? 0;
+
+  // Ammo
+  let ammo = rollIntInclusive(
+    encounter.rewards.ammo_min,
+    encounter.rewards.ammo_max,
+    rng,
+  );
+  if (
+    runState.relics.includes('relic_brass_casings') &&
+    (encounter.node_type === 'NODE_SKIRMISH' ||
+      encounter.node_type === 'NODE_ELITE')
+  ) {
+    ammo += 1;
+  }
+
+  // Card Draft
+  const cardDraftIds = encounter.rewards.card_draft
+    ? rollCardDraft(
+        runState.faction_id,
+        encounter.rewards.rare_weighted_draft ?? false,
+        rng,
+      )
+    : [];
+
+  // Relic / Mod drops
+  let relicId: string | null = null;
+  let modId: string | null = null;
+
+  const unownedRelics = RELICS.filter(
+    (r) =>
+      r.faction_id === runState.faction_id &&
+      !r.is_starter &&
+      !runState.relics.includes(r.id),
+  );
+
+  if (encounter.rewards.guaranteed_relic && unownedRelics.length > 0) {
+    relicId = shuffleArray(unownedRelics, rng)[0]?.id ?? null;
+  } else if (encounter.rewards.relic_or_mod_drop) {
+    if (unownedRelics.length > 0 && rng.next() < 0.5) {
+      relicId = shuffleArray(unownedRelics, rng)[0]?.id ?? null;
+    } else {
+      modId = shuffleArray(MODS, rng)[0]?.id ?? null;
+    }
+  }
+
+  return {
+    scrap,
+    fuel,
+    supplies,
+    ammo,
+    card_draft_ids: cardDraftIds,
+    relic_id: relicId,
+    mod_id: modId,
+    advances_sector: encounter.node_type === 'NODE_BOSS',
+  };
+}
+
+export function applyCombatRewards(
+  runState: RunState,
+  rewards: CombatRewardBundle,
+  selectedCardId: string | 'SKIP' = 'SKIP',
+): RunState {
+  const skipBonus =
+    selectedCardId === 'SKIP' && rewards.card_draft_ids.length > 0
+      ? CARD_DRAFT_SKIP_SCRAP
+      : 0;
+
+  const nextDeck =
+    selectedCardId !== 'SKIP' && rewards.card_draft_ids.includes(selectedCardId)
+      ? [
+          ...runState.deck,
+          {
+            instance_id: `${selectedCardId}_draft_${runState.deck.length + 1}`,
+            card_id: selectedCardId,
+            upgraded: false,
+          },
+        ]
+      : runState.deck;
+
+  const nextRelics =
+    rewards.relic_id && !runState.relics.includes(rewards.relic_id)
+      ? [...runState.relics, rewards.relic_id]
+      : runState.relics;
+
+  return {
+    ...runState,
+    resources: {
+      ...runState.resources,
+      scrap: runState.resources.scrap + rewards.scrap + skipBonus,
+      fuel: runState.resources.fuel + rewards.fuel,
+      supplies: runState.resources.supplies + rewards.supplies,
+      ammo: runState.resources.ammo + rewards.ammo,
+    },
+    deck: nextDeck,
+    relics: nextRelics,
+  };
+}
+
+export interface FinalScoreInput {
+  is_victory: boolean;
+  cargo_remaining: number;
+  sectors_cleared: number;
+  skirmishes_won: number;
+  elites_won: number;
+  bosses_won: number;
+  remaining_scrap: number;
+  escapes_used: number;
+  difficulty_multiplier: number;
+  bonus_score_points?: number;
+}
+
+/**
+ * Exact Final Score calculation from core_game_mechanics.md §8:
+ * Total Score = ((Cargo_Delivered * 250)
+ *             + (Sectors_Cleared * 300)
+ *             + (Skirmishes_Won * 50)
+ *             + (Elites_Won * 150)
+ *             + (Bosses_Won * 400)
+ *             + (Remaining_Scrap * 1)
+ *             - (Escapes_Used * 25)
+ *             + Bonus_Score_Points)
+ *             * Difficulty_Multiplier
+ * Defeat sets Cargo_Delivered = 0.
+ */
+export function calculateFinalScore(input: FinalScoreInput): number {
+  const cargoDelivered = input.is_victory ? input.cargo_remaining : 0;
+  const rawScore =
+    cargoDelivered * 250 +
+    input.sectors_cleared * 300 +
+    input.skirmishes_won * 50 +
+    input.elites_won * 150 +
+    input.bosses_won * 400 +
+    input.remaining_scrap * 1 -
+    input.escapes_used * 25 +
+    (input.bonus_score_points ?? 0);
+
+  return Math.max(0, Math.floor(rawScore * input.difficulty_multiplier));
+}

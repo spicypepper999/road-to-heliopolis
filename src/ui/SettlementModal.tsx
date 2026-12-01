@@ -1,0 +1,253 @@
+import { useState } from 'react';
+import { CARD_BY_ID, MOD_BY_ID, UNIT_BY_ID } from '../data';
+import {
+  SETTLEMENT_EMERGENCY_CARGO_SCRAP,
+  SETTLEMENT_REPAIR_SCRAP_PER_2_HULL,
+  SETTLEMENT_SUPPLY_PRICES,
+} from '../engine/economy';
+import { useGameStore } from '../store/useGameStore';
+
+export function SettlementModal() {
+  const run = useGameStore((s) => s.run);
+  const settlement = useGameStore((s) => s.settlement);
+  const buySupply = useGameStore((s) => s.buySupply);
+  const repairUnit = useGameStore((s) => s.repairUnit);
+  const buyCard = useGameStore((s) => s.buyCard);
+  const buyMod = useGameStore((s) => s.buyMod);
+  const hireUnit = useGameStore((s) => s.hireUnit);
+  const sellCargo = useGameStore((s) => s.sellCargo);
+  const raidCurrentSettlement = useGameStore((s) => s.raidCurrentSettlement);
+  const leaveSettlement = useGameStore((s) => s.leaveSettlement);
+
+  const [selectedUnitId, setSelectedUnitId] = useState<string>(
+    run.roster[0]?.instance_id ?? '',
+  );
+
+  if (run.phase !== 'SETTLEMENT_STATE' || !settlement) {
+    return null;
+  }
+
+  function findEmptyTile(): { lane: 0 | 1 | 2; row: 0 | 1 } | null {
+    for (const row of [0, 1] as const) {
+      for (const lane of [0, 1, 2] as const) {
+        const occupied = run.roster.some(
+          (u) =>
+            u.current_hull > 0 &&
+            u.position.lane === lane &&
+            u.position.row === row,
+        );
+        if (!occupied) {
+          return { lane, row };
+        }
+      }
+    }
+    return null;
+  }
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4">
+      <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-lg border border-amber-700/70 bg-stone-900 p-5 shadow-2xl space-y-4">
+        <header className="flex items-center justify-between border-b border-stone-800 pb-3">
+          <div>
+            <h2 className="text-lg font-bold text-amber-300">
+              Desert Settlement
+            </h2>
+            <p className="text-xs text-stone-400">
+              Trade scrap for supplies, repairs, and upgrades — or raid the town
+              at the risk of Bounty.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => leaveSettlement()}
+            className="rounded border border-stone-700 px-3 py-1 text-xs font-semibold text-stone-200 hover:border-amber-500 cursor-pointer"
+          >
+            Depart
+          </button>
+        </header>
+
+        {settlement.trade_locked ? (
+          <div className="rounded border border-red-700 bg-red-950/50 p-3 text-xs text-red-200">
+            Trade Menu Locked: Your Bounty ({run.resources.bounty}/3) is 2 or
+            higher. Merchants refuse service.
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {/* Supplies & Emergency Sale */}
+            <div className="grid gap-2 sm:grid-cols-4">
+              <button
+                type="button"
+                onClick={() => buySupply('fuel', 1)}
+                className="rounded border border-stone-700 bg-stone-950 p-2 text-xs hover:border-amber-500 cursor-pointer"
+              >
+                +1 Fuel ({SETTLEMENT_SUPPLY_PRICES.fuel} Scrap)
+              </button>
+              <button
+                type="button"
+                onClick={() => buySupply('supplies', 1)}
+                className="rounded border border-stone-700 bg-stone-950 p-2 text-xs hover:border-amber-500 cursor-pointer"
+              >
+                +1 Supply ({SETTLEMENT_SUPPLY_PRICES.supplies} Scrap)
+              </button>
+              <button
+                type="button"
+                onClick={() => buySupply('ammo', 1)}
+                className="rounded border border-stone-700 bg-stone-950 p-2 text-xs hover:border-amber-500 cursor-pointer"
+              >
+                +1 Ammo ({SETTLEMENT_SUPPLY_PRICES.ammo} Scrap)
+              </button>
+              <button
+                type="button"
+                onClick={() => sellCargo()}
+                className="rounded border border-amber-800 bg-amber-950/30 p-2 text-xs text-amber-200 hover:border-amber-500 cursor-pointer"
+              >
+                Sell 1 Cargo (+{SETTLEMENT_EMERGENCY_CARGO_SCRAP} Scrap)
+              </button>
+            </div>
+
+            {/* Field Repairs */}
+            <div className="space-y-1.5">
+              <h3 className="text-xs font-bold uppercase text-stone-400">
+                Field Repairs ({SETTLEMENT_REPAIR_SCRAP_PER_2_HULL} Scrap / 2 Hull)
+              </h3>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {run.roster.map((unit) => {
+                  const def = UNIT_BY_ID.get(unit.unit_id);
+                  const needsRepair =
+                    unit.current_hull > 0 && unit.current_hull < unit.max_hull;
+                  return (
+                    <button
+                      key={unit.instance_id}
+                      type="button"
+                      disabled={!needsRepair}
+                      onClick={() => repairUnit(unit.instance_id, 1)}
+                      className="flex items-center justify-between rounded border border-stone-800 bg-stone-950 px-3 py-1.5 text-xs disabled:opacity-40 hover:border-emerald-500"
+                    >
+                      <span>{def?.name ?? unit.unit_id}</span>
+                      <span className="font-mono text-stone-300">
+                        {unit.current_hull}/{unit.max_hull} HP (+2)
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Cards & Mods */}
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-1.5">
+                <h3 className="text-xs font-bold uppercase text-stone-400">
+                  Faction Cards
+                </h3>
+                {settlement.cards.map((offer) => {
+                  const card = CARD_BY_ID.get(offer.card_id);
+                  return (
+                    <button
+                      key={offer.card_id}
+                      type="button"
+                      disabled={offer.sold || run.resources.scrap < offer.price}
+                      onClick={() => buyCard(offer.card_id)}
+                      className="flex w-full items-center justify-between rounded border border-stone-800 bg-stone-950 px-3 py-1.5 text-xs disabled:opacity-40 hover:border-amber-500"
+                    >
+                      <span>{card?.name ?? offer.card_id}</span>
+                      <span className="font-mono text-amber-300">
+                        {offer.sold ? 'SOLD' : `${offer.price} Scrap`}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-bold uppercase text-stone-400">
+                    Unit Mods
+                  </h3>
+                  <select
+                    value={selectedUnitId}
+                    onChange={(e) => setSelectedUnitId(e.target.value)}
+                    className="rounded border border-stone-700 bg-stone-950 px-1.5 py-0.5 text-[11px] text-stone-200"
+                  >
+                    {run.roster.map((u) => (
+                      <option key={u.instance_id} value={u.instance_id}>
+                        {UNIT_BY_ID.get(u.unit_id)?.name ?? u.unit_id}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {settlement.mods.map((offer) => {
+                  const mod = MOD_BY_ID.get(offer.mod_id);
+                  return (
+                    <button
+                      key={offer.mod_id}
+                      type="button"
+                      disabled={offer.sold || run.resources.scrap < offer.price}
+                      onClick={() => buyMod(offer.mod_id, selectedUnitId)}
+                      className="flex w-full items-center justify-between rounded border border-stone-800 bg-stone-950 px-3 py-1.5 text-xs disabled:opacity-40 hover:border-amber-500"
+                    >
+                      <span>
+                        {mod?.name ?? offer.mod_id} ({mod?.allowed_tags.join('/')})
+                      </span>
+                      <span className="font-mono text-amber-300">
+                        {offer.sold ? 'SOLD' : `${offer.price} Scrap`}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Hire Unit */}
+            {settlement.recruitable_unit && (
+              <div className="flex items-center justify-between rounded border border-stone-800 bg-stone-950 p-3 text-xs">
+                <div>
+                  <span className="font-bold text-stone-100">
+                    Recruit:{' '}
+                    {UNIT_BY_ID.get(settlement.recruitable_unit.unit_id)?.name}
+                  </span>
+                  <p className="text-stone-400">
+                    {
+                      UNIT_BY_ID.get(settlement.recruitable_unit.unit_id)
+                        ?.passive_description
+                    }
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={
+                    settlement.recruitable_unit.sold ||
+                    run.resources.scrap < settlement.recruitable_unit.price ||
+                    findEmptyTile() === null
+                  }
+                  onClick={() => {
+                    const tile = findEmptyTile();
+                    if (tile) {
+                      hireUnit(tile);
+                    }
+                  }}
+                  className="rounded bg-amber-600 px-3 py-1.5 font-bold text-stone-950 disabled:opacity-40"
+                >
+                  {settlement.recruitable_unit.sold
+                    ? 'HIRED'
+                    : `Hire (${settlement.recruitable_unit.price} Scrap)`}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Raid Action */}
+        <footer className="flex items-center justify-between border-t border-stone-800 pt-3">
+          <button
+            type="button"
+            onClick={() => raidCurrentSettlement()}
+            className="rounded border border-red-600 bg-red-950/60 px-3 py-1.5 text-xs font-bold text-red-200 hover:bg-red-900/70 cursor-pointer"
+          >
+            Raid Settlement (+5 Fuel, +5 Sup, +4 Ammo, +60 Scrap | Risk Militia &
+            Bounty)
+          </button>
+        </footer>
+      </div>
+    </div>
+  );
+}

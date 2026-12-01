@@ -1,0 +1,42 @@
+[
+  {
+    "id": "relic_league_standard",
+    "faction_id": "faction_league",
+    "name": "League Standard",
+    "is_starter": true,
+    "trigger": "ON_COMBAT_START_TURN_1",
+    "description": "On Turn 1 of every combat, gain +1 CP."
+  },
+  {
+    "id": "relic_brass_casings",
+    "faction_id": "faction_league",
+    "name": "Brass Casings",
+    "is_starter": false,
+    "trigger": "ON_COMBAT_VICTORY",
+    "description": "Gain +1 Ammo after every Skirmish or Elite victory."
+  },
+  {
+    "id": "relic_diesel_injector",
+    "faction_id": "faction_league",
+    "name": "Diesel Injector",
+    "is_starter": false,
+    "trigger": "ON_CARD_PLAY",
+    "description": "The first VEHICLE card played each turn that costs Fuel costs 0 Fuel instead."
+  },
+  {
+    "id": "relic_artillery_tables",
+    "faction_id": "faction_league",
+    "name": "Artillery Tables",
+    "is_starter": false,
+    "trigger": "ON_DAMAGE_CALC",
+    "description": "All INDIRECT attacks deal +2 damage to ROW_REAR enemies."
+  },
+  {
+    "id": "relic_bullion_escort",
+    "faction_id": "faction_league",
+    "name": "Bullion Escort",
+    "is_starter": false,
+    "trigger": "ON_REWARD_CALC",
+    "description": "Gain +15% Scrap from all combat encounters for every 2 Cargo Crates currently intact."
+  }
+]

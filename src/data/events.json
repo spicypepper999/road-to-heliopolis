@@ -1,0 +1,427 @@
+[
+  {
+    "id": "evt_buried_tanker",
+    "name": "Sunken Fuel Tanker",
+    "sectors": [1, 2],
+    "description": "Half-submerged in rust-red dunes lies an old fuel tanker with intact hull plating.",
+    "choices": [
+      {
+        "id": "siphon",
+        "label": "Siphon",
+        "description": "Spend 1 Supply. Gain +4 Fuel and +20 Scrap.",
+        "requirement": { "resource_cost": { "supplies": 1 } },
+        "outcomes": [
+          {
+            "weight": 100,
+            "description": "Siphoned reserves cleanly.",
+            "supplies_delta": -1,
+            "fuel_delta": 4,
+            "scrap_delta": 20
+          }
+        ]
+      },
+      {
+        "id": "strip_plating",
+        "label": "Strip Plating",
+        "description": "Gain mod_reactive_plate. 40% chance to trigger enc_s1_scouts.",
+        "outcomes": [
+          {
+            "weight": 60,
+            "description": "Stripped reactive armor plating without incident.",
+            "grant_mod_id": "mod_reactive_plate"
+          },
+          {
+            "weight": 40,
+            "description": "Stripped reactive armor plating, but Dune Scouts spot the caravan.",
+            "grant_mod_id": "mod_reactive_plate",
+            "trigger_encounter_id": "enc_s1_scouts"
+          }
+        ]
+      },
+      {
+        "id": "leave",
+        "label": "Leave",
+        "description": "No effect.",
+        "outcomes": [
+          {
+            "weight": 100,
+            "description": "Moved on without stopping."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "evt_dust_storm",
+    "name": "Haboob Front",
+    "sectors": [1, 2, 3],
+    "description": "A towering wall of abrasive desert grit rolls across the horizon.",
+    "choices": [
+      {
+        "id": "hunker_down",
+        "label": "Hunker Down",
+        "description": "Spend 2 Supplies. Take 0 damage.",
+        "requirement": { "resource_cost": { "supplies": 2 } },
+        "outcomes": [
+          {
+            "weight": 100,
+            "description": "Rode out the storm safely.",
+            "supplies_delta": -2
+          }
+        ]
+      },
+      {
+        "id": "push_through",
+        "label": "Push Through",
+        "description": "Spend 2 Fuel. All VEHICLE units take 3 Hull damage. Gain +50 Score.",
+        "requirement": { "resource_cost": { "fuel": 2 } },
+        "outcomes": [
+          {
+            "weight": 100,
+            "description": "Pushed ahead through blinding sand.",
+            "fuel_delta": -2,
+            "damage_all_vehicles": 3,
+            "score_delta": 50
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "evt_stranded_mechanic",
+    "name": "Stranded Diesel-Wright",
+    "sectors": [1, 2, 3],
+    "description": "A lone diesel mechanic flags down your convoy beside a seized crawler.",
+    "choices": [
+      {
+        "id": "share_water",
+        "label": "Share Water",
+        "description": "Spend 2 Supplies. Repair 6 Hull on all vehicles and upgrade 1 random card.",
+        "requirement": { "resource_cost": { "supplies": 2 } },
+        "outcomes": [
+          {
+            "weight": 100,
+            "description": "The mechanic tunes your engines and ordnance.",
+            "supplies_delta": -2,
+            "repair_vehicles_hull": 6,
+            "upgrade_random_card": true
+          }
+        ]
+      },
+      {
+        "id": "rob_parts",
+        "label": "Rob Parts",
+        "description": "Gain +40 Scrap and +2 Fuel. Bounty +1.",
+        "outcomes": [
+          {
+            "weight": 100,
+            "description": "Stripped the crawler for scrap and diesel.",
+            "scrap_delta": 40,
+            "fuel_delta": 2,
+            "bounty_delta": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "evt_minefield",
+    "name": "Old-World Minefield",
+    "sectors": [1, 2, 3],
+    "description": "Rusted warning stakes mark a dense anti-vehicle minefield spanning the pass.",
+    "choices": [
+      {
+        "id": "detour",
+        "label": "Detour",
+        "description": "Spend 2 Fuel. Safe passage.",
+        "requirement": { "resource_cost": { "fuel": 2 } },
+        "outcomes": [
+          {
+            "weight": 100,
+            "description": "Skirted the perimeter safely.",
+            "fuel_delta": -2
+          }
+        ]
+      },
+      {
+        "id": "clear_path",
+        "label": "Clear Path",
+        "description": "Requires INFANTRY in roster. Spend 1 Ammo. Gain +35 Scrap and 1 Card Draft.",
+        "requirement": {
+          "required_unit_tag": "INFANTRY",
+          "resource_cost": { "ammo": 1 }
+        },
+        "outcomes": [
+          {
+            "weight": 100,
+            "description": "Infantry cleared a lane and salvaged casings.",
+            "ammo_delta": -1,
+            "scrap_delta": 35,
+            "grant_card_draft": "STANDARD"
+          }
+        ]
+      },
+      {
+        "id": "gun_it",
+        "label": "Gun It",
+        "description": "Random VEHICLE takes 8 Hull damage.",
+        "outcomes": [
+          {
+            "weight": 100,
+            "description": "A mine detonates beneath one of your vehicles.",
+            "damage_random_vehicle": 8
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "evt_cult_shrine",
+    "name": "Oil Cultist Toll Shrine",
+    "sectors": [2, 3],
+    "description": "Black-robed zealots tend burning braziers blocking the canyon road.",
+    "choices": [
+      {
+        "id": "pay_tithe",
+        "label": "Pay Tithe",
+        "description": "Spend 2 Fuel. Gain 1 random Relic or +3 Ammo.",
+        "requirement": { "resource_cost": { "fuel": 2 } },
+        "outcomes": [
+          {
+            "weight": 50,
+            "description": "The cultists bestow a salvaged relic.",
+            "fuel_delta": -2,
+            "grant_random_relic": true
+          },
+          {
+            "weight": 50,
+            "description": "The cultists hand over heavy shell crates.",
+            "fuel_delta": -2,
+            "ammo_delta": 3
+          }
+        ]
+      },
+      {
+        "id": "break_barricade",
+        "label": "Break Barricade",
+        "description": "Trigger enc_s2_zealots for double Scrap and Fuel drops.",
+        "outcomes": [
+          {
+            "weight": 100,
+            "description": "Rammed the shrine barricade and engaged the patrol.",
+            "trigger_encounter_id": "enc_s2_zealots",
+            "double_scrap_and_fuel": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "evt_league_depot",
+    "name": "Abandoned League Waystation",
+    "sectors": [1, 2, 3],
+    "description": "A shuttered League logistics bunker with a jammed blast door.",
+    "choices": [
+      {
+        "id": "crack_vault",
+        "label": "Crack Vault",
+        "description": "Spend 1 Ammo. Gain +3 Ammo, +2 Supplies, and 1 Uncommon/Rare Card Draft.",
+        "requirement": { "resource_cost": { "ammo": 1 } },
+        "outcomes": [
+          {
+            "weight": 100,
+            "description": "Blew the lock and secured League munitions.",
+            "ammo_delta": 2,
+            "supplies_delta": 2,
+            "grant_card_draft": "UNCOMMON_OR_RARE"
+          }
+        ]
+      },
+      {
+        "id": "salvage_fuel",
+        "label": "Salvage Fuel",
+        "description": "Gain +3 Fuel.",
+        "outcomes": [
+          {
+            "weight": 100,
+            "description": "Drained the exterior generator tanks.",
+            "fuel_delta": 3
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "evt_merchant_caravan",
+    "name": "Broken-Down Trader",
+    "sectors": [1, 2, 3],
+    "description": "A syndicate merchant rig sits axle-deep in a washout.",
+    "choices": [
+      {
+        "id": "tow_to_safety",
+        "label": "Tow to Safety",
+        "description": "Spend 2 Fuel. Gain +75 Scrap and reduce bounty by 1.",
+        "requirement": { "resource_cost": { "fuel": 2 } },
+        "outcomes": [
+          {
+            "weight": 100,
+            "description": "The grateful trader pays well and vouches for your convoy.",
+            "fuel_delta": -2,
+            "scrap_delta": 75,
+            "bounty_delta": -1
+          }
+        ]
+      },
+      {
+        "id": "trade_cargo",
+        "label": "Trade Cargo",
+        "description": "Lose 1 Cargo. Gain +4 Fuel, +4 Supplies, +4 Ammo, and full Hull repair.",
+        "requirement": { "cargo_cost": 1 },
+        "outcomes": [
+          {
+            "weight": 100,
+            "description": "Traded a bullion crate for complete resupply and overhaul.",
+            "cargo_delta": -1,
+            "fuel_delta": 4,
+            "supplies_delta": 4,
+            "ammo_delta": 4,
+            "full_hull_repair": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "evt_salt_sinkhole",
+    "name": "Salt-Crust Collapse",
+    "sectors": [1, 2, 3],
+    "description": "The salt pan cracks violently beneath your lead axles.",
+    "choices": [
+      {
+        "id": "winch_out",
+        "label": "Winch Out",
+        "description": "Spend 2 Fuel. No damage.",
+        "requirement": { "resource_cost": { "fuel": 2 } },
+        "outcomes": [
+          {
+            "weight": 100,
+            "description": "Winched clear onto solid crust.",
+            "fuel_delta": -2
+          }
+        ]
+      },
+      {
+        "id": "lighten_load_supplies",
+        "label": "Lighten Load (Supplies)",
+        "description": "Discard 2 Supplies. No damage.",
+        "requirement": { "resource_cost": { "supplies": 2 } },
+        "outcomes": [
+          {
+            "weight": 100,
+            "description": "Jettisoned supply crates to free the chassis.",
+            "supplies_delta": -2
+          }
+        ]
+      },
+      {
+        "id": "lighten_load_ammo",
+        "label": "Lighten Load (Ammo)",
+        "description": "Discard 2 Ammo. No damage.",
+        "requirement": { "resource_cost": { "ammo": 2 } },
+        "outcomes": [
+          {
+            "weight": 100,
+            "description": "Jettisoned shell boxes to free the chassis.",
+            "ammo_delta": -2
+          }
+        ]
+      },
+      {
+        "id": "force_engines",
+        "label": "Force Engines",
+        "description": "Supply Truck takes 5 Hull damage.",
+        "outcomes": [
+          {
+            "weight": 100,
+            "description": "The hauler wrenches free with cracked suspension.",
+            "damage_supply_truck": 5
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "evt_gunsmith",
+    "name": "Desert Arms Dealer",
+    "sectors": [1, 2, 3],
+    "description": "An armored mobile workshop hails your caravan on open frequency.",
+    "choices": [
+      {
+        "id": "commission_mod",
+        "label": "Commission Mod",
+        "description": "Spend 50 Scrap. Choose 1 of 3 Unit Mods.",
+        "requirement": { "resource_cost": { "scrap": 50 } },
+        "outcomes": [
+          {
+            "weight": 100,
+            "description": "Selected a custom chassis modification.",
+            "scrap_delta": -50,
+            "grant_mod_draft": true
+          }
+        ]
+      },
+      {
+        "id": "remove_dead_weight",
+        "label": "Remove Dead Weight",
+        "description": "Spend 35 Scrap. Permanently remove 1 card from your deck.",
+        "requirement": { "resource_cost": { "scrap": 35 } },
+        "outcomes": [
+          {
+            "weight": 100,
+            "description": "Streamlined convoy tactical doctrine.",
+            "scrap_delta": -35,
+            "remove_card": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "evt_signal_flare",
+    "name": "Distress Flare",
+    "sectors": [1, 2, 3],
+    "description": "A red League flare arcs over a nearby ridge.",
+    "choices": [
+      {
+        "id": "investigate",
+        "label": "Investigate",
+        "description": "50% chance: Rescued League crew joins (unit_lg_rifles or +45 Scrap); 50% chance: Raider trap (enc_s1_infantry with enemy acting first).",
+        "outcomes": [
+          {
+            "weight": 50,
+            "description": "Rescued a stranded League Rifle Squad (or +45 Scrap if roster is full).",
+            "grant_unit_id": "unit_lg_rifles",
+            "scrap_delta": 45
+          },
+          {
+            "weight": 50,
+            "description": "It was a raider ambush! Enemies act first.",
+            "trigger_encounter_id": "enc_s1_infantry",
+            "enemy_acts_first": true
+          }
+        ]
+      },
+      {
+        "id": "ignore",
+        "label": "Ignore",
+        "description": "Move on safely.",
+        "outcomes": [
+          {
+            "weight": 100,
+            "description": "Kept the convoy moving on schedule."
+          }
+        ]
+      }
+    ]
+  }
+]

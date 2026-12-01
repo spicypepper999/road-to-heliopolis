@@ -1,0 +1,296 @@
+[
+  {
+    "id": "enc_s1_scouts",
+    "name": "Dune Scouts",
+    "tier": 1,
+    "node_type": "NODE_SKIRMISH",
+    "sectors": [1],
+    "escape_target": 3,
+    "spawns": [
+      { "enemy_id": "en_technical", "position": { "lane": 0, "row": 0 } },
+      { "enemy_id": "en_guntruck", "position": { "lane": 1, "row": 0 } },
+      { "enemy_id": "en_raider_mtr", "position": { "lane": 2, "row": 1 } }
+    ],
+    "rewards": {
+      "scrap_min": 20,
+      "scrap_max": 35,
+      "ammo_min": 1,
+      "ammo_max": 1,
+      "card_draft": true
+    }
+  },
+  {
+    "id": "enc_s1_infantry",
+    "name": "Trench Ambush",
+    "tier": 1,
+    "node_type": "NODE_SKIRMISH",
+    "sectors": [1],
+    "escape_target": 3,
+    "spawns": [
+      { "enemy_id": "en_raider_inf", "position": { "lane": 0, "row": 0 } },
+      { "enemy_id": "en_raider_inf", "position": { "lane": 1, "row": 0 } },
+      { "enemy_id": "en_technical", "position": { "lane": 2, "row": 0 } },
+      { "enemy_id": "en_sniper", "position": { "lane": 1, "row": 1 } }
+    ],
+    "rewards": {
+      "scrap_min": 20,
+      "scrap_max": 35,
+      "ammo_min": 1,
+      "ammo_max": 1,
+      "card_draft": true
+    }
+  },
+  {
+    "id": "enc_s1_rammers",
+    "name": "Scrap Pack",
+    "tier": 1,
+    "node_type": "NODE_SKIRMISH",
+    "sectors": [1],
+    "escape_target": 3,
+    "spawns": [
+      { "enemy_id": "en_rammer", "position": { "lane": 0, "row": 0 } },
+      { "enemy_id": "en_rammer", "position": { "lane": 2, "row": 0 } },
+      { "enemy_id": "en_raider_inf", "position": { "lane": 0, "row": 1 } }
+    ],
+    "rewards": {
+      "scrap_min": 20,
+      "scrap_max": 35,
+      "ammo_min": 1,
+      "ammo_max": 1,
+      "card_draft": true
+    }
+  },
+  {
+    "id": "enc_s2_flankers",
+    "name": "Canyon Runners",
+    "tier": 1,
+    "node_type": "NODE_SKIRMISH",
+    "sectors": [2],
+    "escape_target": 3,
+    "spawns": [
+      { "enemy_id": "en_technical", "position": { "lane": 0, "row": 0 } },
+      { "enemy_id": "en_guntruck", "position": { "lane": 1, "row": 0 } },
+      { "enemy_id": "en_rammer", "position": { "lane": 2, "row": 0 } },
+      { "enemy_id": "en_sniper", "position": { "lane": 0, "row": 1 } }
+    ],
+    "rewards": {
+      "scrap_min": 20,
+      "scrap_max": 35,
+      "ammo_min": 1,
+      "ammo_max": 2,
+      "card_draft": true
+    }
+  },
+  {
+    "id": "enc_s2_zealots",
+    "name": "Cult Patrol",
+    "tier": 1,
+    "node_type": "NODE_SKIRMISH",
+    "sectors": [2],
+    "escape_target": 3,
+    "spawns": [
+      { "enemy_id": "en_flamer", "position": { "lane": 1, "row": 0 } },
+      { "enemy_id": "en_raider_inf", "position": { "lane": 2, "row": 0 } },
+      { "enemy_id": "en_raider_mtr", "position": { "lane": 1, "row": 1 } }
+    ],
+    "rewards": {
+      "scrap_min": 20,
+      "scrap_max": 35,
+      "ammo_min": 1,
+      "ammo_max": 2,
+      "card_draft": true
+    }
+  },
+  {
+    "id": "enc_s3_vanguard",
+    "name": "Toll Outriders",
+    "tier": 1,
+    "node_type": "NODE_SKIRMISH",
+    "sectors": [3],
+    "escape_target": 3,
+    "spawns": [
+      { "enemy_id": "en_guntruck", "position": { "lane": 0, "row": 0 } },
+      { "enemy_id": "en_guntruck", "position": { "lane": 1, "row": 0 } },
+      { "enemy_id": "en_sniper", "position": { "lane": 0, "row": 1 } },
+      { "enemy_id": "en_raider_mtr", "position": { "lane": 2, "row": 1 } }
+    ],
+    "rewards": {
+      "scrap_min": 20,
+      "scrap_max": 35,
+      "ammo_min": 1,
+      "ammo_max": 2,
+      "card_draft": true
+    }
+  },
+  {
+    "id": "enc_el_artillery",
+    "name": "Battery Detachment",
+    "tier": 2,
+    "node_type": "NODE_ELITE",
+    "sectors": [1, 2],
+    "escape_target": 4,
+    "spawns": [
+      { "enemy_id": "en_guntruck", "position": { "lane": 0, "row": 0 } },
+      { "enemy_id": "en_guntruck", "position": { "lane": 1, "row": 0 } },
+      { "enemy_id": "en_raider_mtr", "position": { "lane": 0, "row": 1 } },
+      { "enemy_id": "en_heavy_art", "position": { "lane": 1, "row": 1 } }
+    ],
+    "rewards": {
+      "scrap_min": 50,
+      "scrap_max": 75,
+      "ammo_min": 1,
+      "ammo_max": 2,
+      "card_draft": true,
+      "rare_weighted_draft": true,
+      "relic_or_mod_drop": true
+    }
+  },
+  {
+    "id": "enc_el_cult_convoy",
+    "name": "Black-Gold Riggers",
+    "tier": 2,
+    "node_type": "NODE_ELITE",
+    "sectors": [2, 3],
+    "escape_target": 4,
+    "spawns": [
+      { "enemy_id": "en_flamer", "position": { "lane": 0, "row": 0 } },
+      { "enemy_id": "en_flamer", "position": { "lane": 1, "row": 0 } },
+      { "enemy_id": "en_heavy_art", "position": { "lane": 1, "row": 1 } },
+      { "enemy_id": "en_raider_inf", "position": { "lane": 2, "row": 1 } }
+    ],
+    "rewards": {
+      "scrap_min": 50,
+      "scrap_max": 75,
+      "ammo_min": 1,
+      "ammo_max": 2,
+      "card_draft": true,
+      "rare_weighted_draft": true,
+      "relic_or_mod_drop": true
+    }
+  },
+  {
+    "id": "enc_el_militia",
+    "name": "Settlement Militia",
+    "tier": 2,
+    "node_type": "NODE_ELITE",
+    "sectors": [1, 2, 3],
+    "special_trigger": "LOOT_SETTLEMENT",
+    "escape_target": 4,
+    "spawns": [
+      { "enemy_id": "en_turret", "position": { "lane": 0, "row": 0 } },
+      { "enemy_id": "en_guntruck", "position": { "lane": 1, "row": 0 } },
+      { "enemy_id": "en_turret", "position": { "lane": 2, "row": 0 } },
+      { "enemy_id": "en_raider_mtr", "position": { "lane": 1, "row": 1 } }
+    ],
+    "rewards": {
+      "scrap_min": 50,
+      "scrap_max": 75,
+      "ammo_min": 1,
+      "ammo_max": 2,
+      "card_draft": true,
+      "rare_weighted_draft": true,
+      "relic_or_mod_drop": true
+    }
+  },
+  {
+    "id": "enc_el_bounty",
+    "name": "Bounty Hunters",
+    "tier": 2,
+    "node_type": "NODE_ELITE",
+    "sectors": [1, 2, 3],
+    "special_trigger": "BOUNTY_AMBUSH",
+    "escape_target": 4,
+    "spawns": [
+      { "enemy_id": "en_bounty_rig", "position": { "lane": 0, "row": 0 } },
+      { "enemy_id": "en_bounty_rig", "position": { "lane": 2, "row": 0 } },
+      { "enemy_id": "en_sniper", "position": { "lane": 1, "row": 1 } }
+    ],
+    "rewards": {
+      "scrap_min": 50,
+      "scrap_max": 75,
+      "ammo_min": 1,
+      "ammo_max": 2,
+      "card_draft": true,
+      "rare_weighted_draft": true,
+      "relic_or_mod_drop": true
+    }
+  },
+  {
+    "id": "boss_s1_tollgate",
+    "name": "The Rust-Gate Fortification",
+    "tier": 3,
+    "node_type": "NODE_BOSS",
+    "sectors": [1],
+    "escape_target": null,
+    "spawns": [
+      { "enemy_id": "en_turret", "position": { "lane": 0, "row": 0 }, "hull_override": 24, "armor_override": 4 },
+      { "enemy_id": "en_boss_gate_bastion", "position": { "lane": 1, "row": 0 } },
+      { "enemy_id": "en_turret", "position": { "lane": 2, "row": 0 }, "hull_override": 24, "armor_override": 4 },
+      { "enemy_id": "en_heavy_art", "position": { "lane": 1, "row": 1 } }
+    ],
+    "rewards": {
+      "scrap_min": 100,
+      "scrap_max": 100,
+      "ammo_min": 4,
+      "ammo_max": 4,
+      "fuel_bonus": 5,
+      "supplies_bonus": 5,
+      "card_draft": true,
+      "guaranteed_relic": true
+    }
+  },
+  {
+    "id": "boss_s2_warrig",
+    "name": "The Ash-Dreadnought",
+    "tier": 3,
+    "node_type": "NODE_BOSS",
+    "sectors": [2],
+    "escape_target": null,
+    "spawns": [
+      {
+        "enemy_id": "en_boss_ash_dreadnought",
+        "position": { "lane": 1, "row": 0 },
+        "occupied_positions": [
+          { "lane": 0, "row": 0 },
+          { "lane": 1, "row": 0 },
+          { "lane": 2, "row": 0 }
+        ]
+      }
+    ],
+    "rewards": {
+      "scrap_min": 100,
+      "scrap_max": 100,
+      "ammo_min": 4,
+      "ammo_max": 4,
+      "fuel_bonus": 5,
+      "supplies_bonus": 5,
+      "card_draft": true,
+      "guaranteed_relic": true
+    }
+  },
+  {
+    "id": "boss_s3_heliopolis",
+    "name": "Heliopolis Outer Blockade",
+    "tier": 3,
+    "node_type": "NODE_BOSS",
+    "sectors": [3],
+    "escape_target": null,
+    "spawns": [
+      { "enemy_id": "en_boss_heavy_landship", "position": { "lane": 0, "row": 0 } },
+      { "enemy_id": "en_boss_cmd_dreadnought", "position": { "lane": 1, "row": 0 } },
+      { "enemy_id": "en_boss_heavy_landship", "position": { "lane": 2, "row": 0 } },
+      { "enemy_id": "en_heavy_art", "position": { "lane": 0, "row": 1 } },
+      { "enemy_id": "en_sniper", "position": { "lane": 2, "row": 1 } }
+    ],
+    "rewards": {
+      "scrap_min": 100,
+      "scrap_max": 100,
+      "ammo_min": 4,
+      "ammo_max": 4,
+      "fuel_bonus": 5,
+      "supplies_bonus": 5,
+      "card_draft": true,
+      "guaranteed_relic": true
+    }
+  }
+]

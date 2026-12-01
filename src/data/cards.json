@@ -1,0 +1,580 @@
+[
+  {
+    "id": "card_lg_autocannon",
+    "faction_id": "faction_league",
+    "name": "Autocannon Burst",
+    "rarity": "STARTER",
+    "starter_qty": 2,
+    "unit_tag": "ARMORED",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "DIRECT_SAME_LANE",
+    "keywords": [],
+    "description": "Deal 6 damage.",
+    "effects": [
+      { "type": "DAMAGE", "value": 6 }
+    ]
+  },
+  {
+    "id": "card_lg_hulldown",
+    "faction_id": "faction_league",
+    "name": "Hull Down",
+    "rarity": "STARTER",
+    "starter_qty": 1,
+    "unit_tag": "ARMORED",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "SELF",
+    "keywords": [],
+    "description": "Gain 5 Shield and FORTIFIED (1 turn).",
+    "effects": [
+      { "type": "SHIELD", "value": 5 },
+      { "type": "APPLY_STATUS", "status_id": "FORTIFIED", "duration": 1 }
+    ]
+  },
+  {
+    "id": "card_lg_riflevolley",
+    "faction_id": "faction_league",
+    "name": "Rifle Volley",
+    "rarity": "STARTER",
+    "starter_qty": 2,
+    "unit_tag": "INFANTRY",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "DIRECT_ADJACENT_LANE",
+    "keywords": [],
+    "description": "Deal 4 damage.",
+    "effects": [
+      { "type": "DAMAGE", "value": 4 }
+    ]
+  },
+  {
+    "id": "card_lg_suppress",
+    "faction_id": "faction_league",
+    "name": "Suppressive Fire",
+    "rarity": "STARTER",
+    "starter_qty": 1,
+    "unit_tag": "INFANTRY",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "DIRECT_ADJACENT_LANE",
+    "keywords": [],
+    "description": "Deal 2 damage. Apply SUPPRESSED (1 turn).",
+    "effects": [
+      { "type": "DAMAGE", "value": 2 },
+      { "type": "APPLY_STATUS", "status_id": "SUPPRESSED", "duration": 1 }
+    ]
+  },
+  {
+    "id": "card_lg_hemortar",
+    "faction_id": "faction_league",
+    "name": "HE Mortar Shell",
+    "rarity": "STARTER",
+    "starter_qty": 2,
+    "unit_tag": "ARTILLERY",
+    "cp_cost": 1,
+    "resource_cost": { "ammo": 1 },
+    "targeting": "INDIRECT_ANY",
+    "keywords": [],
+    "description": "Deal 7 damage.",
+    "effects": [
+      { "type": "DAMAGE", "value": 7, "damage_type": "EXPLOSIVE" }
+    ]
+  },
+  {
+    "id": "card_lg_shift",
+    "faction_id": "faction_league",
+    "name": "Shift Formation",
+    "rarity": "STARTER",
+    "starter_qty": 1,
+    "unit_tag": "UNIVERSAL",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "ALLY_ANY",
+    "keywords": [],
+    "description": "Move 1 unit to an adjacent empty tile OR swap 2 adjacent units.",
+    "effects": [
+      { "type": "SWAP", "value": 1, "notes": "Move to adjacent empty tile or swap 2 adjacent friendly units." }
+    ]
+  },
+  {
+    "id": "card_lg_throttle",
+    "faction_id": "faction_league",
+    "name": "Emergency Throttle",
+    "rarity": "STARTER",
+    "starter_qty": 1,
+    "unit_tag": "SUPPLY",
+    "cp_cost": 0,
+    "resource_cost": { "fuel": 1 },
+    "targeting": "SELF",
+    "keywords": [],
+    "description": "Move Supply Truck 1 tile. Advance escape_progress by 1.",
+    "effects": [
+      { "type": "MOVE", "value": 1 },
+      { "type": "ESCAPE_PROGRESS", "value": 1 }
+    ]
+  },
+  {
+    "id": "card_lg_ap_round",
+    "faction_id": "faction_league",
+    "name": "Armor-Piercing Shell",
+    "rarity": "COMMON",
+    "unit_tag": "ARMORED",
+    "cp_cost": 1,
+    "resource_cost": { "ammo": 1 },
+    "targeting": "DIRECT_SAME_LANE",
+    "keywords": [],
+    "description": "Deal 8 damage with armor_pierce: 4.",
+    "effects": [
+      { "type": "DAMAGE", "value": 8, "armor_pierce": 4 }
+    ]
+  },
+  {
+    "id": "card_lg_concentrate",
+    "faction_id": "faction_league",
+    "name": "Concentrate Fire",
+    "rarity": "COMMON",
+    "unit_tag": "UNIVERSAL",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "ENEMY_ANY",
+    "keywords": [],
+    "description": "Apply MARKED (1 turn). If target is in a lane with lane_fire_count >= 1, draw 1 card.",
+    "effects": [
+      { "type": "APPLY_STATUS", "status_id": "MARKED", "duration": 1 },
+      { "type": "DRAW", "value": 1, "notes": "Conditional: only if lane_fire_count >= 1." }
+    ]
+  },
+  {
+    "id": "card_lg_entrench",
+    "faction_id": "faction_league",
+    "name": "Dig In",
+    "rarity": "COMMON",
+    "unit_tag": "INFANTRY",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "SELF",
+    "keywords": [],
+    "description": "Gain 6 Shield. If in ROW_FRONT, gain +2 Armor this turn.",
+    "effects": [
+      { "type": "SHIELD", "value": 6 },
+      { "type": "GAIN_ARMOR_TEMP", "value": 2, "notes": "Conditional: only if in ROW_FRONT." }
+    ]
+  },
+  {
+    "id": "card_lg_shrapnel",
+    "faction_id": "faction_league",
+    "name": "Airburst Shrapnel",
+    "rarity": "COMMON",
+    "unit_tag": "ARTILLERY",
+    "cp_cost": 1,
+    "resource_cost": { "ammo": 1 },
+    "targeting": "INDIRECT_ANY",
+    "keywords": [],
+    "description": "Deal 4 damage to target tile and 4 damage to the tile behind/in front of it in the same lane.",
+    "effects": [
+      { "type": "DAMAGE", "value": 4, "damage_type": "EXPLOSIVE", "notes": "Hits both rows in targeted lane." }
+    ]
+  },
+  {
+    "id": "card_lg_smoke_screen",
+    "faction_id": "faction_league",
+    "name": "Exhaust Smoke",
+    "rarity": "COMMON",
+    "unit_tag": "VEHICLE",
+    "cp_cost": 1,
+    "resource_cost": { "fuel": 1 },
+    "targeting": "ALLY_ANY",
+    "keywords": [],
+    "description": "Apply SMOKE (1 turn) to target vehicle's tile.",
+    "effects": [
+      { "type": "APPLY_STATUS", "status_id": "SMOKE", "duration": 1 }
+    ]
+  },
+  {
+    "id": "card_lg_double_time",
+    "faction_id": "faction_league",
+    "name": "Double Time",
+    "rarity": "COMMON",
+    "unit_tag": "INFANTRY",
+    "cp_cost": 0,
+    "resource_cost": {},
+    "targeting": "SELF",
+    "keywords": [],
+    "description": "Move Infantry 1 tile. Gain 3 Shield.",
+    "effects": [
+      { "type": "MOVE", "value": 1 },
+      { "type": "SHIELD", "value": 3 }
+    ]
+  },
+  {
+    "id": "card_lg_weld",
+    "faction_id": "faction_league",
+    "name": "Field Weld",
+    "rarity": "COMMON",
+    "unit_tag": "UNIVERSAL",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "ALLY_ANY",
+    "keywords": ["EXHAUST"],
+    "description": "Restore 4 Hull to a VEHICLE (cannot exceed combat starting Hull). EXHAUST.",
+    "effects": [
+      { "type": "HEAL_HULL", "value": 4, "notes": "VEHICLE only; capped at combat starting Hull." }
+    ]
+  },
+  {
+    "id": "card_lg_ammo_pass",
+    "faction_id": "faction_league",
+    "name": "Pass the Crates",
+    "rarity": "COMMON",
+    "unit_tag": "SUPPLY",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "SELF",
+    "keywords": [],
+    "description": "Gain +2 Ammo for this combat (excess discarded at combat end). Draw 1 card.",
+    "effects": [
+      { "type": "GAIN_RESOURCE", "resource": "ammo", "value": 2, "notes": "Temporary combat ammo." },
+      { "type": "DRAW", "value": 1 }
+    ]
+  },
+  {
+    "id": "card_lg_mg_burst",
+    "faction_id": "faction_league",
+    "name": "Pintle MG Burst",
+    "rarity": "COMMON",
+    "unit_tag": "VEHICLE",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "DIRECT_SAME_LANE",
+    "keywords": [],
+    "description": "Deal 3 damage twice (triggers Massed Fire on the 2nd hit).",
+    "effects": [
+      { "type": "DAMAGE", "value": 3, "hits": 2 }
+    ]
+  },
+  {
+    "id": "card_lg_flank_maneuver",
+    "faction_id": "faction_league",
+    "name": "Motorized Pivot",
+    "rarity": "COMMON",
+    "unit_tag": "VEHICLE",
+    "cp_cost": 1,
+    "resource_cost": { "fuel": 1 },
+    "targeting": "ALLY_ANY",
+    "keywords": ["IGNORE_RIGID_DOCTRINE"],
+    "description": "Move any VEHICLE 1 tile (Ignores Rigid Doctrine). Gain 4 Shield.",
+    "effects": [
+      { "type": "MOVE", "value": 1 },
+      { "type": "SHIELD", "value": 4 }
+    ]
+  },
+  {
+    "id": "card_lg_rolling_barrage",
+    "faction_id": "faction_league",
+    "name": "Rolling Barrage",
+    "rarity": "UNCOMMON",
+    "unit_tag": "ARTILLERY",
+    "cp_cost": 2,
+    "resource_cost": { "ammo": 2 },
+    "targeting": "INDIRECT_ANY",
+    "keywords": [],
+    "description": "Deal 6 damage to ALL 3 tiles in the selected Enemy Row (ROW_FRONT or ROW_REAR).",
+    "effects": [
+      { "type": "DAMAGE", "value": 6, "damage_type": "EXPLOSIVE", "notes": "Hits all 3 tiles in selected enemy row." }
+    ]
+  },
+  {
+    "id": "card_lg_overdrive",
+    "faction_id": "faction_league",
+    "name": "Diesel Overdrive",
+    "rarity": "UNCOMMON",
+    "unit_tag": "VEHICLE",
+    "cp_cost": 0,
+    "resource_cost": { "fuel": 1 },
+    "targeting": "SELF",
+    "keywords": [],
+    "description": "Gain +2 CP this turn. Add 1 card_overheat to discard pile.",
+    "effects": [
+      { "type": "GAIN_CP", "value": 2 },
+      { "type": "ADD_CARD_TO_DISCARD", "card_id": "card_overheat", "value": 1 }
+    ]
+  },
+  {
+    "id": "card_lg_breach_loader",
+    "faction_id": "faction_league",
+    "name": "Rapid Breach-Load",
+    "rarity": "UNCOMMON",
+    "unit_tag": "ARMORED",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "SELF",
+    "keywords": [],
+    "description": "The next ARMORED or ARTILLERY card played this turn fires twice. Add 1 card_overheat to discard pile.",
+    "effects": [
+      { "type": "REPEAT_NEXT_CARD", "value": 1, "notes": "Next ARMORED or ARTILLERY card played this turn fires twice." },
+      { "type": "ADD_CARD_TO_DISCARD", "card_id": "card_overheat", "value": 1 }
+    ]
+  },
+  {
+    "id": "card_lg_steel_wall",
+    "faction_id": "faction_league",
+    "name": "Phalanx Formation",
+    "rarity": "UNCOMMON",
+    "unit_tag": "UNIVERSAL",
+    "cp_cost": 2,
+    "resource_cost": {},
+    "targeting": "ALLY_ALL",
+    "keywords": [],
+    "description": "All units in ROW_FRONT gain 7 Shield and FORTIFIED (1 turn).",
+    "effects": [
+      { "type": "SHIELD", "value": 7, "notes": "ROW_FRONT units only." },
+      { "type": "APPLY_STATUS", "status_id": "FORTIFIED", "duration": 1, "notes": "ROW_FRONT units only." }
+    ]
+  },
+  {
+    "id": "card_lg_spotter",
+    "faction_id": "faction_league",
+    "name": "Forward Observer",
+    "rarity": "UNCOMMON",
+    "unit_tag": "INFANTRY",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "ENEMY_ANY",
+    "keywords": [],
+    "description": "Apply MARKED (2 turns). Reduce cost of next ARTILLERY card in hand by 1 CP and 1 Ammo.",
+    "effects": [
+      { "type": "APPLY_STATUS", "status_id": "MARKED", "duration": 2 },
+      { "type": "COST_REDUCTION", "value": 1, "notes": "Reduces next ARTILLERY card in hand by 1 CP and 1 Ammo." }
+    ]
+  },
+  {
+    "id": "card_lg_shredder",
+    "faction_id": "faction_league",
+    "name": "Flak Shredder",
+    "rarity": "UNCOMMON",
+    "unit_tag": "ARMORED",
+    "cp_cost": 1,
+    "resource_cost": { "ammo": 1 },
+    "targeting": "DIRECT_SAME_LANE",
+    "keywords": [],
+    "description": "Deal 5 damage. Apply 2 SHREDDED.",
+    "effects": [
+      { "type": "DAMAGE", "value": 5 },
+      { "type": "APPLY_STATUS", "status_id": "SHREDDED", "value": 2 }
+    ]
+  },
+  {
+    "id": "card_lg_convoy_push",
+    "faction_id": "faction_league",
+    "name": "Full Steam Ahead",
+    "rarity": "UNCOMMON",
+    "unit_tag": "SUPPLY",
+    "cp_cost": 2,
+    "resource_cost": { "fuel": 2 },
+    "targeting": "SELF",
+    "keywords": [],
+    "description": "Advance escape_progress by 2. All friendly units gain 5 Shield.",
+    "effects": [
+      { "type": "ESCAPE_PROGRESS", "value": 2 },
+      { "type": "SHIELD", "value": 5, "notes": "Applies to all friendly units." }
+    ]
+  },
+  {
+    "id": "card_lg_counterbattery",
+    "faction_id": "faction_league",
+    "name": "Counter-Battery Radar",
+    "rarity": "UNCOMMON",
+    "unit_tag": "ARTILLERY",
+    "cp_cost": 1,
+    "resource_cost": { "ammo": 1 },
+    "targeting": "INDIRECT_ANY",
+    "keywords": [],
+    "description": "Deal 6 damage. If target's intent is INDIRECT, deal +6 damage and apply STUNNED (1 turn).",
+    "effects": [
+      { "type": "DAMAGE", "value": 6, "damage_type": "EXPLOSIVE", "notes": "+6 bonus damage if target intent is INDIRECT." },
+      { "type": "APPLY_STATUS", "status_id": "STUNNED", "duration": 1, "notes": "Conditional: target intent is INDIRECT." }
+    ]
+  },
+  {
+    "id": "card_lg_bayonet_screen",
+    "faction_id": "faction_league",
+    "name": "Hold the Line",
+    "rarity": "UNCOMMON",
+    "unit_tag": "INFANTRY",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "SELF",
+    "keywords": [],
+    "description": "Swap this Infantry with an adjacent friendly unit. Both units gain 5 Shield.",
+    "effects": [
+      { "type": "SWAP", "value": 1 },
+      { "type": "SHIELD", "value": 5, "notes": "Applies to both swapped units." }
+    ]
+  },
+  {
+    "id": "card_lg_logistics_order",
+    "faction_id": "faction_league",
+    "name": "Requisition Order",
+    "rarity": "UNCOMMON",
+    "unit_tag": "UNIVERSAL",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "SELF",
+    "keywords": [],
+    "description": "Draw 3 cards. Discard 1 card. If you discard a GRIDLOCK or OVERHEAT, gain +1 CP.",
+    "effects": [
+      { "type": "DRAW", "value": 3 },
+      { "type": "DISCARD", "value": 1, "notes": "Gain +1 CP if discarded card is card_gridlock or card_overheat." }
+    ]
+  },
+  {
+    "id": "card_lg_fire_mission",
+    "faction_id": "faction_league",
+    "name": "Total Fire Mission",
+    "rarity": "RARE",
+    "unit_tag": "UNIVERSAL",
+    "cp_cost": 3,
+    "resource_cost": { "ammo": 2 },
+    "targeting": "LANE_SELECT",
+    "keywords": ["EXHAUST"],
+    "description": "Every friendly unit capable of hitting the selected lane immediately fires a basic attack (5 dmg) down that lane, triggering Massed Fire sequentially. EXHAUST.",
+    "effects": [
+      { "type": "FIRE_ALL_IN_LANE", "value": 5 }
+    ]
+  },
+  {
+    "id": "card_lg_armored_spear",
+    "faction_id": "faction_league",
+    "name": "Armored Spearhead",
+    "rarity": "RARE",
+    "unit_tag": "ARMORED",
+    "cp_cost": 2,
+    "resource_cost": { "fuel": 1 },
+    "targeting": "DIRECT_SAME_LANE",
+    "keywords": [],
+    "description": "Deal damage equal to unit.armor * 3 + unit.shield.",
+    "effects": [
+      { "type": "DAMAGE", "notes": "Dynamic damage: unit.armor * 3 + unit.shield." }
+    ]
+  },
+  {
+    "id": "card_lg_siege_protocol",
+    "faction_id": "faction_league",
+    "name": "Siege Protocol",
+    "rarity": "RARE",
+    "unit_tag": "ARTILLERY",
+    "cp_cost": 2,
+    "resource_cost": {},
+    "targeting": "SELF",
+    "keywords": ["POWER"],
+    "description": "Power (Rest of Combat): ARTILLERY units cannot move, but all ARTILLERY attacks deal +4 damage and apply SHREDDED (1).",
+    "effects": [
+      { "type": "POWER_BUFF", "value": 4, "status_id": "SHREDDED", "notes": "ARTILLERY immobile; +4 dmg and +1 SHREDDED." }
+    ]
+  },
+  {
+    "id": "card_lg_war_economy",
+    "faction_id": "faction_league",
+    "name": "War Economy",
+    "rarity": "RARE",
+    "unit_tag": "SUPPLY",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "SELF",
+    "keywords": ["POWER"],
+    "description": "Power (Rest of Combat): Whenever you spend Ammo or Fuel on a card, gain 4 Shield on the Supply Truck and draw 1 card (max once per turn).",
+    "effects": [
+      { "type": "POWER_BUFF", "value": 4, "notes": "On Ammo/Fuel spend: +4 Shield on Supply Truck and Draw 1 (max 1/turn)." }
+    ]
+  },
+  {
+    "id": "card_lg_incendiary",
+    "faction_id": "faction_league",
+    "name": "White Phosphorus",
+    "rarity": "RARE",
+    "unit_tag": "ARTILLERY",
+    "cp_cost": 2,
+    "resource_cost": { "ammo": 2 },
+    "targeting": "INDIRECT_AOE_CROSS",
+    "keywords": [],
+    "description": "Deal 8 INCENDIARY damage in a cross pattern and apply SUPPRESSED (1 turn). (Enemies killed by INCENDIARY drop 0 Fuel.)",
+    "effects": [
+      { "type": "DAMAGE", "value": 8, "damage_type": "INCENDIARY" },
+      { "type": "APPLY_STATUS", "status_id": "SUPPRESSED", "duration": 1 }
+    ]
+  },
+  {
+    "id": "card_lg_iron_discipline",
+    "faction_id": "faction_league",
+    "name": "Iron Discipline",
+    "rarity": "RARE",
+    "unit_tag": "UNIVERSAL",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": "SELF",
+    "keywords": ["POWER"],
+    "description": "Power (Rest of Combat): Exhaust all GRIDLOCK and OVERHEAT cards when drawn, and draw a replacement card.",
+    "effects": [
+      { "type": "POWER_BUFF", "notes": "Auto-exhaust card_gridlock and card_overheat on draw and replace." }
+    ]
+  },
+  {
+    "id": "card_overheat",
+    "faction_id": "neutral",
+    "name": "Overheat",
+    "rarity": "STATUS",
+    "unit_tag": "STATUS",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": null,
+    "keywords": ["EXHAUST"],
+    "description": "1 CP: Exhaust. If unplayed in hand at turn end, deal 2 Hull damage to a random friendly VEHICLE.",
+    "effects": [
+      { "type": "TURN_END_SELF_DAMAGE", "value": 2, "status_id": "OVERHEAT" }
+    ]
+  },
+  {
+    "id": "card_gridlock",
+    "faction_id": "neutral",
+    "name": "Gridlock",
+    "rarity": "STATUS",
+    "unit_tag": "STATUS",
+    "cp_cost": 1,
+    "resource_cost": {},
+    "targeting": null,
+    "keywords": ["EXHAUST"],
+    "description": "1 CP: Exhaust. Prevents movement cards while in hand.",
+    "effects": [
+      { "type": "APPLY_STATUS", "status_id": "GRIDLOCK", "notes": "Passive hand lock while held." }
+    ]
+  },
+  {
+    "id": "card_exhaustion",
+    "faction_id": "neutral",
+    "name": "Exhaustion",
+    "rarity": "STATUS",
+    "unit_tag": "STATUS",
+    "cp_cost": null,
+    "resource_cost": {},
+    "targeting": null,
+    "keywords": ["UNPLAYABLE"],
+    "description": "Unplayable dead draw added when supplies == 0.",
+    "effects": [
+      { "type": "APPLY_STATUS", "status_id": "EXHAUSTION", "notes": "Unplayable status card." }
+    ]
+  },
+  {
+    "id": "card_dead_weight",
+    "faction_id": "neutral",
+    "name": "Dead Weight",
+    "rarity": "STATUS",
+    "unit_tag": "STATUS",
+    "cp_cost": null,
+    "resource_cost": {},
+    "targeting": null,
+    "keywords": ["UNPLAYABLE"],
+    "description": "Unplayable. Replaces cards whose unit_tag has zero alive friendly units.",
+    "effects": []
+  }
+]
