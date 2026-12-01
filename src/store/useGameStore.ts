@@ -143,6 +143,7 @@ export interface GameStoreState {
   visitedEventIds: string[];
   lastEdge: MapEdge | null;
   combat: CombatState | null;
+  combatEventBatchId: number;
   selectedCardInstanceId: string | null;
   settlement: SettlementState | null;
   activeEventId: string | null;
@@ -197,6 +198,7 @@ function createInitialStoreSlice(seed = DEFAULT_SEED) {
     visitedEventIds: [] as string[],
     lastEdge: null as MapEdge | null,
     combat: null as CombatState | null,
+    combatEventBatchId: 0,
     selectedCardInstanceId: null as string | null,
     settlement: null as SettlementState | null,
     activeEventId: null as string | null,
@@ -448,7 +450,11 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         unitInstanceId,
         destination,
       );
-      set({ combat: nextCombat, statusBanner: null });
+      set({
+        combat: nextCombat,
+        combatEventBatchId: state.combatEventBatchId + 1,
+        statusBanner: null,
+      });
     } catch (err) {
       set({
         statusBanner:
@@ -540,6 +546,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
     set({
       combat: nextCombat,
+      combatEventBatchId: state.combatEventBatchId + 1,
       selectedCardInstanceId: null,
       rngStep: nextRngStep,
       statusBanner: null,
@@ -583,6 +590,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
     set({
       combat: nextCombat,
+      combatEventBatchId: state.combatEventBatchId + 1,
       selectedCardInstanceId: null,
       rngStep: nextRngStep,
       statusBanner: `Turn ${nextCombat.turn} started.`,

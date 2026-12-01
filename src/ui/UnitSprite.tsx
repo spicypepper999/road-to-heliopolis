@@ -1,0 +1,116 @@
+import { useState } from 'react';
+import { getSpriteAsset, type SilhouetteArchetype } from './assets';
+
+interface UnitSpriteProps {
+  id: string;
+  side: 'PLAYER' | 'ENEMY';
+  className?: string;
+}
+
+function SilhouetteSvg({
+  archetype,
+  side,
+}: {
+  archetype: SilhouetteArchetype;
+  side: 'PLAYER' | 'ENEMY';
+}) {
+  const fill = side === 'PLAYER' ? '#d97706' : '#e11d48';
+  const stroke = side === 'PLAYER' ? '#fde68a' : '#fda4af';
+
+  switch (archetype) {
+    case 'halftrack':
+      return (
+        <svg viewBox="0 0 64 32" className="h-7 w-14 shrink-0" aria-hidden="true">
+          <path d="M8 22 L12 12 L42 12 L52 18 L52 24 L8 24 Z" fill={fill} stroke={stroke} strokeWidth="1.5" />
+          <rect x="26" y="7" width="12" height="5" fill={fill} stroke={stroke} strokeWidth="1.2" />
+          <line x1="38" y1="9" x2="56" y2="9" stroke={stroke} strokeWidth="2.2" />
+          <rect x="10" y="23" width="22" height="6" rx="3" fill="#292524" stroke={stroke} strokeWidth="1.2" />
+          <circle cx="46" cy="26" r="4" fill="#292524" stroke={stroke} strokeWidth="1.2" />
+        </svg>
+      );
+    case 'landship':
+    case 'dreadnought':
+      return (
+        <svg viewBox="0 0 64 32" className="h-7 w-14 shrink-0" aria-hidden="true">
+          <polygon points="6,24 10,12 52,12 58,24" fill={fill} stroke={stroke} strokeWidth="1.5" />
+          <rect x="20" y="6" width="22" height="7" fill={fill} stroke={stroke} strokeWidth="1.3" />
+          <line x1="42" y1="9" x2="60" y2="7" stroke={stroke} strokeWidth="2.5" />
+          <rect x="8" y="23" width="48" height="6" rx="3" fill="#292524" stroke={stroke} strokeWidth="1.2" />
+        </svg>
+      );
+    case 'howitzer':
+    case 'mortar':
+      return (
+        <svg viewBox="0 0 64 32" className="h-7 w-14 shrink-0" aria-hidden="true">
+          <path d="M12 24 L26 24 L32 16 L18 16 Z" fill={fill} stroke={stroke} strokeWidth="1.4" />
+          <line x1="26" y1="18" x2="48" y2="5" stroke={stroke} strokeWidth="3.5" strokeLinecap="round" />
+          <circle cx="20" cy="25" r="4.5" fill="#292524" stroke={stroke} strokeWidth="1.3" />
+          <line x1="8" y1="27" x2="40" y2="27" stroke={stroke} strokeWidth="1.5" />
+        </svg>
+      );
+    case 'hauler':
+      return (
+        <svg viewBox="0 0 64 32" className="h-7 w-14 shrink-0" aria-hidden="true">
+          <rect x="6" y="10" width="32" height="14" rx="1.5" fill={fill} stroke={stroke} strokeWidth="1.5" />
+          <path d="M38 14 L50 14 L55 20 L55 24 L38 24 Z" fill={fill} stroke={stroke} strokeWidth="1.4" />
+          <line x1="14" y1="10" x2="14" y2="24" stroke={stroke} strokeWidth="1" />
+          <line x1="26" y1="10" x2="26" y2="24" stroke={stroke} strokeWidth="1" />
+          <circle cx="14" cy="26" r="3.8" fill="#292524" stroke={stroke} strokeWidth="1.2" />
+          <circle cx="30" cy="26" r="3.8" fill="#292524" stroke={stroke} strokeWidth="1.2" />
+          <circle cx="48" cy="26" r="3.8" fill="#292524" stroke={stroke} strokeWidth="1.2" />
+        </svg>
+      );
+    case 'infantry':
+    case 'sniper':
+      return (
+        <svg viewBox="0 0 64 32" className="h-7 w-14 shrink-0" aria-hidden="true">
+          <circle cx="20" cy="9" r="3.5" fill={fill} stroke={stroke} strokeWidth="1.2" />
+          <path d="M14 27 L16 14 L24 14 L26 27 Z" fill={fill} stroke={stroke} strokeWidth="1.2" />
+          <line x1="22" y1="16" x2="36" y2="14" stroke={stroke} strokeWidth="2" />
+          <circle cx="42" cy="11" r="3.2" fill={fill} stroke={stroke} strokeWidth="1.2" />
+          <path d="M37 27 L39 16 L45 16 L47 27 Z" fill={fill} stroke={stroke} strokeWidth="1.2" />
+          <line x1="44" y1="18" x2="58" y2="16" stroke={stroke} strokeWidth="2" />
+        </svg>
+      );
+    case 'turret':
+      return (
+        <svg viewBox="0 0 64 32" className="h-7 w-14 shrink-0" aria-hidden="true">
+          <polygon points="14,28 20,16 44,16 50,28" fill={fill} stroke={stroke} strokeWidth="1.5" />
+          <rect x="22" y="9" width="20" height="8" rx="2" fill={fill} stroke={stroke} strokeWidth="1.4" />
+          <line x1="42" y1="12" x2="58" y2="12" stroke={stroke} strokeWidth="2.5" />
+        </svg>
+      );
+    case 'flak':
+    case 'flamer':
+    case 'rammer':
+    case 'technical':
+    case 'command':
+    default:
+      return (
+        <svg viewBox="0 0 64 32" className="h-7 w-14 shrink-0" aria-hidden="true">
+          <path d="M10 23 L14 14 L38 14 L46 18 L54 19 L54 24 L10 24 Z" fill={fill} stroke={stroke} strokeWidth="1.4" />
+          <line x1="24" y1="14" x2="40" y2="6" stroke={stroke} strokeWidth="2" />
+          <circle cx="18" cy="26" r="4" fill="#292524" stroke={stroke} strokeWidth="1.2" />
+          <circle cx="46" cy="26" r="4" fill="#292524" stroke={stroke} strokeWidth="1.2" />
+        </svg>
+      );
+  }
+}
+
+export function UnitSprite({ id, side, className }: UnitSpriteProps) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const asset = getSpriteAsset(id, side);
+
+  if (!imgFailed) {
+    return (
+      <img
+        src={asset.spritePath}
+        alt={id}
+        onError={() => setImgFailed(true)}
+        className={className ?? 'h-7 w-14 object-contain'}
+      />
+    );
+  }
+
+  return <SilhouetteSvg archetype={asset.archetype} side={side} />;
+}

@@ -374,6 +374,7 @@ export function movePlayerUnit(
     return { state, moved: false, reason: 'Destination tile is occupied.' };
   }
 
+  const fromPos = { lane: unit.position.lane, row: unit.position.row };
   const updatedUnits = state.player_units.map((u) =>
     u.instance_id === unitInstanceId
       ? {
@@ -391,6 +392,17 @@ export function movePlayerUnit(
     state: {
       ...state,
       player_units: updatedUnits,
+      last_events: [
+        ...state.last_events,
+        {
+          type: 'UNIT_MOVED',
+          side: 'PLAYER',
+          unitInstanceId: unit.instance_id,
+          unitId: unit.unit_id,
+          from: fromPos,
+          to: { lane: destination.lane, row: destination.row },
+        },
+      ],
       log: [
         ...state.log,
         `Moved ${unit.unit_id} to (${destination.lane},${destination.row}).`,
@@ -444,6 +456,17 @@ export function swapPlayerUnits(
     state: {
       ...state,
       player_units: updatedUnits,
+      last_events: [
+        ...state.last_events,
+        {
+          type: 'UNITS_SWAPPED',
+          side: 'PLAYER',
+          unitAId: unitA.instance_id,
+          unitBId: unitB.instance_id,
+          posA: { lane: posA.lane, row: posA.row },
+          posB: { lane: posB.lane, row: posB.row },
+        },
+      ],
       log: [
         ...state.log,
         `Swapped ${unitA.unit_id} and ${unitB.unit_id}.`,

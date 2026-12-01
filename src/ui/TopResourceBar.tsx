@@ -1,5 +1,6 @@
 import { RELIC_BY_ID } from '../data';
 import { useGameStore } from '../store/useGameStore';
+import { AudioControls } from './AudioControls';
 import type { InspectorTab } from './CaravanDrawer';
 
 interface TopResourceBarProps {
@@ -112,6 +113,7 @@ export function TopResourceBar({ onOpenInspector }: TopResourceBarProps) {
           >
             Relics ({run.relics.length})
           </button>
+          <AudioControls />
           <button
             type="button"
             onClick={() => resetRun()}

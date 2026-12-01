@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
+import { soundManager } from '../audio/soundManager';
 import { CARD_BY_ID, ENCOUNTER_BY_ID, ENEMY_BY_ID, UNIT_BY_ID } from '../data';
 import {
   canPlayCard,
@@ -8,6 +10,7 @@ import {
   hasSmokeOnTile,
   isMovementCard,
   isOrthogonallyAdjacent,
+  predictCardTargetDamage,
   resolveDirectSameLaneTarget,
   ROW_FRONT,
   ROW_REAR,
@@ -16,10 +19,15 @@ import {
 } from '../engine/combat';
 import { useGameStore } from '../store/useGameStore';
 import type { LaneIndex, RelativeTileCoordinate, RowIndex } from '../types';
+import { CombatVfxOverlay } from './CombatVfxOverlay';
+import type { PlaybackSpeed } from './playback/types';
+import { useCombatPlayback } from './playback/useCombatPlayback';
 import { StatusBadge } from './StatusBadge';
+import { UnitSprite } from './UnitSprite';
 
 const LANES: readonly LaneIndex[] = [0, 1, 2];
 const LANE_LABELS = ['Left (L0)', 'Center (L1)', 'Right (L2)'];
+const PLAYBACK_SPEEDS: readonly PlaybackSpeed[] = ['1x', '2x', 'INSTANT'];
 
 function HullBar({ current, max }: { current: number; max: number }) {
   const pct = max > 0 ? Math.max(0, Math.min(100, (current / max) * 100)) : 0;
@@ -33,7 +41,7 @@ function HullBar({ current, max }: { current: number; max: number }) {
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded bg-stone-800">
         <div
-          className={`h-full transition-all ${
+          className={`h-full transition-all duration-300 ${
             pct < 50 ? 'bg-red-500' : 'bg-emerald-500'
           }`}
           style={{ width: `${pct}%` }}
@@ -45,6 +53,7 @@ function HullBar({ current, max }: { current: number; max: number }) {
 
 export function CombatScreen() {
   const combat = useGameStore((s) => s.combat);
+  const combatEventBatchId = useGameStore((s) => s.combatEventBatchId);
   const selectedCardInstanceId = useGameStore((s) => s.selectedCardInstanceId);
   const selectCard = useGameStore((s) => s.selectCard);
   const playSelectedCard = useGameStore((s) => s.playSelectedCard);
@@ -60,14 +69,36 @@ export function CombatScreen() {
   const [selectedDeployUnitId, setSelectedDeployUnitId] = useState<
     string | null
   >(null);
+  const [hoveredCardInstanceId, setHoveredCardInstanceId] = useState<
+    string | null
+  >(null);
+
+  const battlefieldRef = useRef<HTMLElement | null>(null);
+  const playback = useCombatPlayback();
+
+  useEffect(() => {
+    if (combat && combatEventBatchId > 0 && combat.last_events.length > 0) {
+      playback.enqueueEvents(combat.last_events, combatEventBatchId);
+    }
+  }, [combat, combatEventBatchId, playback]);
 
   if (!combat) {
     return null;
   }
 
   const isDeployment = combat.phase === 'DEPLOYMENT';
-
+  const inputLocked = playback.isPlaying;
   const encounter = ENCOUNTER_BY_ID.get(combat.encounter_id);
+
+  // Active card for targeting/preview: selected card takes precedence over hovered card
+  const activeCardInstanceId = selectedCardInstanceId ?? hoveredCardInstanceId;
+  const activeCardInst = activeCardInstanceId
+    ? combat.hand.find((c) => c.instance_id === activeCardInstanceId) ?? null
+    : null;
+  const activeCardDef = activeCardInst
+    ? CARD_BY_ID.get(activeCardInst.card_id) ?? null
+    : null;
+
   const selectedCardInst = selectedCardInstanceId
     ? combat.hand.find((c) => c.instance_id === selectedCardInstanceId) ?? null
     : null;
@@ -75,25 +106,31 @@ export function CombatScreen() {
     ? CARD_BY_ID.get(selectedCardInst.card_id) ?? null
     : null;
 
-  // Determine default source unit for the selected card
-  const defaultSourceUnit: CombatUnitState | null = selectedCardDef
+  // Determine default source unit for the active (selected or hovered) card
+  const activeSourceUnit: CombatUnitState | null = activeCardDef
     ? combat.player_units.find((u) => {
         if (u.current_hull <= 0) {
           return false;
         }
         if (
-          selectedCardDef.unit_tag === 'UNIVERSAL' ||
-          selectedCardDef.unit_tag === 'STATUS'
+          activeCardDef.unit_tag === 'UNIVERSAL' ||
+          activeCardDef.unit_tag === 'STATUS'
         ) {
           return false;
         }
-        return UNIT_BY_ID.get(u.unit_id)?.tags.includes(
-          selectedCardDef.unit_tag,
-        );
+        return UNIT_BY_ID.get(u.unit_id)?.tags.includes(activeCardDef.unit_tag);
       }) ?? null
     : null;
 
-  const isEnemyTargeting =
+  const isEnemyTargetingActive =
+    activeCardDef !== null &&
+    (activeCardDef.targeting === 'DIRECT_SAME_LANE' ||
+      activeCardDef.targeting === 'DIRECT_ADJACENT_LANE' ||
+      activeCardDef.targeting === 'INDIRECT_ANY' ||
+      activeCardDef.targeting === 'INDIRECT_AOE_CROSS' ||
+      activeCardDef.targeting === 'ENEMY_ANY');
+
+  const isSelectedEnemyTargeting =
     selectedCardDef !== null &&
     (selectedCardDef.targeting === 'DIRECT_SAME_LANE' ||
       selectedCardDef.targeting === 'DIRECT_ADJACENT_LANE' ||
@@ -102,26 +139,27 @@ export function CombatScreen() {
       selectedCardDef.targeting === 'ENEMY_ANY');
 
   const validEnemyTargets: RelativeTileCoordinate[] =
-    isEnemyTargeting && selectedCardDef?.targeting
+    isEnemyTargetingActive && activeCardDef?.targeting
       ? getValidEnemyTargets(
           combat,
-          selectedCardDef.targeting,
-          defaultSourceUnit ? defaultSourceUnit.position.lane : 1,
+          activeCardDef.targeting,
+          activeSourceUnit ? activeSourceUnit.position.lane : 1,
         )
       : [];
 
   const isPlayerFlankShot =
-    selectedCardDef?.targeting === 'DIRECT_SAME_LANE' &&
+    activeCardDef?.targeting === 'DIRECT_SAME_LANE' &&
     resolveDirectSameLaneTarget(
       combat,
       'ENEMY',
-      defaultSourceUnit ? defaultSourceUnit.position.lane : 1,
+      activeSourceUnit ? activeSourceUnit.position.lane : 1,
     ).isFlanking;
 
   const isMoveMode = selectedCardDef !== null && isMovementCard(selectedCardDef);
   const activeMover: CombatUnitState | null = isMoveMode
     ? combat.player_units.find(
-        (u) => u.instance_id === (selectedMoverId ?? defaultSourceUnit?.instance_id),
+        (u) =>
+          u.instance_id === (selectedMoverId ?? activeSourceUnit?.instance_id),
       ) ?? null
     : null;
 
@@ -131,7 +169,7 @@ export function CombatScreen() {
     selectedCardDef.targeting === 'ALLY_ANY';
 
   function handleCardClick(cardInstanceId: string) {
-    if (!combat) {
+    if (!combat || inputLocked) {
       return;
     }
     const cardInst = combat.hand.find((c) => c.instance_id === cardInstanceId);
@@ -139,6 +177,8 @@ export function CombatScreen() {
     if (!cardDef) {
       return;
     }
+
+    soundManager.play('ui_click');
 
     if (selectedCardInstanceId === cardInstanceId) {
       selectCard(null);
@@ -156,6 +196,7 @@ export function CombatScreen() {
       selectCard(cardInstanceId);
       playSelectedCard();
       setSelectedMoverId(null);
+      setHoveredCardInstanceId(null);
       return;
     }
 
@@ -164,7 +205,7 @@ export function CombatScreen() {
   }
 
   function handleEnemyTileClick(lane: LaneIndex, row: RowIndex) {
-    if (!isEnemyTargeting || !selectedCardDef) {
+    if (inputLocked || !isSelectedEnemyTargeting || !selectedCardDef) {
       return;
     }
     const isValid = validEnemyTargets.some(
@@ -174,14 +215,15 @@ export function CombatScreen() {
       return;
     }
     playSelectedCard({
-      sourceUnitId: defaultSourceUnit?.instance_id,
+      sourceUnitId: activeSourceUnit?.instance_id,
       targetTile: { lane, row },
     });
     setSelectedMoverId(null);
+    setHoveredCardInstanceId(null);
   }
 
   function handlePlayerTileClick(lane: LaneIndex, row: RowIndex) {
-    if (!combat) {
+    if (!combat || inputLocked) {
       return;
     }
     const occupant = getPlayerUnitAt(combat, lane, row);
@@ -190,6 +232,7 @@ export function CombatScreen() {
     if (isDeployment) {
       if (!selectedDeployUnitId) {
         if (occupant) {
+          soundManager.play('ui_click');
           setSelectedDeployUnitId(occupant.instance_id);
         }
         return;
@@ -209,7 +252,7 @@ export function CombatScreen() {
 
     if (isAllySingleTarget && occupant) {
       playSelectedCard({
-        sourceUnitId: defaultSourceUnit?.instance_id,
+        sourceUnitId: activeSourceUnit?.instance_id,
         targetUnitId: occupant.instance_id,
       });
       return;
@@ -268,17 +311,45 @@ export function CombatScreen() {
   return (
     <main className="mx-auto max-w-5xl px-4 py-4 space-y-3">
       {/* Combat HUD Strip */}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stone-800 bg-stone-900 p-3">
+      <section className="panel-metal flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-900/50 p-3">
         <div>
-          <h2 className="text-base font-bold text-stone-100">
+          <h2 className="stencil-heading text-base font-bold text-amber-200">
             {encounter?.name ?? combat.encounter_id}
           </h2>
           <p className="font-mono text-xs text-stone-400">
             Turn {combat.turn} · Phase: {combat.phase}
+            {inputLocked && (
+              <span className="ml-2 text-amber-400">· Resolving...</span>
+            )}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Playback Speed Controls */}
+          <div
+            className="flex items-center rounded border border-stone-700 bg-stone-950 p-0.5 font-mono text-[10px]"
+            aria-label="Combat Playback Speed"
+          >
+            {PLAYBACK_SPEEDS.map((spd) => (
+              <button
+                key={spd}
+                type="button"
+                data-testid={`playback-speed-${spd}`}
+                onClick={() => {
+                  soundManager.play('ui_click');
+                  playback.setSpeed(spd);
+                }}
+                className={`rounded px-1.5 py-0.5 transition cursor-pointer ${
+                  playback.speed === spd
+                    ? 'bg-amber-600 font-bold text-stone-950'
+                    : 'text-stone-400 hover:text-stone-200'
+                }`}
+              >
+                {spd}
+              </button>
+            ))}
+          </div>
+
           {/* CP Counter */}
           <div
             data-testid="cp-counter"
@@ -309,6 +380,7 @@ export function CombatScreen() {
               type="button"
               data-testid="confirm-deployment-btn"
               onClick={() => {
+                soundManager.play('turn_bell');
                 setSelectedDeployUnitId(null);
                 confirmCombatDeployment();
               }}
@@ -320,8 +392,11 @@ export function CombatScreen() {
             <button
               type="button"
               data-testid="end-turn-btn"
-              disabled={combat.phase !== 'PLAYER_TURN'}
-              onClick={() => endCombatTurn()}
+              disabled={combat.phase !== 'PLAYER_TURN' || inputLocked}
+              onClick={() => {
+                soundManager.play('ui_click');
+                endCombatTurn();
+              }}
               className="rounded-md bg-amber-600 px-4 py-1.5 text-sm font-bold text-stone-950 transition hover:bg-amber-500 disabled:opacity-40 cursor-pointer"
             >
               End Turn
@@ -365,7 +440,7 @@ export function CombatScreen() {
         <div className="flex items-center justify-between rounded border border-amber-500/60 bg-amber-950/30 px-3 py-1.5 text-xs text-amber-200">
           <span>
             Selected: <strong>{selectedCardDef.name}</strong> —{' '}
-            {isEnemyTargeting
+            {isSelectedEnemyTargeting
               ? 'Click a highlighted Enemy tile to fire.'
               : isMoveMode
                 ? activeMover
@@ -386,19 +461,26 @@ export function CombatScreen() {
         </div>
       )}
 
-      {/* Vertically Aligned 3-Lane Battlefield: Enemy (Top) -> Engagement Line -> Player (Bottom) */}
+      {/* Vertically Aligned 3-Lane Battlefield + Non-Interactive SVG VFX Overlay */}
       <section
+        ref={battlefieldRef}
         data-testid="vertical-battlefield"
-        className="space-y-2.5"
+        className="relative space-y-2.5"
         aria-label="Vertically Aligned 3x2 Battlefield"
       >
+        <CombatVfxOverlay
+          containerRef={battlefieldRef}
+          activeVfx={playback.activeVfx}
+          popups={playback.popups}
+        />
+
         {/* TOP: Enemy Grid (ROW_REAR on top, ROW_FRONT facing DOWN toward Player) */}
         <div
           data-testid="enemy-grid"
-          className="rounded-lg border border-rose-900/60 bg-stone-900/70 p-3 space-y-2"
+          className="panel-metal rounded-lg border border-rose-900/60 p-3 space-y-2"
         >
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-rose-300">
+            <h3 className="stencil-heading text-xs font-bold text-rose-300">
               Hostile Formation (Top)
             </h3>
             <span className="font-mono text-[10px] text-stone-400">
@@ -418,15 +500,26 @@ export function CombatScreen() {
                 const isTargetable = validEnemyTargets.some(
                   (t) => t.lane === lane && t.row === row,
                 );
+                const isHit =
+                  enemy !== null && playback.hitUnitIds.includes(enemy.instance_id);
+                const previewDmg =
+                  isTargetable && activeCardInstanceId
+                    ? predictCardTargetDamage(
+                        combat,
+                        activeCardInstanceId,
+                        { lane, row },
+                        activeSourceUnit?.instance_id,
+                      )
+                    : null;
 
                 return (
                   <button
                     key={`${lane}-${row}`}
                     type="button"
                     data-testid={`enemy-tile-${lane}-${row}`}
-                    disabled={!isTargetable}
+                    disabled={!isTargetable || !isSelectedEnemyTargeting || inputLocked}
                     onClick={() => handleEnemyTileClick(lane, row)}
-                    className={`min-h-[104px] rounded-md border p-2 text-left transition ${
+                    className={`min-h-[112px] rounded-md border p-2 text-left transition ${
                       isTargetable
                         ? 'border-amber-400 bg-rose-950/50 ring-2 ring-amber-400/70 hover:bg-rose-900/50 cursor-pointer'
                         : row === ROW_FRONT
@@ -440,16 +533,38 @@ export function CombatScreen() {
                         {row === ROW_FRONT ? 'FRONT ▼' : 'REAR'}
                       </span>
                       {isTargetable && (
-                        <span className="rounded bg-amber-500 px-1 font-bold text-stone-950">
+                        <span
+                          data-testid={`target-preview-${lane}-${row}`}
+                          className="rounded bg-amber-500 px-1 font-bold text-stone-950"
+                        >
                           {isPlayerFlankShot ? 'FLANK' : 'TARGET'}
+                          {previewDmg ? ` ~${previewDmg.totalDamage}` : ''}
                         </span>
                       )}
                     </div>
 
                     {enemy && def ? (
-                      <div className="mt-1 space-y-1">
-                        <div className="text-xs font-bold text-rose-100">
-                          {def.name}
+                      <motion.div
+                        layoutId={enemy.instance_id}
+                        animate={
+                          isHit
+                            ? {
+                                x: [0, -6, 6, -4, 4, 0],
+                                backgroundColor: [
+                                  'rgba(244,63,94,0.35)',
+                                  'rgba(0,0,0,0)',
+                                ],
+                              }
+                            : { x: 0 }
+                        }
+                        transition={{ duration: 0.28 }}
+                        className="mt-1 space-y-1 rounded"
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <div className="text-xs font-bold text-rose-100">
+                            {def.name}
+                          </div>
+                          <UnitSprite id={enemy.enemy_id} side="ENEMY" />
                         </div>
                         <HullBar
                           current={enemy.current_hull}
@@ -481,9 +596,9 @@ export function CombatScreen() {
                             ))}
                           </div>
                         )}
-                      </div>
+                      </motion.div>
                     ) : (
-                      <div className="mt-5 text-center font-mono text-[11px] text-stone-600">
+                      <div className="mt-6 text-center font-mono text-[11px] text-stone-600">
                         Empty Tile
                       </div>
                     )}
@@ -524,10 +639,10 @@ export function CombatScreen() {
         {/* BOTTOM: Player Grid (ROW_FRONT facing UP toward Enemy, ROW_REAR on bottom) */}
         <div
           data-testid="player-grid"
-          className="rounded-lg border border-sky-900/60 bg-stone-900/70 p-3 space-y-2"
+          className="panel-metal rounded-lg border border-sky-900/60 p-3 space-y-2"
         >
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-sky-300">
+            <h3 className="stencil-heading text-xs font-bold text-sky-300">
               Player Caravan (Bottom)
             </h3>
             <span className="font-mono text-[10px] text-stone-400">
@@ -545,6 +660,8 @@ export function CombatScreen() {
                 const unit = getPlayerUnitAt(combat, lane, row);
                 const smoked = hasSmokeOnTile(combat, 'PLAYER', lane, row);
                 const def = unit ? UNIT_BY_ID.get(unit.unit_id) : null;
+                const isHit =
+                  unit !== null && playback.hitUnitIds.includes(unit.instance_id);
 
                 const canMoveHere =
                   isMoveMode &&
@@ -558,9 +675,12 @@ export function CombatScreen() {
                   unit !== null &&
                   unit.instance_id === selectedDeployUnitId;
                 const isDeployTarget =
-                  isDeployment && selectedDeployUnitId !== null && !isDeploySelected;
+                  isDeployment &&
+                  selectedDeployUnitId !== null &&
+                  !isDeploySelected;
                 const isDeployClickable =
-                  isDeployment && (unit !== null || selectedDeployUnitId !== null);
+                  isDeployment &&
+                  (unit !== null || selectedDeployUnitId !== null);
 
                 const isHighlighted =
                   canMoveHere ||
@@ -573,7 +693,7 @@ export function CombatScreen() {
                     type="button"
                     data-testid={`player-tile-${lane}-${row}`}
                     onClick={() => handlePlayerTileClick(lane, row)}
-                    className={`min-h-[104px] rounded-md border p-2 text-left transition ${
+                    className={`min-h-[112px] rounded-md border p-2 text-left transition ${
                       isDeploySelected
                         ? 'border-emerald-400 bg-emerald-950/40 ring-2 ring-emerald-400/80 cursor-pointer'
                         : isDeployTarget
@@ -596,9 +716,30 @@ export function CombatScreen() {
                     </div>
 
                     {unit && def ? (
-                      <div className="mt-1 space-y-1">
-                        <div className="text-xs font-bold text-stone-100">
-                          {def.name}
+                      <motion.div
+                        layoutId={unit.instance_id}
+                        animate={
+                          isHit
+                            ? {
+                                x: [0, -6, 6, -4, 4, 0],
+                                backgroundColor: [
+                                  'rgba(239,68,68,0.35)',
+                                  'rgba(0,0,0,0)',
+                                ],
+                              }
+                            : { x: 0 }
+                        }
+                        transition={{
+                          layout: { type: 'spring', stiffness: 420, damping: 32 },
+                          duration: 0.28,
+                        }}
+                        className="mt-1 space-y-1 rounded"
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <div className="text-xs font-bold text-stone-100">
+                            {def.name}
+                          </div>
+                          <UnitSprite id={unit.unit_id} side="PLAYER" />
                         </div>
                         <HullBar
                           current={unit.current_hull}
@@ -630,9 +771,9 @@ export function CombatScreen() {
                             ))}
                           </div>
                         )}
-                      </div>
+                      </motion.div>
                     ) : (
-                      <div className="mt-5 text-center font-mono text-[11px] text-stone-600">
+                      <div className="mt-6 text-center font-mono text-[11px] text-stone-600">
                         {isDeployTarget ? 'Click to Place Here' : 'Empty Tile'}
                       </div>
                     )}
@@ -645,9 +786,9 @@ export function CombatScreen() {
       </section>
 
       {/* Hand of Cards */}
-      <section className="rounded-lg border border-stone-800 bg-stone-900 p-3 space-y-2">
+      <section className="panel-metal rounded-lg border border-stone-800 p-3 space-y-2">
         <div className="flex items-center justify-between text-xs">
-          <h3 className="font-bold uppercase tracking-wider text-stone-200">
+          <h3 className="stencil-heading font-bold text-stone-200">
             Command Hand ({combat.hand.length})
           </h3>
           <div className="flex gap-3 font-mono text-stone-400">
@@ -664,66 +805,87 @@ export function CombatScreen() {
           </div>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-            {combat.hand.map((cardInst) => {
-            const def = CARD_BY_ID.get(cardInst.card_id);
-            if (!def) {
-              return null;
-            }
-            const validation = canPlayCard(combat, cardInst.instance_id);
-            const isSelected = selectedCardInstanceId === cardInst.instance_id;
+            <AnimatePresence mode="popLayout">
+              {combat.hand.map((cardInst) => {
+                const def = CARD_BY_ID.get(cardInst.card_id);
+                if (!def) {
+                  return null;
+                }
+                const validation = canPlayCard(combat, cardInst.instance_id);
+                const isSelected =
+                  selectedCardInstanceId === cardInst.instance_id;
+                const disabled = !validation.valid || inputLocked;
 
-            return (
-              <button
-                key={cardInst.instance_id}
-                type="button"
-                data-testid={`hand-card-${def.id}`}
-                disabled={!validation.valid}
-                onClick={() => handleCardClick(cardInst.instance_id)}
-                className={`flex flex-col justify-between rounded-lg border p-2.5 text-left transition ${
-                  isSelected
-                    ? 'border-amber-400 bg-amber-950/40 ring-2 ring-amber-400/70'
-                    : validation.valid
-                      ? 'border-stone-700 bg-stone-950 hover:border-amber-500 cursor-pointer'
-                      : 'border-stone-800 bg-stone-950/40 opacity-50 cursor-not-allowed'
-                }`}
-              >
-                <div className="space-y-1">
-                  <div className="flex items-start justify-between gap-1">
-                    <span className="text-xs font-bold text-stone-100">
-                      {def.name}
-                    </span>
-                    <span className="shrink-0 rounded bg-amber-600/30 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-200">
-                      {def.cp_cost === null
-                        ? '—'
-                        : `${validation.effectiveCpCost ?? def.cp_cost} CP`}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-1 font-mono text-[10px]">
-                    <span className="rounded bg-stone-800 px-1 text-stone-300">
-                      {def.unit_tag}
-                    </span>
-                    {def.resource_cost.ammo && (
-                      <span className="rounded bg-sky-950 px-1 text-sky-300">
-                        {def.resource_cost.ammo} Ammo
-                      </span>
-                    )}
-                    {def.resource_cost.fuel && (
-                      <span className="rounded bg-orange-950 px-1 text-orange-300">
-                        {def.resource_cost.fuel} Fuel
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] leading-snug text-stone-300">
-                    {def.description}
-                  </p>
-                </div>
+                return (
+                  <motion.button
+                    key={cardInst.instance_id}
+                    layout
+                    initial={{ opacity: 0, y: 18, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -16, scale: 0.92 }}
+                    whileHover={disabled ? undefined : { y: -4 }}
+                    transition={{ duration: 0.18 }}
+                    type="button"
+                    data-testid={`hand-card-${def.id}`}
+                    disabled={disabled}
+                    onMouseEnter={() => {
+                      if (!disabled) {
+                        setHoveredCardInstanceId(cardInst.instance_id);
+                        soundManager.play('card_hover');
+                      }
+                    }}
+                    onMouseLeave={() => {
+                      setHoveredCardInstanceId((prev) =>
+                        prev === cardInst.instance_id ? null : prev,
+                      );
+                    }}
+                    onClick={() => handleCardClick(cardInst.instance_id)}
+                    className={`flex flex-col justify-between rounded-lg border p-2.5 text-left transition ${
+                      isSelected
+                        ? 'border-amber-400 bg-amber-950/40 ring-2 ring-amber-400/70'
+                        : !disabled
+                          ? 'border-stone-700 bg-stone-950 hover:border-amber-500 cursor-pointer'
+                          : 'border-stone-800 bg-stone-950/40 opacity-50 cursor-not-allowed'
+                    }`}
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-start justify-between gap-1">
+                        <span className="text-xs font-bold text-stone-100">
+                          {def.name}
+                        </span>
+                        <span className="shrink-0 rounded bg-amber-600/30 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-200">
+                          {def.cp_cost === null
+                            ? '—'
+                            : `${validation.effectiveCpCost ?? def.cp_cost} CP`}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1 font-mono text-[10px]">
+                        <span className="rounded bg-stone-800 px-1 text-stone-300">
+                          {def.unit_tag}
+                        </span>
+                        {def.resource_cost.ammo && (
+                          <span className="rounded bg-sky-950 px-1 text-sky-300">
+                            {def.resource_cost.ammo} Ammo
+                          </span>
+                        )}
+                        {def.resource_cost.fuel && (
+                          <span className="rounded bg-orange-950 px-1 text-orange-300">
+                            {def.resource_cost.fuel} Fuel
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] leading-snug text-stone-300">
+                        {def.description}
+                      </p>
+                    </div>
 
-                <div className="mt-2 border-t border-stone-800 pt-1 font-mono text-[10px] text-stone-500">
-                  {def.targeting ?? 'UNPLAYABLE'}
-                </div>
-              </button>
-            );
-          })}
+                    <div className="mt-2 border-t border-stone-800 pt-1 font-mono text-[10px] text-stone-500">
+                      {def.targeting ?? 'UNPLAYABLE'}
+                    </div>
+                  </motion.button>
+                );
+              })}
+            </AnimatePresence>
           </div>
         )}
       </section>

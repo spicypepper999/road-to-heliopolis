@@ -1,5 +1,6 @@
 import type {
   CardInstance,
+  DamageType,
   EnemyInstance,
   EnemyIntentAction,
   FactionId,
@@ -8,6 +9,8 @@ import type {
   RelativeTileCoordinate,
   Resources,
   RowIndex,
+  StatusEffectId,
+  TargetingMode,
   UnitInstance,
   UnitTag,
 } from '../../types';
@@ -73,6 +76,112 @@ export interface EnemyKillRecord {
   killed_by_incendiary: boolean;
 }
 
+export type CombatEvent =
+  | {
+      type: 'CARD_PLAYED';
+      cardId: string;
+      cardName: string;
+      cpCost: number;
+    }
+  | {
+      type: 'TURN_STARTED';
+      turn: number;
+      side: GridSide;
+    }
+  | {
+      type: 'UNIT_MOVED';
+      side: GridSide;
+      unitInstanceId: string;
+      unitId: string;
+      from: RelativeTileCoordinate;
+      to: RelativeTileCoordinate;
+    }
+  | {
+      type: 'UNITS_SWAPPED';
+      side: GridSide;
+      unitAId: string;
+      unitBId: string;
+      posA: RelativeTileCoordinate;
+      posB: RelativeTileCoordinate;
+    }
+  | {
+      type: 'ATTACK_FIRED';
+      attackerSide: GridSide;
+      attackerInstanceId: string;
+      from: RelativeTileCoordinate;
+      to: RelativeTileCoordinate;
+      targeting: TargetingMode;
+      isFlanking: boolean;
+      damageType?: DamageType;
+      aoeTiles?: RelativeTileCoordinate[];
+    }
+  | {
+      type: 'DAMAGE_RESOLVED';
+      targetSide: GridSide;
+      targetInstanceId: string;
+      coord: RelativeTileCoordinate;
+      rawDamage: number;
+      armorBlocked: number;
+      shieldAbsorbed: number;
+      hullDamage: number;
+      isAoe: boolean;
+    }
+  | {
+      type: 'CARGO_LOST';
+      unitInstanceId: string;
+      coord: RelativeTileCoordinate;
+      amount: number;
+      remainingCargo: number;
+    }
+  | {
+      type: 'STATUS_APPLIED';
+      targetSide: GridSide;
+      targetInstanceId?: string;
+      coord: RelativeTileCoordinate;
+      statusId: StatusEffectId;
+      stacks: number;
+    }
+  | {
+      type: 'SHIELD_GAINED';
+      targetSide: GridSide;
+      targetInstanceId: string;
+      coord: RelativeTileCoordinate;
+      amount: number;
+    }
+  | {
+      type: 'UNIT_HEALED';
+      targetSide: GridSide;
+      targetInstanceId: string;
+      coord: RelativeTileCoordinate;
+      amount: number;
+    }
+  | {
+      type: 'UNIT_DESTROYED';
+      targetSide: GridSide;
+      targetInstanceId: string;
+      unitId: string;
+      coord: RelativeTileCoordinate;
+    }
+  | {
+      type: 'ESCAPE_ADVANCED';
+      progress: number;
+      target: number | null;
+    };
+
+export interface PredictedDamage {
+  totalDamage: number;
+  armorBlocked: number;
+  shieldAbsorbed: number;
+  hullDamage: number;
+  hits: number;
+  isFlanking: boolean;
+}
+
+export interface CombatActionResult {
+  state: CombatState;
+  events: CombatEvent[];
+}
+
 export interface CombatState {
   encounter_id: string;
   faction_id: FactionId;
@@ -99,6 +208,7 @@ export interface CombatState {
   war_economy_triggered_this_turn: boolean;
   diesel_injector_used_this_turn: boolean;
   enemy_kill_log: EnemyKillRecord[];
+  last_events: CombatEvent[];
   log: string[];
 }
 

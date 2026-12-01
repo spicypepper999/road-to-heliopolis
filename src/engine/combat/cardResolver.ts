@@ -7,6 +7,7 @@ import type {
 } from '../../types';
 import {
   applyDamageToEnemyUnit,
+  getEffectiveEnemyArmor,
   getEffectiveUnitArmor,
 } from './damagePipeline';
 import {
@@ -19,6 +20,7 @@ import {
   isOrthogonallyAdjacent,
   movePlayerUnit,
   resolveDirectLaneTarget,
+  resolveDirectSameLaneTarget,
   ROW_FRONT,
   ROW_REAR,
   swapPlayerUnits,
@@ -36,6 +38,7 @@ import type {
   CombatUnitState,
   PlayCardOptions,
   PlayValidationResult,
+  PredictedDamage,
 } from './types';
 
 function resolveSourceUnit(
@@ -465,6 +468,25 @@ function resolveCardEffectsOnce(
         // Special case: INDIRECT_AOE_CROSS (White Phosphorus)
         if (card.targeting === 'INDIRECT_AOE_CROSS' && resolvedEnemyTile) {
           const tiles = getCrossTiles(resolvedEnemyTile);
+          state = {
+            ...state,
+            last_events: [
+              ...state.last_events,
+              {
+                type: 'ATTACK_FIRED',
+                attackerSide: 'PLAYER',
+                attackerInstanceId: sourceUnit?.instance_id ?? 'player',
+                from: sourceUnit
+                  ? { lane: sourceUnit.position.lane, row: sourceUnit.position.row }
+                  : { lane: 1, row: ROW_REAR },
+                to: resolvedEnemyTile,
+                targeting: 'INDIRECT_AOE_CROSS',
+                isFlanking: false,
+                damageType: effect.damage_type,
+                aoeTiles: tiles,
+              },
+            ],
+          };
           const massed = sourceUnit
             ? recordLeagueLaneFire(state, resolvedEnemyTile.lane, sourceUnit)
             : { state, massedFireBonus: 0 };
@@ -514,7 +536,29 @@ function resolveCardEffectsOnce(
           baseDamage += 6;
         }
 
+        const isFlankingShot =
+          card.targeting === 'DIRECT_SAME_LANE' &&
+          resolveDirectSameLaneTarget(state, 'ENEMY', sourceLane).isFlanking;
+
         for (let hit = 0; hit < hits; hit += 1) {
+          state = {
+            ...state,
+            last_events: [
+              ...state.last_events,
+              {
+                type: 'ATTACK_FIRED',
+                attackerSide: 'PLAYER',
+                attackerInstanceId: sourceUnit?.instance_id ?? 'player',
+                from: sourceUnit
+                  ? { lane: sourceUnit.position.lane, row: sourceUnit.position.row }
+                  : { lane: sourceLane, row: ROW_FRONT },
+                to: resolvedEnemyTile,
+                targeting: card.targeting ?? 'DIRECT_SAME_LANE',
+                isFlanking: isFlankingShot,
+                damageType: effect.damage_type,
+              },
+            ],
+          };
           const massed = sourceUnit
             ? recordLeagueLaneFire(state, resolvedEnemyTile.lane, sourceUnit)
             : { state, massedFireBonus: 0 };
@@ -597,6 +641,9 @@ function resolveCardEffectsOnce(
         } else {
           const targetId = options.targetUnitId ?? sourceUnit?.instance_id;
           if (targetId) {
+            const targetUnit = state.player_units.find(
+              (u) => u.instance_id === targetId && u.current_hull > 0,
+            );
             state = {
               ...state,
               player_units: state.player_units.map((u) =>
@@ -604,6 +651,21 @@ function resolveCardEffectsOnce(
                   ? { ...u, shield: u.shield + shieldAmount }
                   : u,
               ),
+              last_events: targetUnit
+                ? [
+                    ...state.last_events,
+                    {
+                      type: 'SHIELD_GAINED',
+                      targetSide: 'PLAYER',
+                      targetInstanceId: targetUnit.instance_id,
+                      coord: {
+                        lane: targetUnit.position.lane,
+                        row: targetUnit.position.row,
+                      },
+                      amount: shieldAmount,
+                    },
+                  ]
+                : state.last_events,
             };
           }
         }
@@ -694,6 +756,17 @@ function resolveCardEffectsOnce(
                     }
                   : e,
               ),
+              last_events: [
+                ...state.last_events,
+                {
+                  type: 'STATUS_APPLIED',
+                  targetSide: 'ENEMY',
+                  targetInstanceId: enemy.instance_id,
+                  coord: { lane: tile.lane, row: tile.row },
+                  statusId: effect.status_id,
+                  stacks: amount,
+                },
+              ],
             };
           }
         }
@@ -722,9 +795,18 @@ function resolveCardEffectsOnce(
       case 'ESCAPE_PROGRESS': {
         // Zero Fuel Lock: escape_progress cannot increase if fuel == 0 (check before/during play)
         if (state.escape_target !== null) {
+          const nextProgress = state.escape_progress + (effect.value ?? 1);
           state = {
             ...state,
-            escape_progress: state.escape_progress + (effect.value ?? 1),
+            escape_progress: nextProgress,
+            last_events: [
+              ...state.last_events,
+              {
+                type: 'ESCAPE_ADVANCED',
+                progress: nextProgress,
+                target: state.escape_target,
+              },
+            ],
           };
         }
         break;
@@ -961,6 +1043,15 @@ export function resolvePlayCard(
     next_artillery_discount:
       card.unit_tag === 'ARTILLERY' ? null : initialState.next_artillery_discount,
     hand: initialState.hand.filter((c) => c.instance_id !== cardInstanceId),
+    last_events: [
+      ...initialState.last_events,
+      {
+        type: 'CARD_PLAYED',
+        cardId: card.id,
+        cardName: card.name,
+        cpCost,
+      },
+    ],
     log: [...initialState.log, `Played ${card.name} (${card.id}).`],
   };
 
@@ -1024,4 +1115,104 @@ export function resolvePlayCard(
   }
 
   return state;
+}
+
+/**
+ * Pure headless damage preview for hovering a playable attack card over a target enemy tile.
+ * Returns null if the card does not deal direct/indirect damage to that tile.
+ */
+export function predictCardTargetDamage(
+  state: CombatState,
+  cardInstanceId: string,
+  targetTile: RelativeTileCoordinate,
+  sourceUnitId?: string,
+): PredictedDamage | null {
+  const cardInst = state.hand.find((c) => c.instance_id === cardInstanceId);
+  if (!cardInst) {
+    return null;
+  }
+  const card = CARD_BY_ID.get(cardInst.card_id);
+  if (!card) {
+    return null;
+  }
+  const dmgEffect = card.effects.find((e) => e.type === 'DAMAGE');
+  if (!dmgEffect) {
+    return null;
+  }
+  const enemy = getEnemyUnitAt(state, targetTile.lane, targetTile.row);
+  if (!enemy) {
+    return null;
+  }
+
+  const sourceUnit = resolveSourceUnit(state, card, { sourceUnitId });
+  const sourceLane: LaneIndex = sourceUnit ? sourceUnit.position.lane : 1;
+  const isFlanking =
+    card.targeting === 'DIRECT_SAME_LANE' &&
+    resolveDirectSameLaneTarget(state, 'ENEMY', sourceLane).isFlanking;
+
+  const hits = dmgEffect.hits ?? 1;
+  let baseDamage = dmgEffect.value ?? 0;
+  if (card.id === 'card_lg_armored_spear' && sourceUnit) {
+    baseDamage = getEffectiveUnitArmor(state, sourceUnit) * 3 + sourceUnit.shield;
+  } else if (
+    card.id === 'card_lg_counterbattery' &&
+    (enemy.current_intent?.action.targeting === 'INDIRECT_ANY' ||
+      enemy.current_intent?.action.targeting === 'INDIRECT_AOE_CROSS')
+  ) {
+    baseDamage += 6;
+  }
+
+  const suppressed = sourceUnit ? hasStatus(sourceUnit, 'SUPPRESSED') : false;
+  const marked = hasStatus(enemy, 'MARKED');
+  const enemyArmor = getEffectiveEnemyArmor(enemy);
+  const armorPierce = dmgEffect.armor_pierce ?? 0;
+  const staticBonus = getStaticUnitDamageBonus(
+    state,
+    card,
+    sourceUnit,
+    targetTile.row,
+  );
+
+  let simLaneCount = state.lane_fire_count[targetTile.lane];
+  let simShield = enemy.shield;
+  let totalDamage = 0;
+  let totalArmorBlocked = 0;
+  let totalShieldAbsorbed = 0;
+  let totalHullDamage = 0;
+
+  for (let i = 0; i < hits; i += 1) {
+    let massedBonus = 0;
+    if (state.faction_id === 'faction_league' && sourceUnit) {
+      simLaneCount += sourceUnit.unit_id === 'unit_lg_flaktruck' ? 2 : 1;
+      massedBonus = simLaneCount >= 2 ? (simLaneCount - 1) * 2 : 0;
+    }
+
+    let preArmor = Math.max(0, baseDamage + staticBonus + massedBonus);
+    if (suppressed) {
+      preArmor = Math.floor(preArmor * 0.5);
+    }
+    if (marked) {
+      preArmor = Math.floor(preArmor * 1.5);
+    }
+    const netArmor = Math.max(0, enemyArmor - armorPierce);
+    const afterArmor = Math.max(0, preArmor - netArmor);
+    const armorBlocked = Math.max(0, preArmor - afterArmor);
+    const shieldAbsorbed = Math.min(simShield, afterArmor);
+    simShield -= shieldAbsorbed;
+    const hullDamage = afterArmor - shieldAbsorbed;
+
+    totalDamage += afterArmor;
+    totalArmorBlocked += armorBlocked;
+    totalShieldAbsorbed += shieldAbsorbed;
+    totalHullDamage += hullDamage;
+  }
+
+  return {
+    totalDamage,
+    armorBlocked: totalArmorBlocked,
+    shieldAbsorbed: totalShieldAbsorbed,
+    hullDamage: totalHullDamage,
+    hits,
+    isFlanking,
+  };
 }

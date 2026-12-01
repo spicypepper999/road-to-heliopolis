@@ -26,6 +26,7 @@ import {
   decayUnitTurnEndStatuses,
 } from './statusEffects';
 import type {
+  CombatActionResult,
   CombatCardInstance,
   CombatEnemyState,
   CombatState,
@@ -277,6 +278,7 @@ export function initCombat(
     war_economy_triggered_this_turn: false,
     diesel_injector_used_this_turn: false,
     enemy_kill_log: [],
+    last_events: [],
     log: [
       options.startInDeployment
         ? `Deployment phase: ${encounter.name} (${encounter.id}). Position caravan units before Turn 1.`
@@ -343,6 +345,25 @@ export function repositionDeploymentUnit(
   const updated: CombatState = {
     ...state,
     player_units: nextUnits,
+    last_events: [
+      occupant
+        ? {
+            type: 'UNITS_SWAPPED',
+            side: 'PLAYER',
+            unitAId: mover.instance_id,
+            unitBId: occupant.instance_id,
+            posA: { lane: oldPos.lane, row: oldPos.row },
+            posB: { lane: destination.lane, row: destination.row },
+          }
+        : {
+            type: 'UNIT_MOVED',
+            side: 'PLAYER',
+            unitInstanceId: mover.instance_id,
+            unitId: mover.unit_id,
+            from: { lane: oldPos.lane, row: oldPos.row },
+            to: { lane: destination.lane, row: destination.row },
+          },
+    ],
     log: [
       ...state.log,
       occupant
@@ -403,8 +424,19 @@ export function playCard(
   if (!check.valid) {
     throw new Error(check.reason ?? 'Invalid card play.');
   }
-  const nextState = resolvePlayCard(state, cardInstanceId, options, rng);
+  const resetState: CombatState = { ...state, last_events: [] };
+  const nextState = resolvePlayCard(resetState, cardInstanceId, options, rng);
   return checkCombatOutcome(refreshDynamicEnemyIntents(nextState));
+}
+
+export function playCardWithEvents(
+  state: CombatState,
+  cardInstanceId: string,
+  options: PlayCardOptions = {},
+  rng: Rng = createSeededRng(1),
+): CombatActionResult {
+  const nextState = playCard(state, cardInstanceId, options, rng);
+  return { state: nextState, events: nextState.last_events };
 }
 
 export function endPlayerTurn(
@@ -415,7 +447,7 @@ export function endPlayerTurn(
     return initialState;
   }
 
-  let state = initialState;
+  let state: CombatState = { ...initialState, last_events: [] };
 
   // 1. Trigger ON_TURN_END hand effects (OVERHEAT deals 2 Hull damage to random friendly VEHICLE)
   const overheatsInHand = state.hand.filter(
@@ -488,8 +520,23 @@ export function endPlayerTurn(
 
   // 7. Roll Next Turn Enemy Intents and start next Player Turn
   state = rollAllEnemyIntents(state, rng);
-  state = { ...state, turn: state.turn + 1 };
+  state = {
+    ...state,
+    turn: state.turn + 1,
+    last_events: [
+      ...state.last_events,
+      { type: 'TURN_STARTED', turn: state.turn + 1, side: 'PLAYER' },
+    ],
+  };
   state = startPlayerTurn(state, rng);
 
   return state;
+}
+
+export function endPlayerTurnWithEvents(
+  initialState: CombatState,
+  rng: Rng = createSeededRng(1),
+): CombatActionResult {
+  const nextState = endPlayerTurn(initialState, rng);
+  return { state: nextState, events: nextState.last_events };
 }

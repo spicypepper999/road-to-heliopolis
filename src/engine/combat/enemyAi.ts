@@ -319,6 +319,16 @@ function resolveEnemySingleAction(
           ? { ...e, shield: e.shield + (action.shield ?? 0) }
           : e,
       ),
+      last_events: [
+        ...state.last_events,
+        {
+          type: 'SHIELD_GAINED',
+          targetSide: 'ENEMY',
+          targetInstanceId: enemy.instance_id,
+          coord: { lane: enemy.position.lane, row: enemy.position.row },
+          amount: action.shield,
+        },
+      ],
     };
   }
 
@@ -334,6 +344,7 @@ function resolveEnemySingleAction(
       const targetLane =
         emptyLanes[Math.floor(rng.next() * emptyLanes.length)] ?? emptyLanes[0];
       if (targetLane !== undefined) {
+        const prevLane = enemy.position.lane;
         activeLane = targetLane;
         state = {
           ...state,
@@ -345,6 +356,17 @@ function resolveEnemySingleAction(
                 }
               : e,
           ),
+          last_events: [
+            ...state.last_events,
+            {
+              type: 'UNIT_MOVED',
+              side: 'ENEMY',
+              unitInstanceId: enemy.instance_id,
+              unitId: enemy.enemy_id,
+              from: { lane: prevLane, row: enemy.position.row },
+              to: { lane: targetLane, row: enemy.position.row },
+            },
+          ],
         };
       }
     }
@@ -382,6 +404,7 @@ function resolveEnemySingleAction(
     state = dmgResult.state;
 
     if (action.status_id && (action.status_stacks ?? 1) > 0) {
+      const stacks = action.status_stacks ?? 1;
       state = {
         ...state,
         player_units: state.player_units.map((u) =>
@@ -391,18 +414,54 @@ function resolveEnemySingleAction(
                 status_effects: applyStatusEffect(
                   u,
                   action.status_id!,
-                  action.status_stacks ?? 1,
+                  stacks,
                 ),
               }
             : u,
         ),
+        last_events: [
+          ...state.last_events,
+          {
+            type: 'STATUS_APPLIED',
+            targetSide: 'PLAYER',
+            targetInstanceId: defender.instance_id,
+            coord: { lane: tile.lane, row: tile.row },
+            statusId: action.status_id,
+            stacks,
+          },
+        ],
       };
     }
+  };
+
+  const emitEnemyAttack = (
+    toTile: RelativeTileCoordinate,
+    isFlanking: boolean,
+    aoeTiles?: RelativeTileCoordinate[],
+  ): void => {
+    state = {
+      ...state,
+      last_events: [
+        ...state.last_events,
+        {
+          type: 'ATTACK_FIRED',
+          attackerSide: 'ENEMY',
+          attackerInstanceId: enemy.instance_id,
+          from: { lane: activeLane, row: enemy.position.row },
+          to: toTile,
+          targeting: action.targeting,
+          isFlanking,
+          damageType: action.damage_type,
+          aoeTiles,
+        },
+      ],
+    };
   };
 
   if (action.damage !== undefined && action.damage > 0) {
     if (lockedTargets && lockedTargets.length > 0) {
       const isAoe = action.targeting === 'INDIRECT_AOE_CROSS';
+      emitEnemyAttack(lockedTargets[0]!, false, isAoe ? lockedTargets : undefined);
       for (const tile of lockedTargets) {
         hitTile(tile, action.damage, isAoe);
       }
@@ -420,6 +479,7 @@ function resolveEnemySingleAction(
             ],
           };
         }
+        emitEnemyAttack(resolved.targetCoord, resolved.isFlanking);
         hitTile(resolved.targetCoord, action.damage, false);
         if (
           action.rear_splash_damage &&
@@ -434,6 +494,7 @@ function resolveEnemySingleAction(
         }
       }
     } else if (action.telegraphed && lockedTarget) {
+      emitEnemyAttack(lockedTarget, false);
       hitTile(lockedTarget, action.damage, false);
     } else if (action.targeting === 'DIRECT_ADJACENT_LANE') {
       // Prioritize same lane, then adjacent lanes with a valid direct target.
@@ -444,6 +505,7 @@ function resolveEnemySingleAction(
       for (const lane of candidateLanes) {
         const targetTile = resolveDirectLaneTarget(state, 'PLAYER', lane);
         if (targetTile) {
+          emitEnemyAttack(targetTile, false);
           hitTile(targetTile, action.damage, false);
           break;
         }
@@ -458,10 +520,12 @@ function resolveEnemySingleAction(
           ? { lane: supplyUnit.position.lane, row: supplyUnit.position.row }
           : pickLowestArmorPlayerTile(state);
       if (chosenTile) {
+        emitEnemyAttack(chosenTile, false);
         hitTile(chosenTile, action.damage, false);
       }
     } else if (action.targeting === 'INDIRECT_AOE_CROSS') {
       const tiles = getCrossTiles({ lane: 1, row: ROW_FRONT });
+      emitEnemyAttack({ lane: 1, row: ROW_FRONT }, false, tiles);
       for (const tile of tiles) {
         hitTile(tile, action.damage, true);
       }

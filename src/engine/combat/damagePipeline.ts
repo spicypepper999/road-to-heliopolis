@@ -153,6 +153,15 @@ export function applyDamageToPlayerUnit(
   }
 
   const totalArmor = getEffectiveUnitArmor(state, target);
+  const preArmorDamage = computeMitigatedDamage(
+    request.baseDamage,
+    request.flatAttackerBonus ?? 0,
+    request.attackerSuppressed ?? false,
+    hasStatus(target, 'MARKED'),
+    0,
+    0,
+    true,
+  );
   const damageAfterArmor = computeMitigatedDamage(
     request.baseDamage,
     request.flatAttackerBonus ?? 0,
@@ -162,6 +171,7 @@ export function applyDamageToPlayerUnit(
     request.armorPierce ?? 0,
     request.ignoreArmor ?? false,
   );
+  const armorBlocked = Math.max(0, preArmorDamage - damageAfterArmor);
 
   // 5. Shield Absorption
   const shieldAbsorbed = request.ignoreShield
@@ -222,8 +232,38 @@ export function applyDamageToPlayerUnit(
     ...state.log,
     `${target.unit_id} took ${hullDamage} hull dmg (${shieldAbsorbed} shielded).`,
   ];
+  const emittedEvents: CombatState['last_events'] = [
+    ...state.last_events,
+    {
+      type: 'DAMAGE_RESOLVED',
+      targetSide: 'PLAYER',
+      targetInstanceId: target.instance_id,
+      coord: { lane: target.position.lane, row: target.position.row },
+      rawDamage: preArmorDamage,
+      armorBlocked,
+      shieldAbsorbed,
+      hullDamage,
+      isAoe: request.isAoe ?? false,
+    },
+  ];
   if (cargoLost > 0) {
     logEntries.push(`Lost ${cargoLost} Cargo from ${target.unit_id}!`);
+    emittedEvents.push({
+      type: 'CARGO_LOST',
+      unitInstanceId: target.instance_id,
+      coord: { lane: target.position.lane, row: target.position.row },
+      amount: cargoLost,
+      remainingCargo: nextResources.cargo,
+    });
+  }
+  if (targetDestroyed) {
+    emittedEvents.push({
+      type: 'UNIT_DESTROYED',
+      targetSide: 'PLAYER',
+      targetInstanceId: target.instance_id,
+      unitId: target.unit_id,
+      coord: { lane: target.position.lane, row: target.position.row },
+    });
   }
 
   return {
@@ -231,6 +271,7 @@ export function applyDamageToPlayerUnit(
       ...state,
       player_units: nextUnits,
       resources: nextResources,
+      last_events: emittedEvents,
       log: logEntries,
     },
     finalDamageBeforeShield: damageAfterArmor,
@@ -283,6 +324,15 @@ export function applyDamageToEnemyUnit(
   }
 
   const totalArmor = getEffectiveEnemyArmor(target);
+  const preArmorDamage = computeMitigatedDamage(
+    request.baseDamage,
+    request.flatAttackerBonus ?? 0,
+    request.attackerSuppressed ?? false,
+    hasStatus(target, 'MARKED'),
+    0,
+    0,
+    true,
+  );
   const damageAfterArmor = computeMitigatedDamage(
     request.baseDamage,
     request.flatAttackerBonus ?? 0,
@@ -292,6 +342,7 @@ export function applyDamageToEnemyUnit(
     request.armorPierce ?? 0,
     request.ignoreArmor ?? false,
   );
+  const armorBlocked = Math.max(0, preArmorDamage - damageAfterArmor);
 
   // 5. Shield Absorption
   const shieldAbsorbed = request.ignoreShield
@@ -327,11 +378,36 @@ export function applyDamageToEnemyUnit(
     ];
   }
 
+  const emittedEvents: CombatState['last_events'] = [
+    ...state.last_events,
+    {
+      type: 'DAMAGE_RESOLVED',
+      targetSide: 'ENEMY',
+      targetInstanceId: target.instance_id,
+      coord: { lane: target.position.lane, row: target.position.row },
+      rawDamage: preArmorDamage,
+      armorBlocked,
+      shieldAbsorbed,
+      hullDamage,
+      isAoe: request.isAoe ?? false,
+    },
+  ];
+  if (targetDestroyed) {
+    emittedEvents.push({
+      type: 'UNIT_DESTROYED',
+      targetSide: 'ENEMY',
+      targetInstanceId: target.instance_id,
+      unitId: target.enemy_id,
+      coord: { lane: target.position.lane, row: target.position.row },
+    });
+  }
+
   return {
     state: {
       ...state,
       enemy_units: nextEnemies,
       enemy_kill_log: nextKillLog,
+      last_events: emittedEvents,
       log: [
         ...state.log,
         `${target.enemy_id} took ${hullDamage} hull dmg (${shieldAbsorbed} shielded).`,
