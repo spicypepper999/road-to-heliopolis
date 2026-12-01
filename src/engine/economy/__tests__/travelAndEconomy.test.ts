@@ -14,6 +14,7 @@ import {
   raidSettlement,
   repairUnitAtSettlement,
   resolveEventChoice,
+  rollEventCardDraft,
   sellCargoEmergency,
   travelAlongEdge,
 } from '../index';
@@ -168,6 +169,25 @@ describe('Events, Bivouac, Combat Salvage & Final Score', () => {
     expect(stripAmbush.granted_mod_id).toBe('mod_reactive_plate');
     expect(stripAmbush.triggered_encounter_id).toBe('enc_s1_scouts');
     expect(stripAmbush.runState.phase).toBe('COMBAT_STATE');
+
+    // Old-World Minefield -> Clear Path grants STANDARD card draft and rolls 3 unique cards
+    const minefield = EVENT_BY_ID.get('evt_minefield')!;
+    const clearPath = resolveEventChoice(
+      run,
+      minefield,
+      'clear_path',
+      createSeededRng(2),
+    );
+    expect(clearPath.grant_card_draft).toBe('STANDARD');
+    expect(clearPath.runState.resources.ammo).toBe(7);
+    expect(clearPath.runState.resources.scrap).toBe(95);
+    const draftIds = rollEventCardDraft(
+      'faction_league',
+      clearPath.grant_card_draft!,
+      createSeededRng(3),
+    );
+    expect(draftIds).toHaveLength(3);
+    expect(new Set(draftIds).size).toBe(3);
   });
 
   it('applies Bivouac rest, repair, upgrade, and card removal actions', () => {

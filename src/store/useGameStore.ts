@@ -23,6 +23,7 @@ import {
   raidSettlement,
   repairUnitAtSettlement,
   resolveEventChoice,
+  rollEventCardDraft,
   sellCargoEmergency,
   travelAlongEdge,
   type BivouacAction,
@@ -843,10 +844,30 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         return;
       }
 
+      let eventRewards: CombatRewardBundle | null = null;
+      if (res.grant_card_draft) {
+        const draftIds = rollEventCardDraft(
+          res.runState.faction_id,
+          res.grant_card_draft,
+          createSeededRng(state.seed + nextRngStep * 93),
+        );
+        eventRewards = {
+          scrap: 0,
+          fuel: 0,
+          supplies: 0,
+          ammo: 0,
+          card_draft_ids: draftIds,
+          relic_id: null,
+          mod_id: null,
+          advances_sector: false,
+        };
+      }
+
       set({
         run: res.runState,
         rngStep: nextRngStep,
         lastEventSummary: res.outcome.description,
+        pendingRewards: eventRewards,
         statusBanner: res.outcome.description,
       });
     } catch (err) {
@@ -855,9 +876,14 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   },
 
   dismissEventSummary: () => {
+    const state = get();
     set({
       activeEventId: null,
       lastEventSummary: null,
+      run:
+        state.pendingRewards && state.run.phase !== 'GAME_OVER'
+          ? { ...state.run, phase: 'POST_NODE_REWARDS' }
+          : state.run,
     });
   },
 

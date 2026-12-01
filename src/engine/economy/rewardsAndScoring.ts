@@ -75,6 +75,29 @@ function rollCardDraft(
 }
 
 /**
+ * Rolls 3 non-duplicate faction cards for event rewards:
+ * - STANDARD: Common / Uncommon / Rare standard draft weights.
+ * - UNCOMMON_OR_RARE: Restricted strictly to UNCOMMON and RARE cards.
+ */
+export function rollEventCardDraft(
+  factionId: RunState['faction_id'],
+  mode: 'STANDARD' | 'UNCOMMON_OR_RARE',
+  rng: Rng,
+): string[] {
+  if (mode === 'STANDARD') {
+    return rollCardDraft(factionId, false, rng);
+  }
+  const pool = CARDS.filter(
+    (c) =>
+      c.faction_id === factionId &&
+      (c.rarity === 'UNCOMMON' || c.rarity === 'RARE'),
+  );
+  return shuffleArray(pool, rng)
+    .slice(0, 3)
+    .map((c) => c.id);
+}
+
+/**
  * Calculates Combat Rewards:
  * - VICTORY_ESCAPED: 0 Scrap, 0 Salvage, 0 Card Draft.
  * - VICTORY_ELIMINATION:

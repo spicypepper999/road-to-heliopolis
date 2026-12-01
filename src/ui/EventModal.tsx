@@ -6,6 +6,7 @@ export function EventModal() {
   const run = useGameStore((s) => s.run);
   const activeEventId = useGameStore((s) => s.activeEventId);
   const lastEventSummary = useGameStore((s) => s.lastEventSummary);
+  const pendingRewards = useGameStore((s) => s.pendingRewards);
   const chooseEventOption = useGameStore((s) => s.chooseEventOption);
   const dismissEventSummary = useGameStore((s) => s.dismissEventSummary);
 
@@ -39,7 +40,7 @@ export function EventModal() {
               onClick={() => dismissEventSummary()}
               className="w-full rounded bg-amber-600 py-2 text-sm font-bold text-stone-950 hover:bg-amber-500 cursor-pointer"
             >
-              Continue on Map
+              {pendingRewards ? 'Proceed to Card Draft' : 'Continue on Map'}
             </button>
           </div>
         ) : (
