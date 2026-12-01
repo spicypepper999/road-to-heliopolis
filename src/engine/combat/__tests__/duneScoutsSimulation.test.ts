@@ -115,6 +115,11 @@ describe('Automated Turn 1 Simulation — Dune Scouts (enc_s1_scouts)', () => {
     expect(
       state.enemy_units.find((e) => e.enemy_id === 'en_raider_mtr')?.current_hull,
     ).toBe(2);
+    expect(
+      state.enemy_units
+        .find((e) => e.enemy_id === 'en_raider_mtr')
+        ?.status_effects.find((s) => s.id === 'SUPPRESSED')?.stacks,
+    ).toBe(1);
 
     // Action 4: Half-Track plays Hull Down (1 CP -> +5 Shield, FORTIFIED 1 turn)
     state = playCard(

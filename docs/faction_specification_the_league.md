@@ -47,7 +47,7 @@
 | `card_lg_riflevolley` | Rifle Volley | 2 | `INFANTRY` | 1 | - | `DIRECT_ADJACENT_LANE` | Deal 4 damage. |
 | `card_lg_suppress` | Suppressive Fire | 1 | `INFANTRY` | 1 | - | `DIRECT_ADJACENT_LANE` | Deal 2 damage. Apply `SUPPRESSED` (1 turn). |
 | `card_lg_barricade` | Barricade | 1 | `INFANTRY` | 1 | - | `SELF` | Gain 5 Shield and `BARRICADE` (3). Deals 3 damage to same/adjacent lane enemies that fire upon this unit this turn. |
-| `card_lg_hemortar` | HE Mortar Shell | 2 | `ARTILLERY` | 1 | 1 Ammo | `INDIRECT_ANY` | Deal 7 damage. |
+| `card_lg_hemortar` | HE Mortar Shell | 2 | `ARTILLERY` | 1 | 1 Ammo | `INDIRECT_ANY` | Deal 7 damage. Apply `SUPPRESSED` (1 turn). |
 | `card_lg_smoke_round` | Smoke Round | 1 | `ARTILLERY` | 1 | - | `TILE_ANY` | Deal 0 damage. Apply `SMOKE` (1 turn) to selected tile. |
 | `card_lg_shift` | Shift Formation | 1 | `UNIVERSAL` | 1 | - | `ALLY_ANY` | Move 1 unit to an adjacent empty tile OR swap 2 adjacent units. |
 | `card_lg_throttle` | Emergency Throttle | 1 | `SUPPLY` | 0 | 1 Fuel | `SELF` | Move Supply Truck 1 tile. Advance `escape_progress` by 1. |

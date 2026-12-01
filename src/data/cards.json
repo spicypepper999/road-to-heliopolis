@@ -93,9 +93,10 @@
     "resource_cost": { "ammo": 1 },
     "targeting": "INDIRECT_ANY",
     "keywords": [],
-    "description": "Deal 7 damage.",
+    "description": "Deal 7 damage. Apply SUPPRESSED (1 turn).",
     "effects": [
-      { "type": "DAMAGE", "value": 7, "damage_type": "EXPLOSIVE" }
+      { "type": "DAMAGE", "value": 7, "damage_type": "EXPLOSIVE" },
+      { "type": "APPLY_STATUS", "status_id": "SUPPRESSED", "duration": 1 }
     ]
   },
   {
