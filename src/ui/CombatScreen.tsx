@@ -6,16 +6,20 @@ import {
   canPlayCard,
   getEnemyUnitAt,
   getPlayerUnitAt,
+  getUnitCrossEffects,
   getValidEnemyTargets,
   hasSmokeOnTile,
   isMovementCard,
   isOrthogonallyAdjacent,
   predictCardTargetDamage,
+  resolveCombatLogEntryMeta,
   resolveDirectSameLaneTarget,
   ROW_FRONT,
   ROW_REAR,
+  STATUS_EFFECT_REGISTRY,
   type CombatEnemyState,
   type CombatUnitState,
+  type UnitCrossEffectLink,
 } from '../engine/combat';
 import { useGameStore } from '../store/useGameStore';
 import type { LaneIndex, RelativeTileCoordinate, RowIndex } from '../types';
@@ -77,6 +81,11 @@ export function CombatScreen() {
   const [hoveredCardInstanceId, setHoveredCardInstanceId] = useState<
     string | null
   >(null);
+  const [hoveredLogIndex, setHoveredLogIndex] = useState<number | null>(null);
+  const [hoveredUnit, setHoveredUnit] = useState<{
+    side: 'PLAYER' | 'ENEMY';
+    instanceId: string;
+  } | null>(null);
 
   const battlefieldRef = useRef<HTMLElement | null>(null);
   const playback = useCombatPlayback();
@@ -175,6 +184,25 @@ export function CombatScreen() {
 
   const isPlayerTileTarget =
     selectedCardDef !== null && selectedCardDef.targeting === 'TILE_ANY';
+
+  const recentLogs = combat.log.slice(-8);
+  const hoveredLogMeta =
+    hoveredLogIndex !== null && recentLogs[hoveredLogIndex] !== undefined
+      ? resolveCombatLogEntryMeta(recentLogs[hoveredLogIndex], combat)
+      : null;
+  const logHighlightedUnitIds = new Set(
+    hoveredLogMeta?.affectedUnits
+      .filter((u) => u.alive)
+      .map((u) => u.instanceId) ?? [],
+  );
+
+  const hoveredUnitLinks = hoveredUnit
+    ? getUnitCrossEffects(combat, hoveredUnit.side, hoveredUnit.instanceId)
+    : [];
+  const crossEffectByInstanceId = new Map<string, UnitCrossEffectLink>();
+  for (const link of hoveredUnitLinks) {
+    crossEffectByInstanceId.set(link.targetInstanceId, link);
+  }
 
   function handleCardClick(cardInstanceId: string) {
     if (!combat || inputLocked) {
@@ -562,34 +590,78 @@ export function CombatScreen() {
                     (isAllySingleTarget && unit !== null) ||
                     (isMoveMode && !activeMover && unit !== null);
 
+                  const isLogHighlighted =
+                    unit !== null && logHighlightedUnitIds.has(unit.instance_id);
+                  const crossEffectLink =
+                    unit !== null
+                      ? crossEffectByInstanceId.get(unit.instance_id) ?? null
+                      : null;
+
                   return (
                     <button
                       key={`${lane}-${row}`}
                       type="button"
                       data-testid={`player-tile-${lane}-${row}`}
+                      onMouseEnter={() => {
+                        if (unit) {
+                          setHoveredUnit({
+                            side: 'PLAYER',
+                            instanceId: unit.instance_id,
+                          });
+                        }
+                      }}
+                      onMouseLeave={() => {
+                        if (unit) {
+                          setHoveredUnit((prev) =>
+                            prev?.instanceId === unit.instance_id ? null : prev,
+                          );
+                        }
+                      }}
                       onClick={() => handlePlayerTileClick(lane, row)}
                       className={`min-h-[118px] rounded-md border p-2 text-left transition ${
-                        isDeploySelected
-                          ? 'border-emerald-400 bg-emerald-950/40 ring-2 ring-emerald-400/80 cursor-pointer'
-                          : isDeployTarget
-                            ? 'border-emerald-500/70 bg-emerald-950/20 hover:border-emerald-400 hover:bg-emerald-950/40 cursor-pointer'
-                            : isDeployClickable
-                              ? 'border-sky-700/80 bg-stone-950/80 hover:border-emerald-400 cursor-pointer'
-                              : isHighlighted
-                                ? 'border-amber-400 bg-amber-950/30 ring-1 ring-amber-400/60 cursor-pointer'
-                                : isActiveCardOwner
-                                  ? 'border-sky-400 bg-sky-950/30 ring-2 ring-sky-400/70'
-                                  : row === ROW_FRONT
-                                    ? 'border-sky-900/70 bg-stone-950/80'
-                                    : 'border-stone-800 bg-stone-950/60'
+                        isLogHighlighted
+                          ? 'border-cyan-400 bg-cyan-950/40 ring-2 ring-cyan-400/80'
+                          : crossEffectLink
+                            ? 'border-teal-400 bg-teal-950/35 ring-2 ring-teal-400/80'
+                            : isDeploySelected
+                              ? 'border-emerald-400 bg-emerald-950/40 ring-2 ring-emerald-400/80 cursor-pointer'
+                              : isDeployTarget
+                                ? 'border-emerald-500/70 bg-emerald-950/20 hover:border-emerald-400 hover:bg-emerald-950/40 cursor-pointer'
+                                : isDeployClickable
+                                  ? 'border-sky-700/80 bg-stone-950/80 hover:border-emerald-400 cursor-pointer'
+                                  : isHighlighted
+                                    ? 'border-amber-400 bg-amber-950/30 ring-1 ring-amber-400/60 cursor-pointer'
+                                    : isActiveCardOwner
+                                      ? 'border-sky-400 bg-sky-950/30 ring-2 ring-sky-400/70'
+                                      : row === ROW_FRONT
+                                        ? 'border-sky-900/70 bg-stone-950/80'
+                                        : 'border-stone-800 bg-stone-950/60'
                       }`}
                     >
-                      <div className="flex items-center justify-between font-mono text-[10px] text-stone-500">
+                      <div className="flex items-center justify-between gap-1 font-mono text-[10px] text-stone-500">
                         <span>
                           {LANE_LABELS[lane]} ·{' '}
                           {row === ROW_FRONT ? 'FRONT ►' : 'REAR'}
                         </span>
-                        {smoked && <StatusBadge statusId="SMOKE" />}
+                        <div className="flex items-center gap-1">
+                          {isLogHighlighted && (
+                            <span
+                              data-testid="log-highlight-badge"
+                              className="rounded bg-cyan-400 px-1 font-bold text-stone-950"
+                            >
+                              LOG
+                            </span>
+                          )}
+                          {crossEffectLink && (
+                            <span
+                              data-testid="aura-highlight-badge"
+                              className="rounded bg-teal-400 px-1 font-bold text-stone-950"
+                            >
+                              {crossEffectLink.label}
+                            </span>
+                          )}
+                          {smoked && <StatusBadge statusId="SMOKE" />}
+                        </div>
                       </div>
 
                       {unit && def ? (
@@ -743,38 +815,84 @@ export function CombatScreen() {
                         )
                       : null;
                   const tooltipAlign = row === ROW_REAR ? 'right' : 'left';
+                  const isLogHighlighted =
+                    enemy !== null && logHighlightedUnitIds.has(enemy.instance_id);
+                  const crossEffectLink =
+                    enemy !== null
+                      ? crossEffectByInstanceId.get(enemy.instance_id) ?? null
+                      : null;
 
                   return (
-                    <button
+                    <div
                       key={`${lane}-${row}`}
-                      type="button"
-                      data-testid={`enemy-tile-${lane}-${row}`}
-                      disabled={
-                        !isTargetable || !isSelectedEnemyTargeting || inputLocked
-                      }
-                      onClick={() => handleEnemyTileClick(lane, row)}
-                      className={`min-h-[118px] rounded-md border p-2 text-left transition ${
-                        isTargetable
-                          ? 'border-amber-400 bg-rose-950/50 ring-2 ring-amber-400/70 hover:bg-rose-900/50 cursor-pointer'
-                          : row === ROW_FRONT
-                            ? 'border-rose-900/70 bg-stone-950/80'
-                            : 'border-stone-800 bg-stone-950/60'
+                      className="flex"
+                      onMouseEnter={() => {
+                        if (enemy) {
+                          setHoveredUnit({
+                            side: 'ENEMY',
+                            instanceId: enemy.instance_id,
+                          });
+                        }
+                      }}
+                      onMouseLeave={() => {
+                        if (enemy) {
+                          setHoveredUnit((prev) =>
+                            prev?.instanceId === enemy.instance_id ? null : prev,
+                          );
+                        }
+                      }}
+                    >
+                      <button
+                        type="button"
+                        data-testid={`enemy-tile-${lane}-${row}`}
+                        disabled={
+                          !isTargetable || !isSelectedEnemyTargeting || inputLocked
+                        }
+                        onClick={() => handleEnemyTileClick(lane, row)}
+                        className={`min-h-[118px] w-full rounded-md border p-2 text-left transition ${
+                        isLogHighlighted
+                          ? 'border-cyan-400 bg-cyan-950/40 ring-2 ring-cyan-400/80'
+                          : crossEffectLink
+                            ? 'border-teal-400 bg-teal-950/35 ring-2 ring-teal-400/80'
+                            : isTargetable
+                              ? 'border-amber-400 bg-rose-950/50 ring-2 ring-amber-400/70 hover:bg-rose-900/50 cursor-pointer'
+                              : row === ROW_FRONT
+                                ? 'border-rose-900/70 bg-stone-950/80'
+                                : 'border-stone-800 bg-stone-950/60'
                       }`}
                     >
-                      <div className="flex items-center justify-between font-mono text-[10px] text-stone-500">
+                      <div className="flex items-center justify-between gap-1 font-mono text-[10px] text-stone-500">
                         <span>
                           {row === ROW_FRONT ? '◄ FRONT' : 'REAR'} ·{' '}
                           {LANE_LABELS[lane]}
                         </span>
-                        {isTargetable && (
-                          <span
-                            data-testid={`target-preview-${lane}-${row}`}
-                            className="rounded bg-amber-500 px-1 font-bold text-stone-950"
-                          >
-                            {isPlayerFlankShot ? 'FLANK' : 'TARGET'}
-                            {previewDmg ? ` ~${previewDmg.totalDamage}` : ''}
-                          </span>
-                        )}
+                        <div className="flex items-center gap-1">
+                          {isLogHighlighted && (
+                            <span
+                              data-testid="log-highlight-badge"
+                              className="rounded bg-cyan-400 px-1 font-bold text-stone-950"
+                            >
+                              LOG
+                            </span>
+                          )}
+                          {crossEffectLink && (
+                            <span
+                              data-testid="aura-highlight-badge"
+                              className="rounded bg-teal-400 px-1 font-bold text-stone-950"
+                            >
+                              {crossEffectLink.label}
+                            </span>
+                          )}
+                          {isTargetable && (
+                            <span
+                              data-testid={`target-preview-${lane}-${row}`}
+                              className="rounded bg-amber-500 px-1 font-bold text-stone-950"
+                            >
+                              {isPlayerFlankShot ? 'FLANK' : 'TARGET'}
+                              {previewDmg ? ` ~${previewDmg.totalDamage}` : ''}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       {enemy && def ? (
@@ -838,7 +956,8 @@ export function CombatScreen() {
                           Empty Tile
                         </div>
                       )}
-                    </button>
+                      </button>
+                    </div>
                   );
                 })}
               </div>
@@ -966,14 +1085,96 @@ export function CombatScreen() {
         )}
       </section>
 
-      {/* Compact Combat Log */}
-      <section className="rounded-lg border border-stone-800 bg-stone-950 p-3">
-        <h4 className="mb-1 font-mono text-[11px] uppercase text-stone-400">
-          Combat Log
-        </h4>
+      {/* Compact Combat Log with Interactive Hover Tooltips */}
+      <section
+        data-testid="combat-log-section"
+        className="relative rounded-lg border border-stone-800 bg-stone-950 p-3"
+      >
+        {hoveredLogMeta && (
+          <div
+            role="tooltip"
+            data-testid="combat-log-tooltip"
+            className="pointer-events-none absolute bottom-full left-3 z-50 mb-2 w-full max-w-lg rounded-md border border-cyan-500/70 bg-stone-950/95 p-2.5 text-xs text-stone-200 shadow-2xl"
+          >
+            <div className="font-mono text-[11px] font-bold text-cyan-300">
+              {hoveredLogMeta.entry}
+            </div>
+            {hoveredLogMeta.cardName && hoveredLogMeta.cardDescription && (
+              <div className="mt-1 rounded border border-amber-800/60 bg-amber-950/30 px-2 py-1 text-[11px] text-amber-200">
+                <strong>{hoveredLogMeta.cardName}:</strong>{' '}
+                {hoveredLogMeta.cardDescription}
+              </div>
+            )}
+            {hoveredLogMeta.affectedUnits.length > 0 ? (
+              <div className="mt-1.5 space-y-1">
+                <div className="font-mono text-[10px] uppercase tracking-wider text-stone-400">
+                  Affected Unit{hoveredLogMeta.affectedUnits.length > 1 ? 's' : ''}
+                </div>
+                {hoveredLogMeta.affectedUnits.map((u) => (
+                  <div
+                    key={u.instanceId}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-stone-800 bg-stone-900/80 px-2 py-1 font-mono text-[10px]"
+                  >
+                    <span
+                      className={
+                        u.side === 'PLAYER'
+                          ? 'font-bold text-sky-300'
+                          : 'font-bold text-rose-300'
+                      }
+                    >
+                      {u.name} (L{u.coord.lane} ·{' '}
+                      {u.coord.row === ROW_FRONT ? 'FRONT' : 'REAR'})
+                    </span>
+                    <span className="text-stone-300">
+                      {u.alive
+                        ? `HEALTH ${u.currentHull}/${u.maxHull} · ARM ${u.armor}${u.shield > 0 ? ` · SHD ${u.shield}` : ''}`
+                        : 'DESTROYED'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="mt-1 font-mono text-[10px] text-stone-400">
+                Battlefield event (no specific unit tile targeted).
+              </div>
+            )}
+            {hoveredLogMeta.mentionedStatuses.length > 0 && (
+              <div className="mt-1.5 space-y-1 border-t border-stone-800 pt-1.5">
+                {hoveredLogMeta.mentionedStatuses.map((statusId) => {
+                  const def = STATUS_EFFECT_REGISTRY[statusId];
+                  return (
+                    <div key={statusId} className="text-[11px] text-stone-300">
+                      <strong className="text-amber-300">{def.name}:</strong>{' '}
+                      {def.description}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="mb-1 flex items-center justify-between">
+          <h4 className="font-mono text-[11px] uppercase text-stone-400">
+            Combat Log
+          </h4>
+          <span className="font-mono text-[10px] text-stone-500">
+            Hover entry to inspect &amp; highlight unit
+          </span>
+        </div>
         <div className="max-h-24 overflow-y-auto space-y-0.5 font-mono text-[11px] text-stone-400">
-          {combat.log.slice(-8).map((entry, idx) => (
-            <div key={idx}>{entry}</div>
+          {recentLogs.map((entry, idx) => (
+            <div
+              key={idx}
+              data-testid={`combat-log-entry-${idx}`}
+              onMouseEnter={() => setHoveredLogIndex(idx)}
+              onMouseLeave={() =>
+                setHoveredLogIndex((prev) => (prev === idx ? null : prev))
+              }
+              className="cursor-help rounded px-1.5 py-0.5 transition hover:bg-stone-900 hover:text-cyan-200"
+            >
+              {entry}
+            </div>
           ))}
         </div>
       </section>

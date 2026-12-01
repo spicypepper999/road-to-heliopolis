@@ -1,6 +1,7 @@
 export * from './types';
 export * from './rng';
 export * from './grid';
+export * from './inspection';
 export * from './statusEffects';
 export * from './passives';
 export * from './damagePipeline';
