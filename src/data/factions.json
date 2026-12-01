@@ -1,0 +1,32 @@
+[
+  {
+    "id": "faction_league",
+    "name": "The League",
+    "theme": "Industrialized, heavily mechanized desert federation relying on overwhelming linear firepower, heavy armor, and rigid logistics.",
+    "thematic_cargo": "Bullion Crates",
+    "max_cp": 3,
+    "passives": [
+      {
+        "id": "PASSIVE_MASSED_FIRE",
+        "name": "Massed Fire",
+        "kind": "STRENGTH",
+        "summary": "Repeated attacks down the same lane in one turn deal escalating bonus damage.",
+        "details": [
+          "Each friendly attack down a lane increments that lane's fire counter for the turn.",
+          "2nd shot down the same lane gains +2 Damage; 3rd shot gains +4 Damage (stacking per additional shot).",
+          "Quad-Flak Truck counts as 2 shots toward Massed Fire."
+        ]
+      },
+      {
+        "id": "PASSIVE_RIGID_DOCTRINE",
+        "name": "Rigid Doctrine",
+        "kind": "WEAKNESS",
+        "summary": "Heavy units cost extra CP to reposition, and crowded formations risk Gridlock.",
+        "details": [
+          "Moving an ARMORED or ARTILLERY unit costs +1 CP unless ignored by a card, Gyro Stabilizer, or an adjacent Command Car.",
+          "If 5 or 6 player grid tiles are occupied at combat start, 1 copy of Gridlock is shuffled into your draw pile."
+        ]
+      }
+    ]
+  }
+]

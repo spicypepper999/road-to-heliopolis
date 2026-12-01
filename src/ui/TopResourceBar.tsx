@@ -2,6 +2,7 @@ import { RELIC_BY_ID } from '../data';
 import { useGameStore } from '../store/useGameStore';
 import { AudioControls } from './AudioControls';
 import type { InspectorTab } from './CaravanDrawer';
+import { FactionBadge } from './FactionBadge';
 
 interface TopResourceBarProps {
   onOpenInspector: (tab: InspectorTab) => void;
@@ -36,6 +37,9 @@ export function TopResourceBar({ onOpenInspector }: TopResourceBarProps) {
               <span className="font-mono text-stone-300">{run.phase}</span>
             </p>
           </div>
+          <FactionBadge
+            onOpenFactionTab={() => onOpenInspector('FACTION')}
+          />
         </div>
 
         <div

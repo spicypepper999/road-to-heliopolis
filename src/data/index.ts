@@ -1,3 +1,4 @@
+import factionsRaw from './factions.json';
 import unitsRaw from './units.json';
 import cardsRaw from './cards.json';
 import enemiesRaw from './enemies.json';
@@ -10,11 +11,13 @@ import type {
   EncounterDefinition,
   EnemyDefinition,
   EventDefinition,
+  FactionDefinition,
   ModDefinition,
   RelicDefinition,
   UnitDefinition,
 } from '../types';
 
+export const FACTIONS = factionsRaw as FactionDefinition[];
 export const UNITS = unitsRaw as UnitDefinition[];
 export const CARDS = cardsRaw as CardDefinition[];
 export const ENEMIES = enemiesRaw as EnemyDefinition[];
@@ -23,6 +26,9 @@ export const EVENTS = eventsRaw as EventDefinition[];
 export const RELICS = relicsRaw as RelicDefinition[];
 export const MODS = modsRaw as ModDefinition[];
 
+export const FACTION_BY_ID = new Map<string, FactionDefinition>(
+  FACTIONS.map((faction) => [faction.id, faction]),
+);
 export const UNIT_BY_ID = new Map<string, UnitDefinition>(
   UNITS.map((unit) => [unit.id, unit]),
 );

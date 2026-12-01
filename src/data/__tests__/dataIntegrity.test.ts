@@ -9,6 +9,8 @@ import {
   ENEMY_BY_ID,
   ENCOUNTER_BY_ID,
   EVENTS,
+  FACTIONS,
+  FACTION_BY_ID,
   MODS,
   MOD_BY_ID,
   RELICS,
@@ -42,6 +44,7 @@ function assertUniqueIds(items: { id: string }[], label: string): void {
 
 describe('JSON Data Catalogs & Schema Integrity', () => {
   it('loads all 7 JSON catalogs with unique IDs and expected entity counts', () => {
+    assertUniqueIds(FACTIONS, 'faction');
     assertUniqueIds(UNITS, 'unit');
     assertUniqueIds(CARDS, 'card');
     assertUniqueIds(ENEMIES, 'enemy');
@@ -219,6 +222,12 @@ describe('JSON Data Catalogs & Schema Integrity', () => {
         expect(VALID_UNIT_TAGS.has(tag), `Invalid allowed_tag ${tag} on mod ${mod.id}`).toBe(true);
       }
     }
+    expect(FACTION_BY_ID.has('faction_league')).toBe(true);
+    const league = FACTION_BY_ID.get('faction_league')!;
+    expect(league.passives.map((p) => p.id)).toEqual([
+      'PASSIVE_MASSED_FIRE',
+      'PASSIVE_RIGID_DOCTRINE',
+    ]);
     expect(RELIC_BY_ID.has('relic_league_standard')).toBe(true);
     expect(RELIC_BY_ID.get('relic_league_standard')?.is_starter).toBe(true);
   });

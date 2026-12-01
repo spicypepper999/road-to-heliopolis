@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
-import { CARD_BY_ID, MOD_BY_ID, RELIC_BY_ID, UNIT_BY_ID } from '../data';
+import {
+  CARD_BY_ID,
+  FACTION_BY_ID,
+  MOD_BY_ID,
+  RELIC_BY_ID,
+  UNIT_BY_ID,
+} from '../data';
 import { useGameStore } from '../store/useGameStore';
 import type { CardInstance } from '../types';
 import {
@@ -9,7 +15,7 @@ import {
 } from './CardDescription';
 import { StatusBadge } from './StatusBadge';
 
-export type InspectorTab = 'UNITS' | 'DECK' | 'RELICS';
+export type InspectorTab = 'UNITS' | 'DECK' | 'RELICS' | 'FACTION';
 type DeckFilter = 'ALL' | 'DRAW' | 'HAND' | 'DISCARD' | 'EXHAUST';
 
 interface CaravanDrawerProps {
@@ -128,6 +134,18 @@ export function CaravanDrawer({
               }`}
             >
               Relics ({run.relics.length})
+            </button>
+            <button
+              type="button"
+              data-testid="drawer-tab-faction"
+              onClick={() => onChangeTab('FACTION')}
+              className={`rounded px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition cursor-pointer ${
+                activeTab === 'FACTION'
+                  ? 'bg-amber-600 text-stone-950'
+                  : 'border border-stone-700 bg-stone-900 text-stone-300 hover:border-amber-600'
+              }`}
+            >
+              Faction
             </button>
           </div>
 
@@ -387,7 +405,7 @@ export function CaravanDrawer({
                 </div>
               )}
             </>
-          ) : (
+          ) : activeTab === 'RELICS' ? (
             <>
               <div className="flex items-center justify-between text-xs text-stone-400">
                 <span>Equipped Caravan Relics</span>
@@ -431,6 +449,127 @@ export function CaravanDrawer({
                 </div>
               )}
             </>
+          ) : (
+            (() => {
+              const faction = FACTION_BY_ID.get(run.faction_id);
+              const aliveUnitsWithPassives = displayUnits
+                .filter((u) => u.current_hull > 0)
+                .map((u) => ({ unit: u, def: UNIT_BY_ID.get(u.unit_id) }))
+                .filter((item) => Boolean(item.def?.passive_description));
+
+              return (
+                <div className="space-y-4" data-testid="faction-drawer-panel">
+                  {faction && (
+                    <div className="rounded-lg border border-amber-800/60 bg-stone-900/80 p-3 space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-sm font-bold text-amber-300">
+                          ⚑ {faction.name}
+                        </h3>
+                        <span className="font-mono text-[10px] text-stone-400">
+                          Cargo: {faction.thematic_cargo} · Base CP:{' '}
+                          {faction.max_cp}
+                        </span>
+                      </div>
+                      <p className="text-xs text-stone-300">{faction.theme}</p>
+                    </div>
+                  )}
+
+                  {faction && (
+                    <div className="space-y-2">
+                      <h4 className="font-mono text-[11px] font-bold uppercase tracking-wider text-stone-400">
+                        Faction Passives &amp; Doctrine
+                      </h4>
+                      {faction.passives.map((passive) => (
+                        <div
+                          key={passive.id}
+                          data-testid={`faction-passive-${passive.id}`}
+                          className={`rounded-lg border p-3 space-y-1.5 ${
+                            passive.kind === 'STRENGTH'
+                              ? 'border-emerald-800/70 bg-emerald-950/25'
+                              : 'border-rose-800/70 bg-rose-950/25'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-bold text-stone-100">
+                              {passive.name}
+                            </span>
+                            <span
+                              className={`rounded px-2 py-0.5 font-mono text-[10px] font-bold ${
+                                passive.kind === 'STRENGTH'
+                                  ? 'bg-emerald-900/80 text-emerald-200'
+                                  : 'bg-rose-900/80 text-rose-200'
+                              }`}
+                            >
+                              {passive.kind}
+                            </span>
+                          </div>
+                          <p className="text-xs text-stone-300">
+                            {passive.summary}
+                          </p>
+                          <ul className="list-disc space-y-1 pl-4 text-xs text-stone-300">
+                            {passive.details.map((line, i) => (
+                              <li key={i}>{line}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {inCombat &&
+                    combat &&
+                    (combat.active_powers.length > 0 ||
+                      combat.next_artillery_discount) && (
+                      <div className="space-y-2">
+                        <h4 className="font-mono text-[11px] font-bold uppercase tracking-wider text-amber-400">
+                          Active Combat Buffs
+                        </h4>
+                        {combat.next_artillery_discount && (
+                          <div className="rounded border border-orange-700/60 bg-orange-950/30 p-2.5 text-xs text-orange-200">
+                            <strong>Forward Observer:</strong> Next ARTILLERY
+                            card played costs -{combat.next_artillery_discount.cp}{' '}
+                            CP and -{combat.next_artillery_discount.ammo} Ammo.
+                          </div>
+                        )}
+                        {combat.active_powers.map((powerId) => {
+                          const card = CARD_BY_ID.get(powerId);
+                          return (
+                            <div
+                              key={powerId}
+                              className="rounded border border-amber-700/60 bg-amber-950/30 p-2.5 text-xs text-amber-200"
+                            >
+                              <strong>{card?.name ?? powerId}:</strong>{' '}
+                              {card?.description}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                  <div className="space-y-2">
+                    <h4 className="font-mono text-[11px] font-bold uppercase tracking-wider text-stone-400">
+                      Active Caravan Unit Passives (
+                      {aliveUnitsWithPassives.length})
+                    </h4>
+                    <div className="space-y-1.5">
+                      {aliveUnitsWithPassives.map(({ unit, def }) => (
+                        <div
+                          key={unit.instance_id}
+                          className="rounded border border-stone-800 bg-stone-900/70 p-2.5 text-xs"
+                        >
+                          <span className="font-bold text-stone-100">
+                            {def?.name}:
+                          </span>{' '}
+                          <span className="text-stone-300">
+                            {def?.passive_description}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()
           )}
         </div>
       </aside>

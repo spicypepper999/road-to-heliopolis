@@ -1,4 +1,5 @@
 export * from './common';
+export * from './faction';
 export * from './statusEffect';
 export * from './unit';
 export * from './card';
