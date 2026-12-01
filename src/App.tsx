@@ -1,6 +1,4 @@
-import { useEffect, useState } from 'react';
-import { soundManager } from './audio/soundManager';
-import { ENCOUNTER_BY_ID } from './data';
+import { useState } from 'react';
 import { useGameStore } from './store/useGameStore';
 import { BivouacModal } from './ui/BivouacModal';
 import { CaravanDrawer, type InspectorTab } from './ui/CaravanDrawer';
@@ -16,17 +14,6 @@ export function App() {
   const phase = useGameStore((s) => s.run.phase);
   const combat = useGameStore((s) => s.combat);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab | null>(null);
-
-  useEffect(() => {
-    if (phase === 'COMBAT_STATE' && combat) {
-      const encounter = ENCOUNTER_BY_ID.get(combat.encounter_id);
-      soundManager.setMusicStem(
-        encounter?.node_type === 'NODE_BOSS' ? 'boss' : 'combat',
-      );
-    } else {
-      soundManager.setMusicStem('map');
-    }
-  }, [phase, combat]);
 
   return (
     <div className="min-h-screen bg-stone-950 text-stone-100">
