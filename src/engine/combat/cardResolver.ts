@@ -243,36 +243,72 @@ export function validatePlayCard(
         : sourceUnit) ?? null;
 
     if (!primaryMover) {
-      return { valid: false, reason: 'Movement card requires a valid unit to move.' };
-    }
-    const moveCheck = canUnitMove(state, primaryMover);
-    if (!moveCheck.allowed) {
-      return { valid: false, reason: moveCheck.reason };
-    }
-    movingUnits.push(primaryMover);
-
-    if (options.destinationTile) {
-      const occupant = getPlayerUnitAt(
-        state,
-        options.destinationTile.lane,
-        options.destinationTile.row,
-      );
-      const allowsSwap = card.effects.some((e) => e.type === 'SWAP');
-      if (!isOrthogonallyAdjacent(primaryMover.position, options.destinationTile)) {
+      // For UNIVERSAL movement cards (e.g., Shift Formation) evaluated in hand before a unit is selected,
+      // allow selecting the card as long as at least one alive unit can legally move/swap and is affordable.
+      if (card.unit_tag === 'UNIVERSAL' && !options.targetUnitId) {
+        const movableUnits = getAlivePlayerUnits(state).filter(
+          (u) => canUnitMove(state, u).allowed,
+        );
+        if (movableUnits.length === 0) {
+          return {
+            valid: false,
+            reason: 'No alive unit can move.',
+          };
+        }
+        const affordableUnit = movableUnits.find((u) => {
+          const uCosts = getEffectiveCosts(state, card, null, [u]);
+          return (
+            state.cp >= uCosts.cp &&
+            getTotalAvailableAmmo(state) >= uCosts.ammo &&
+            state.resources.fuel >= uCosts.fuel &&
+            state.resources.supplies >= uCosts.supplies
+          );
+        });
+        if (!affordableUnit) {
+          return {
+            valid: false,
+            reason: 'Insufficient CP or resources to move any unit.',
+          };
+        }
+        movingUnits.push(affordableUnit);
+      } else {
         return {
           valid: false,
-          reason: 'Destination tile must be orthogonally adjacent.',
+          reason: 'Movement card requires a valid unit to move.',
         };
       }
-      if (occupant) {
-        if (!allowsSwap) {
-          return { valid: false, reason: 'Destination tile is occupied.' };
+    } else {
+      const moveCheck = canUnitMove(state, primaryMover);
+      if (!moveCheck.allowed) {
+        return { valid: false, reason: moveCheck.reason };
+      }
+      movingUnits.push(primaryMover);
+
+      if (options.destinationTile) {
+        const occupant = getPlayerUnitAt(
+          state,
+          options.destinationTile.lane,
+          options.destinationTile.row,
+        );
+        const allowsSwap = card.effects.some((e) => e.type === 'SWAP');
+        if (
+          !isOrthogonallyAdjacent(primaryMover.position, options.destinationTile)
+        ) {
+          return {
+            valid: false,
+            reason: 'Destination tile must be orthogonally adjacent.',
+          };
         }
-        const swapCheck = canUnitMove(state, occupant);
-        if (!swapCheck.allowed) {
-          return { valid: false, reason: swapCheck.reason };
+        if (occupant) {
+          if (!allowsSwap) {
+            return { valid: false, reason: 'Destination tile is occupied.' };
+          }
+          const swapCheck = canUnitMove(state, occupant);
+          if (!swapCheck.allowed) {
+            return { valid: false, reason: swapCheck.reason };
+          }
+          movingUnits.push(occupant);
         }
-        movingUnits.push(occupant);
       }
     }
   }

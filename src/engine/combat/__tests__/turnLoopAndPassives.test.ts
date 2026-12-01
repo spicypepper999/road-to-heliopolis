@@ -141,6 +141,9 @@ describe('Turn Loop, CP/Resources, Dead Weight, Escape Track, Status Decay & Lea
       (u) => u.unit_id === 'unit_lg_halftrack',
     )!;
 
+    // Shift Formation is selectable in hand without a pre-selected unit (UNIVERSAL movement card)
+    expect(canPlayCard(state, 'shift_1').valid).toBe(true);
+
     // Shift Formation normally costs 1 CP, but moving ARMORED Half-Track incurs +1 CP Rigid Doctrine => 2 CP
     const shiftCheck = canPlayCard(state, 'shift_1', {
       targetUnitId: halftrack.instance_id,
