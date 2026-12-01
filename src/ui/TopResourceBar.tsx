@@ -1,6 +1,11 @@
 import { useGameStore } from '../store/useGameStore';
+import type { InspectorTab } from './CaravanDrawer';
 
-export function TopResourceBar() {
+interface TopResourceBarProps {
+  onOpenInspector: (tab: InspectorTab) => void;
+}
+
+export function TopResourceBar({ onOpenInspector }: TopResourceBarProps) {
   const run = useGameStore((s) => s.run);
   const combat = useGameStore((s) => s.combat);
   const sectorMap = useGameStore((s) => s.sectorMap);
@@ -11,6 +16,10 @@ export function TopResourceBar() {
     run.phase === 'COMBAT_STATE' && combat ? combat.resources : run.resources;
   const { scrap, fuel, supplies, ammo, cargo, max_cargo, bounty } =
     activeResources;
+
+  const activeUnits =
+    run.phase === 'COMBAT_STATE' && combat ? combat.player_units : run.roster;
+  const aliveUnitCount = activeUnits.filter((u) => u.current_hull > 0).length;
 
   return (
     <header className="sticky top-0 z-30 border-b border-amber-900/50 bg-stone-950/95 backdrop-blur">
@@ -73,14 +82,26 @@ export function TopResourceBar() {
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="hidden text-xs text-stone-400 sm:inline">
-            Deck: {run.deck.length} · Units:{' '}
-            {run.roster.filter((u) => u.current_hull > 0).length}/6
-          </span>
+          <button
+            type="button"
+            data-testid="open-units-btn"
+            onClick={() => onOpenInspector('UNITS')}
+            className="rounded border border-sky-700/70 bg-sky-950/40 px-2.5 py-1 text-xs font-semibold text-sky-200 transition hover:border-sky-400 hover:bg-sky-900/50 cursor-pointer"
+          >
+            Units ({aliveUnitCount}/6)
+          </button>
+          <button
+            type="button"
+            data-testid="open-deck-btn"
+            onClick={() => onOpenInspector('DECK')}
+            className="rounded border border-amber-700/70 bg-amber-950/40 px-2.5 py-1 text-xs font-semibold text-amber-200 transition hover:border-amber-400 hover:bg-amber-900/50 cursor-pointer"
+          >
+            Deck ({run.deck.length})
+          </button>
           <button
             type="button"
             onClick={() => resetRun()}
-            className="rounded border border-stone-700 bg-stone-900 px-2.5 py-1 text-xs font-medium text-stone-200 hover:border-amber-600 hover:text-amber-300"
+            className="rounded border border-stone-700 bg-stone-900 px-2.5 py-1 text-xs font-medium text-stone-200 hover:border-amber-600 hover:text-amber-300 cursor-pointer"
           >
             New Run
           </button>

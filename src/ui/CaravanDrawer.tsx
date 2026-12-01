@@ -1,0 +1,366 @@
+import { useEffect, useState } from 'react';
+import { CARD_BY_ID, MOD_BY_ID, UNIT_BY_ID } from '../data';
+import { useGameStore } from '../store/useGameStore';
+import type { CardInstance } from '../types';
+
+export type InspectorTab = 'UNITS' | 'DECK';
+type DeckFilter = 'ALL' | 'DRAW' | 'HAND' | 'DISCARD' | 'EXHAUST';
+
+interface CaravanDrawerProps {
+  activeTab: InspectorTab | null;
+  onChangeTab: (tab: InspectorTab) => void;
+  onClose: () => void;
+}
+
+export function CaravanDrawer({
+  activeTab,
+  onChangeTab,
+  onClose,
+}: CaravanDrawerProps) {
+  const run = useGameStore((s) => s.run);
+  const combat = useGameStore((s) => s.combat);
+  const [deckFilter, setDeckFilter] = useState<DeckFilter>('ALL');
+
+  const inCombat = run.phase === 'COMBAT_STATE' && combat !== null;
+
+  useEffect(() => {
+    if (!activeTab) {
+      return;
+    }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activeTab, onClose]);
+
+  useEffect(() => {
+    if (!inCombat && deckFilter !== 'ALL') {
+      setDeckFilter('ALL');
+    }
+  }, [inCombat, deckFilter]);
+
+  if (!activeTab) {
+    return null;
+  }
+
+  const displayUnits = inCombat && combat ? combat.player_units : run.roster;
+
+  function getFilteredCards(): { label: string; cards: CardInstance[] } {
+    if (!inCombat || !combat || deckFilter === 'ALL') {
+      return { label: 'Master Deck', cards: run.deck };
+    }
+    switch (deckFilter) {
+      case 'DRAW': {
+        // Sort alphabetically so exact shuffle order is not leaked
+        const sorted = [...combat.draw_pile].sort((a, b) =>
+          a.card_id.localeCompare(b.card_id),
+        );
+        return { label: 'Draw Pile (Unordered)', cards: sorted };
+      }
+      case 'HAND':
+        return { label: 'Current Hand', cards: combat.hand };
+      case 'DISCARD':
+        return { label: 'Discard Pile', cards: combat.discard_pile };
+      case 'EXHAUST':
+        return { label: 'Exhaust Pile', cards: combat.exhaust_pile };
+    }
+  }
+
+  const { label: deckSectionLabel, cards: visibleCards } = getFilteredCards();
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-black/75 backdrop-blur-[1px]"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Caravan Units and Deck Inspector"
+    >
+      <aside
+        data-testid="caravan-drawer"
+        onClick={(e) => e.stopPropagation()}
+        className="flex h-full w-full max-w-xl flex-col border-l border-amber-800/60 bg-stone-950 shadow-2xl"
+      >
+        {/* Header & Tabs */}
+        <header className="flex items-center justify-between border-b border-stone-800 px-4 py-3">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              data-testid="drawer-tab-units"
+              onClick={() => onChangeTab('UNITS')}
+              className={`rounded px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition cursor-pointer ${
+                activeTab === 'UNITS'
+                  ? 'bg-amber-600 text-stone-950'
+                  : 'border border-stone-700 bg-stone-900 text-stone-300 hover:border-amber-600'
+              }`}
+            >
+              Units ({displayUnits.filter((u) => u.current_hull > 0).length}/6)
+            </button>
+            <button
+              type="button"
+              data-testid="drawer-tab-deck"
+              onClick={() => onChangeTab('DECK')}
+              className={`rounded px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition cursor-pointer ${
+                activeTab === 'DECK'
+                  ? 'bg-amber-600 text-stone-950'
+                  : 'border border-stone-700 bg-stone-900 text-stone-300 hover:border-amber-600'
+              }`}
+            >
+              Deck ({run.deck.length})
+            </button>
+          </div>
+
+          <button
+            type="button"
+            data-testid="drawer-close-btn"
+            onClick={onClose}
+            className="rounded border border-stone-700 bg-stone-900 px-2.5 py-1 text-xs font-semibold text-stone-300 hover:border-amber-500 hover:text-amber-300 cursor-pointer"
+          >
+            Close (Esc)
+          </button>
+        </header>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto p-4 space-y-3">
+          {activeTab === 'UNITS' ? (
+            <>
+              <div className="flex items-center justify-between text-xs text-stone-400">
+                <span>
+                  {inCombat
+                    ? 'Live Combat Caravan Roster'
+                    : 'Persistent Caravan Roster'}
+                </span>
+                <span className="font-mono">
+                  Cargo: {run.resources.cargo}/{run.resources.max_cargo}
+                </span>
+              </div>
+
+              <div className="space-y-2.5">
+                {displayUnits.map((unit) => {
+                  const def = UNIT_BY_ID.get(unit.unit_id);
+                  const mod = unit.mod_id ? MOD_BY_ID.get(unit.mod_id) : null;
+                  const pct =
+                    unit.max_hull > 0
+                      ? Math.max(
+                          0,
+                          Math.min(100, (unit.current_hull / unit.max_hull) * 100),
+                        )
+                      : 0;
+                  const isDestroyed = unit.current_hull <= 0;
+
+                  return (
+                    <div
+                      key={unit.instance_id}
+                      className={`rounded-lg border p-3 space-y-2 ${
+                        isDestroyed
+                          ? 'border-red-900/50 bg-stone-950/50 opacity-55'
+                          : 'border-stone-800 bg-stone-900/80'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="text-sm font-bold text-stone-100">
+                            {def?.name ?? unit.unit_id}
+                            {isDestroyed && (
+                              <span className="ml-2 rounded bg-red-950 px-1.5 py-0.5 font-mono text-[10px] text-red-300">
+                                DESTROYED
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap gap-1 font-mono text-[10px]">
+                            {def?.tags.map((tag) => (
+                              <span
+                                key={tag}
+                                className="rounded bg-stone-800 px-1.5 py-0.5 text-stone-300"
+                              >
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                        <span className="rounded border border-stone-700 bg-stone-950 px-2 py-0.5 font-mono text-[10px] text-sky-300">
+                          L{unit.position.lane} ·{' '}
+                          {unit.position.row === 0 ? 'FRONT' : 'REAR'}
+                        </span>
+                      </div>
+
+                      {/* Hull bar */}
+                      <div className="space-y-0.5">
+                        <div className="flex justify-between font-mono text-[11px] text-stone-300">
+                          <span>HULL</span>
+                          <span>
+                            {unit.current_hull}/{unit.max_hull}
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded bg-stone-800">
+                          <div
+                            className={`h-full ${
+                              pct < 50 ? 'bg-red-500' : 'bg-emerald-500'
+                            }`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Stats row */}
+                      <div className="flex flex-wrap gap-1.5 font-mono text-[10px]">
+                        <span className="rounded bg-stone-800 px-1.5 py-0.5 text-stone-200">
+                          ARM {unit.armor}
+                        </span>
+                        {inCombat && (
+                          <span className="rounded bg-sky-900/70 px-1.5 py-0.5 text-sky-200">
+                            SHD {unit.shield}
+                          </span>
+                        )}
+                        {def && (
+                          <span className="rounded bg-stone-950 px-1.5 py-0.5 text-stone-400">
+                            Upkeep: {def.fuel_upkeep} Fuel / {def.supply_upkeep}{' '}
+                            Sup
+                          </span>
+                        )}
+                        {def?.targeting && (
+                          <span className="rounded bg-stone-950 px-1.5 py-0.5 text-amber-300">
+                            {def.targeting}
+                          </span>
+                        )}
+                        {unit.cargo_assigned > 0 && (
+                          <span className="rounded bg-amber-900/60 px-1.5 py-0.5 text-amber-200">
+                            CARGO {unit.cargo_assigned}
+                          </span>
+                        )}
+                      </div>
+
+                      {mod && (
+                        <div className="rounded border border-amber-800/50 bg-amber-950/30 px-2 py-1 text-[11px] text-amber-200">
+                          <strong>Mod: {mod.name}</strong> — {mod.description}
+                        </div>
+                      )}
+
+                      {def?.passive_description && (
+                        <p className="text-xs text-stone-400">
+                          <span className="font-semibold text-stone-300">
+                            Passive:
+                          </span>{' '}
+                          {def.passive_description}
+                        </p>
+                      )}
+
+                      {unit.status_effects.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {unit.status_effects.map((st) => (
+                            <span
+                              key={st.id}
+                              className="rounded bg-purple-950 px-1.5 py-0.5 font-mono text-[10px] text-purple-200"
+                            >
+                              {st.id} ({st.stacks})
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <>
+              {/* Combat pile sub-filters when in combat */}
+              {inCombat && combat && (
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      ['ALL', `Master (${run.deck.length})`],
+                      ['DRAW', `Draw (${combat.draw_pile.length})`],
+                      ['HAND', `Hand (${combat.hand.length})`],
+                      ['DISCARD', `Discard (${combat.discard_pile.length})`],
+                      ['EXHAUST', `Exhaust (${combat.exhaust_pile.length})`],
+                    ] as Array<[DeckFilter, string]>
+                  ).map(([filterKey, label]) => (
+                    <button
+                      key={filterKey}
+                      type="button"
+                      data-testid={`deck-filter-${filterKey}`}
+                      onClick={() => setDeckFilter(filterKey)}
+                      className={`rounded px-2 py-1 font-mono text-[11px] transition cursor-pointer ${
+                        deckFilter === filterKey
+                          ? 'bg-amber-500 font-bold text-stone-950'
+                          : 'border border-stone-700 bg-stone-900 text-stone-300 hover:border-amber-600'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex items-center justify-between text-xs text-stone-400">
+                <span>{deckSectionLabel}</span>
+                <span className="font-mono">{visibleCards.length} cards</span>
+              </div>
+
+              {visibleCards.length === 0 ? (
+                <div className="rounded border border-stone-800 bg-stone-900/50 p-6 text-center text-xs text-stone-500">
+                  No cards in this pile.
+                </div>
+              ) : (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {visibleCards.map((cardInst) => {
+                    const def = CARD_BY_ID.get(cardInst.card_id);
+                    if (!def) {
+                      return null;
+                    }
+                    return (
+                      <div
+                        key={cardInst.instance_id}
+                        className="rounded-lg border border-stone-800 bg-stone-900/80 p-2.5 space-y-1.5"
+                      >
+                        <div className="flex items-start justify-between gap-1">
+                          <span className="text-xs font-bold text-stone-100">
+                            {def.name}
+                            {cardInst.upgraded && (
+                              <span className="ml-1 text-emerald-400">+</span>
+                            )}
+                          </span>
+                          <span className="shrink-0 rounded bg-amber-600/30 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-200">
+                            {def.cp_cost === null ? '—' : `${def.cp_cost} CP`}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-1 font-mono text-[10px]">
+                          <span className="rounded bg-stone-800 px-1 text-stone-300">
+                            {def.unit_tag}
+                          </span>
+                          <span className="rounded bg-stone-950 px-1 text-stone-400">
+                            {def.rarity}
+                          </span>
+                          {def.resource_cost.ammo && (
+                            <span className="rounded bg-sky-950 px-1 text-sky-300">
+                              {def.resource_cost.ammo} Ammo
+                            </span>
+                          )}
+                          {def.resource_cost.fuel && (
+                            <span className="rounded bg-orange-950 px-1 text-orange-300">
+                              {def.resource_cost.fuel} Fuel
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] leading-snug text-stone-300">
+                          {def.description}
+                        </p>
+                        <div className="border-t border-stone-800 pt-1 font-mono text-[10px] text-stone-500">
+                          {def.targeting ?? 'UNPLAYABLE'}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </aside>
+    </div>
+  );
+}
