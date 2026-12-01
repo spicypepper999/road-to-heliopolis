@@ -1,14 +1,44 @@
-import { CARDS, MODS, RELICS } from '../../data';
+import { CARDS, MODS, RELICS, UNIT_BY_ID } from '../../data';
 import type {
   EncounterDefinition,
   RunState,
   TerrainType,
+  UnitInstance,
 } from '../../types';
 import type { EnemyKillRecord } from '../combat/types';
 import { pickWeighted, shuffleArray, type Rng } from '../combat/rng';
 import { TERRAIN_CONFIGS } from '../map/types';
 
 export const CARD_DRAFT_SKIP_SCRAP = 10;
+export const INFANTRY_POST_COMBAT_HEAL_RATIO = 0.2;
+
+/**
+ * Applies post-encounter unit passives to surviving roster units:
+ * - INFANTRY units heal 20% of their max Hull (rounded up, capped at max_hull) after every encounter.
+ */
+export function applyPostCombatUnitPassives(
+  roster: readonly UnitInstance[],
+): UnitInstance[] {
+  return roster.map((unit) => {
+    if (unit.current_hull <= 0) {
+      return unit;
+    }
+    const def = UNIT_BY_ID.get(unit.unit_id);
+    if (!def) {
+      return unit;
+    }
+    if (def.tags.includes('INFANTRY')) {
+      const healAmount = Math.ceil(
+        unit.max_hull * INFANTRY_POST_COMBAT_HEAL_RATIO,
+      );
+      return {
+        ...unit,
+        current_hull: Math.min(unit.max_hull, unit.current_hull + healAmount),
+      };
+    }
+    return unit;
+  });
+}
 
 export interface CombatRewardBundle {
   scrap: number;

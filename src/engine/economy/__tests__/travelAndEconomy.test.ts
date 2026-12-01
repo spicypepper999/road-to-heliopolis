@@ -6,6 +6,7 @@ import type { MapEdge } from '../../map/types';
 import {
   applyBivouacAction,
   applyCombatRewards,
+  applyPostCombatUnitPassives,
   buySettlementSupply,
   calculateCombatRewards,
   calculateFinalScore,
@@ -294,5 +295,45 @@ describe('Events, Bivouac, Combat Salvage & Final Score', () => {
       difficulty_multiplier: 1,
     });
     expect(defeatScore).toBe(2995);
+  });
+
+  it('heals alive INFANTRY units by 20% max Hull after every encounter (and does not heal vehicles or dead units)', () => {
+    const run = createInitialLeagueRunState();
+    // Damage Rifles (INFANTRY, 14 max -> 5 HP), Half-Track (VEHICLE, 26 max -> 15 HP), Mortar (ARTILLERY/CREW, 10 max -> 4 HP)
+    const damagedRoster = run.roster.map((u) => {
+      if (u.unit_id === 'unit_lg_rifles') {
+        return { ...u, current_hull: 5 };
+      }
+      if (u.unit_id === 'unit_lg_halftrack') {
+        return { ...u, current_hull: 15 };
+      }
+      if (u.unit_id === 'unit_lg_mortar') {
+        return { ...u, current_hull: 4 };
+      }
+      return u;
+    });
+
+    const healed = applyPostCombatUnitPassives(damagedRoster);
+    // Rifles heal ceil(14 * 0.2) = 3 HP: 5 -> 8
+    expect(
+      healed.find((u) => u.unit_id === 'unit_lg_rifles')?.current_hull,
+    ).toBe(8);
+    // Half-Track (VEHICLE) and Mortar (ARTILLERY, non-INFANTRY) do not receive Infantry heal
+    expect(
+      healed.find((u) => u.unit_id === 'unit_lg_halftrack')?.current_hull,
+    ).toBe(15);
+    expect(
+      healed.find((u) => u.unit_id === 'unit_lg_mortar')?.current_hull,
+    ).toBe(4);
+
+    // Dead Infantry (0 HP) stays 0 HP
+    const deadInfantry = damagedRoster.map((u) =>
+      u.unit_id === 'unit_lg_rifles' ? { ...u, current_hull: 0 } : u,
+    );
+    expect(
+      applyPostCombatUnitPassives(deadInfantry).find(
+        (u) => u.unit_id === 'unit_lg_rifles',
+      )?.current_hull,
+    ).toBe(0);
   });
 });

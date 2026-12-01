@@ -1,54 +1,33 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { useEffect, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { soundManager } from '../audio/soundManager';
-import { CARD_BY_ID, ENCOUNTER_BY_ID, ENEMY_BY_ID, UNIT_BY_ID } from '../data';
+import { CARD_BY_ID, ENCOUNTER_BY_ID, UNIT_BY_ID } from '../data';
 import {
   canPlayCard,
-  getEnemyUnitAt,
   getPlayerUnitAt,
   getValidEnemyTargets,
-  hasSmokeOnTile,
   isMovementCard,
   isOrthogonallyAdjacent,
   predictCardTargetDamage,
   resolveDirectSameLaneTarget,
-  ROW_FRONT,
-  ROW_REAR,
-  type CombatEnemyState,
   type CombatUnitState,
+  type PredictedDamage,
 } from '../engine/combat';
+import type { StageInteractionState } from '../renderer';
 import { useGameStore } from '../store/useGameStore';
 import type { LaneIndex, RelativeTileCoordinate, RowIndex } from '../types';
-import { CombatVfxOverlay } from './CombatVfxOverlay';
+import { BattlefieldCanvas } from './BattlefieldCanvas';
 import type { PlaybackSpeed } from './playback/types';
-import { useCombatPlayback } from './playback/useCombatPlayback';
-import { StatusBadge } from './StatusBadge';
-import { UnitSprite } from './UnitSprite';
 
-const LANES: readonly LaneIndex[] = [0, 1, 2];
-const LANE_LABELS = ['Left (L0)', 'Center (L1)', 'Right (L2)'];
 const PLAYBACK_SPEEDS: readonly PlaybackSpeed[] = ['1x', '2x', 'INSTANT'];
+const SPEED_STORAGE_KEY = 'rth_playback_speed_v1';
 
-function HullBar({ current, max }: { current: number; max: number }) {
-  const pct = max > 0 ? Math.max(0, Math.min(100, (current / max) * 100)) : 0;
-  return (
-    <div className="space-y-0.5">
-      <div className="flex justify-between font-mono text-[10px] text-stone-300">
-        <span>HULL</span>
-        <span>
-          {current}/{max}
-        </span>
-      </div>
-      <div className="h-1.5 w-full overflow-hidden rounded bg-stone-800">
-        <div
-          className={`h-full transition-all duration-300 ${
-            pct < 50 ? 'bg-red-500' : 'bg-emerald-500'
-          }`}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-    </div>
-  );
+function loadInitialSpeed(): PlaybackSpeed {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return '1x';
+  }
+  const saved = window.localStorage.getItem(SPEED_STORAGE_KEY);
+  return saved === '1x' || saved === '2x' || saved === 'INSTANT' ? saved : '1x';
 }
 
 export function CombatScreen() {
@@ -72,55 +51,61 @@ export function CombatScreen() {
   const [hoveredCardInstanceId, setHoveredCardInstanceId] = useState<
     string | null
   >(null);
+  const [playbackSpeed, setPlaybackSpeedState] =
+    useState<PlaybackSpeed>(loadInitialSpeed);
+  const [isPlayingVfx, setIsPlayingVfx] = useState(false);
 
-  const battlefieldRef = useRef<HTMLElement | null>(null);
-  const playback = useCombatPlayback();
-
-  useEffect(() => {
-    if (combat && combatEventBatchId > 0 && combat.last_events.length > 0) {
-      playback.enqueueEvents(combat.last_events, combatEventBatchId);
+  function setPlaybackSpeed(next: PlaybackSpeed) {
+    setPlaybackSpeedState(next);
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        window.localStorage.setItem(SPEED_STORAGE_KEY, next);
+      } catch {
+        // ignore storage errors
+      }
     }
-  }, [combat, combatEventBatchId, playback]);
-
-  if (!combat) {
-    return null;
   }
 
-  const isDeployment = combat.phase === 'DEPLOYMENT';
-  const inputLocked = playback.isPlaying;
-  const encounter = ENCOUNTER_BY_ID.get(combat.encounter_id);
+  const isDeployment = combat?.phase === 'DEPLOYMENT';
+  const inputLocked = isPlayingVfx;
+  const encounter = combat ? ENCOUNTER_BY_ID.get(combat.encounter_id) : undefined;
 
   // Active card for targeting/preview: selected card takes precedence over hovered card
   const activeCardInstanceId = selectedCardInstanceId ?? hoveredCardInstanceId;
-  const activeCardInst = activeCardInstanceId
-    ? combat.hand.find((c) => c.instance_id === activeCardInstanceId) ?? null
-    : null;
+  const activeCardInst =
+    combat && activeCardInstanceId
+      ? combat.hand.find((c) => c.instance_id === activeCardInstanceId) ?? null
+      : null;
   const activeCardDef = activeCardInst
     ? CARD_BY_ID.get(activeCardInst.card_id) ?? null
     : null;
 
-  const selectedCardInst = selectedCardInstanceId
-    ? combat.hand.find((c) => c.instance_id === selectedCardInstanceId) ?? null
-    : null;
+  const selectedCardInst =
+    combat && selectedCardInstanceId
+      ? combat.hand.find((c) => c.instance_id === selectedCardInstanceId) ??
+        null
+      : null;
   const selectedCardDef = selectedCardInst
     ? CARD_BY_ID.get(selectedCardInst.card_id) ?? null
     : null;
 
-  // Determine default source unit for the active (selected or hovered) card
-  const activeSourceUnit: CombatUnitState | null = activeCardDef
-    ? combat.player_units.find((u) => {
-        if (u.current_hull <= 0) {
-          return false;
-        }
-        if (
-          activeCardDef.unit_tag === 'UNIVERSAL' ||
-          activeCardDef.unit_tag === 'STATUS'
-        ) {
-          return false;
-        }
-        return UNIT_BY_ID.get(u.unit_id)?.tags.includes(activeCardDef.unit_tag);
-      }) ?? null
-    : null;
+  const activeSourceUnit: CombatUnitState | null =
+    combat && activeCardDef
+      ? combat.player_units.find((u) => {
+          if (u.current_hull <= 0) {
+            return false;
+          }
+          if (
+            activeCardDef.unit_tag === 'UNIVERSAL' ||
+            activeCardDef.unit_tag === 'STATUS'
+          ) {
+            return false;
+          }
+          return UNIT_BY_ID.get(u.unit_id)?.tags.includes(
+            activeCardDef.unit_tag,
+          );
+        }) ?? null
+      : null;
 
   const isEnemyTargetingActive =
     activeCardDef !== null &&
@@ -138,16 +123,19 @@ export function CombatScreen() {
       selectedCardDef.targeting === 'INDIRECT_AOE_CROSS' ||
       selectedCardDef.targeting === 'ENEMY_ANY');
 
-  const validEnemyTargets: RelativeTileCoordinate[] =
-    isEnemyTargetingActive && activeCardDef?.targeting
-      ? getValidEnemyTargets(
-          combat,
-          activeCardDef.targeting,
-          activeSourceUnit ? activeSourceUnit.position.lane : 1,
-        )
-      : [];
+  const validEnemyTargets: RelativeTileCoordinate[] = useMemo(() => {
+    if (!combat || !isEnemyTargetingActive || !activeCardDef?.targeting) {
+      return [];
+    }
+    return getValidEnemyTargets(
+      combat,
+      activeCardDef.targeting,
+      activeSourceUnit ? activeSourceUnit.position.lane : 1,
+    );
+  }, [combat, isEnemyTargetingActive, activeCardDef, activeSourceUnit]);
 
   const isPlayerFlankShot =
+    combat !== null &&
     activeCardDef?.targeting === 'DIRECT_SAME_LANE' &&
     resolveDirectSameLaneTarget(
       combat,
@@ -156,17 +144,87 @@ export function CombatScreen() {
     ).isFlanking;
 
   const isMoveMode = selectedCardDef !== null && isMovementCard(selectedCardDef);
-  const activeMover: CombatUnitState | null = isMoveMode
-    ? combat.player_units.find(
-        (u) =>
-          u.instance_id === (selectedMoverId ?? activeSourceUnit?.instance_id),
-      ) ?? null
-    : null;
+  const activeMover: CombatUnitState | null =
+    combat && isMoveMode
+      ? combat.player_units.find(
+          (u) =>
+            u.instance_id ===
+            (selectedMoverId ?? activeSourceUnit?.instance_id),
+        ) ?? null
+      : null;
 
   const isAllySingleTarget =
     selectedCardDef !== null &&
     !isMoveMode &&
     selectedCardDef.targeting === 'ALLY_ANY';
+
+  const stageInteraction: StageInteractionState = useMemo(() => {
+    const targetPreviews: Record<string, PredictedDamage> = {};
+    if (combat && activeCardInstanceId) {
+      for (const tile of validEnemyTargets) {
+        const pred = predictCardTargetDamage(
+          combat,
+          activeCardInstanceId,
+          tile,
+          activeSourceUnit?.instance_id,
+        );
+        if (pred) {
+          targetPreviews[`${tile.lane}-${tile.row}`] = pred;
+        }
+      }
+    }
+
+    const highlightedPlayerTiles: RelativeTileCoordinate[] = [];
+    if (combat && !isDeployment) {
+      for (const row of [0, 1] as const) {
+        for (const lane of [0, 1, 2] as const) {
+          const unit = getPlayerUnitAt(combat, lane, row);
+          const canMoveHere =
+            isMoveMode &&
+            activeMover !== null &&
+            isOrthogonallyAdjacent(activeMover.position, { lane, row }) &&
+            (!unit ||
+              Boolean(selectedCardDef?.effects.some((e) => e.type === 'SWAP')));
+          if (
+            canMoveHere ||
+            (isAllySingleTarget && unit !== null) ||
+            (isMoveMode && !activeMover && unit !== null)
+          ) {
+            highlightedPlayerTiles.push({ lane, row });
+          }
+        }
+      }
+    }
+
+    return {
+      isDeployment: Boolean(isDeployment),
+      inputLocked,
+      selectedDeployUnitId,
+      validEnemyTargets,
+      isSelectedEnemyTargeting,
+      isPlayerFlankShot,
+      targetPreviews,
+      highlightedPlayerTiles,
+    };
+  }, [
+    combat,
+    activeCardInstanceId,
+    validEnemyTargets,
+    activeSourceUnit,
+    isDeployment,
+    isMoveMode,
+    activeMover,
+    selectedCardDef,
+    isAllySingleTarget,
+    inputLocked,
+    selectedDeployUnitId,
+    isSelectedEnemyTargeting,
+    isPlayerFlankShot,
+  ]);
+
+  if (!combat) {
+    return null;
+  }
 
   function handleCardClick(cardInstanceId: string) {
     if (!combat || inputLocked) {
@@ -228,7 +286,6 @@ export function CombatScreen() {
     }
     const occupant = getPlayerUnitAt(combat, lane, row);
 
-    // Pre-battle DEPLOYMENT phase: click a unit to pick it up, then click any tile to move or swap freely
     if (isDeployment) {
       if (!selectedDeployUnitId) {
         if (occupant) {
@@ -278,36 +335,6 @@ export function CombatScreen() {
     }
   }
 
-  function renderIntentText(enemy: CombatEnemyState): string {
-    const intent = enemy.current_intent;
-    if (!intent) {
-      return 'Idle';
-    }
-    if (intent.lane_weapons && intent.lane_weapons.length > 0) {
-      return `Multi-Weapon (${intent.lane_weapons.length} lanes)`;
-    }
-    const parts: string[] = [];
-    if (intent.action.damage) {
-      parts.push(`⚔ ${intent.action.damage} dmg`);
-    }
-    if (intent.action.shield) {
-      parts.push(`🛡 +${intent.action.shield}`);
-    }
-    if (intent.action.status_id) {
-      parts.push(intent.action.status_id);
-    }
-    if (intent.isFlanking && intent.preview_target) {
-      parts.push(
-        `FLANK → (L${intent.preview_target.lane},${intent.preview_target.row === 0 ? 'F' : 'R'})`,
-      );
-    } else if (intent.locked_target) {
-      parts.push(
-        `→ (L${intent.locked_target.lane},${intent.locked_target.row === 0 ? 'F' : 'R'})`,
-      );
-    }
-    return parts.join(' · ') || intent.action.description;
-  }
-
   return (
     <main className="mx-auto max-w-5xl px-4 py-4 space-y-3">
       {/* Combat HUD Strip */}
@@ -337,10 +364,10 @@ export function CombatScreen() {
                 data-testid={`playback-speed-${spd}`}
                 onClick={() => {
                   soundManager.play('ui_click');
-                  playback.setSpeed(spd);
+                  setPlaybackSpeed(spd);
                 }}
                 className={`rounded px-1.5 py-0.5 transition cursor-pointer ${
-                  playback.speed === spd
+                  playbackSpeed === spd
                     ? 'bg-amber-600 font-bold text-stone-950'
                     : 'text-stone-400 hover:text-stone-200'
                 }`}
@@ -441,11 +468,11 @@ export function CombatScreen() {
           <span>
             Selected: <strong>{selectedCardDef.name}</strong> —{' '}
             {isSelectedEnemyTargeting
-              ? 'Click a highlighted Enemy tile to fire.'
+              ? 'Click a highlighted Enemy tile on the battlefield to fire.'
               : isMoveMode
                 ? activeMover
                   ? `Click an adjacent Player tile to move/swap ${UNIT_BY_ID.get(activeMover.unit_id)?.name}.`
-                  : 'Click a Player unit to move, then an adjacent tile.'
+                  : 'Click a Player unit on the battlefield to move, then an adjacent tile.'
                 : 'Click a highlighted Player unit.'}
           </span>
           <button
@@ -461,332 +488,19 @@ export function CombatScreen() {
         </div>
       )}
 
-      {/* Vertically Aligned 3-Lane Battlefield + Non-Interactive SVG VFX Overlay */}
-      <section
-        ref={battlefieldRef}
-        data-testid="vertical-battlefield"
-        className="relative space-y-2.5"
-        aria-label="Vertically Aligned 3x2 Battlefield"
-      >
-        <CombatVfxOverlay
-          containerRef={battlefieldRef}
-          activeVfx={playback.activeVfx}
-          popups={playback.popups}
-        />
+      {/* Dedicated PixiJS v8 WebGL Battlefield Renderer */}
+      <BattlefieldCanvas
+        combat={combat}
+        combatEventBatchId={combatEventBatchId}
+        playbackSpeed={playbackSpeed}
+        interaction={stageInteraction}
+        onPlayerTileClick={handlePlayerTileClick}
+        onEnemyTileClick={handleEnemyTileClick}
+        onPlaybackChange={setIsPlayingVfx}
+      />
 
-        {/* TOP: Enemy Grid (ROW_REAR on top, ROW_FRONT facing DOWN toward Player) */}
-        <div
-          data-testid="enemy-grid"
-          className="panel-metal rounded-lg border border-rose-900/60 p-3 space-y-2"
-        >
-          <div className="flex items-center justify-between">
-            <h3 className="stencil-heading text-xs font-bold text-rose-300">
-              Hostile Formation (Top)
-            </h3>
-            <span className="font-mono text-[10px] text-stone-400">
-              Top: ROW_REAR · Bottom: ROW_FRONT (Facing Down ▼)
-            </span>
-          </div>
-
-          {[ROW_REAR, ROW_FRONT].map((row) => (
-            <div
-              key={row}
-              data-testid={`enemy-row-${row}`}
-              className="grid grid-cols-3 gap-2"
-            >
-              {LANES.map((lane) => {
-                const enemy = getEnemyUnitAt(combat, lane, row);
-                const def = enemy ? ENEMY_BY_ID.get(enemy.enemy_id) : null;
-                const isTargetable = validEnemyTargets.some(
-                  (t) => t.lane === lane && t.row === row,
-                );
-                const isHit =
-                  enemy !== null && playback.hitUnitIds.includes(enemy.instance_id);
-                const previewDmg =
-                  isTargetable && activeCardInstanceId
-                    ? predictCardTargetDamage(
-                        combat,
-                        activeCardInstanceId,
-                        { lane, row },
-                        activeSourceUnit?.instance_id,
-                      )
-                    : null;
-
-                return (
-                  <button
-                    key={`${lane}-${row}`}
-                    type="button"
-                    data-testid={`enemy-tile-${lane}-${row}`}
-                    disabled={!isTargetable || !isSelectedEnemyTargeting || inputLocked}
-                    onClick={() => handleEnemyTileClick(lane, row)}
-                    className={`min-h-[112px] rounded-md border p-2 text-left transition ${
-                      isTargetable
-                        ? 'border-amber-400 bg-rose-950/50 ring-2 ring-amber-400/70 hover:bg-rose-900/50 cursor-pointer'
-                        : row === ROW_FRONT
-                          ? 'border-rose-900/70 bg-stone-950/80'
-                          : 'border-stone-800 bg-stone-950/60'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between font-mono text-[10px] text-stone-500">
-                      <span>
-                        {LANE_LABELS[lane]} ·{' '}
-                        {row === ROW_FRONT ? 'FRONT ▼' : 'REAR'}
-                      </span>
-                      {isTargetable && (
-                        <span
-                          data-testid={`target-preview-${lane}-${row}`}
-                          className="rounded bg-amber-500 px-1 font-bold text-stone-950"
-                        >
-                          {isPlayerFlankShot ? 'FLANK' : 'TARGET'}
-                          {previewDmg ? ` ~${previewDmg.totalDamage}` : ''}
-                        </span>
-                      )}
-                    </div>
-
-                    {enemy && def ? (
-                      <motion.div
-                        layoutId={enemy.instance_id}
-                        animate={
-                          isHit
-                            ? {
-                                x: [0, -6, 6, -4, 4, 0],
-                                backgroundColor: [
-                                  'rgba(244,63,94,0.35)',
-                                  'rgba(0,0,0,0)',
-                                ],
-                              }
-                            : { x: 0 }
-                        }
-                        transition={{ duration: 0.28 }}
-                        className="mt-1 space-y-1 rounded"
-                      >
-                        <div className="flex items-center justify-between gap-1">
-                          <div className="text-xs font-bold text-rose-100">
-                            {def.name}
-                          </div>
-                          <UnitSprite id={enemy.enemy_id} side="ENEMY" />
-                        </div>
-                        <HullBar
-                          current={enemy.current_hull}
-                          max={enemy.max_hull}
-                        />
-                        <div className="flex flex-wrap gap-1 font-mono text-[10px]">
-                          <span className="rounded bg-stone-800 px-1.5 py-0.5 text-stone-200">
-                            ARM {enemy.armor}
-                          </span>
-                          {enemy.shield > 0 && (
-                            <StatusBadge
-                              statusId="SHIELD"
-                              value={enemy.shield}
-                              labelOverride={`SHD ${enemy.shield}`}
-                            />
-                          )}
-                        </div>
-                        <div className="rounded border border-rose-800/70 bg-rose-950/60 px-1.5 py-0.5 font-mono text-[10px] text-rose-200">
-                          {renderIntentText(enemy)}
-                        </div>
-                        {enemy.status_effects.length > 0 && (
-                          <div className="flex flex-wrap gap-1">
-                            {enemy.status_effects.map((st) => (
-                              <StatusBadge
-                                key={st.id}
-                                statusId={st.id}
-                                value={st.stacks}
-                              />
-                            ))}
-                          </div>
-                        )}
-                      </motion.div>
-                    ) : (
-                      <div className="mt-6 text-center font-mono text-[11px] text-stone-600">
-                        Empty Tile
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-        </div>
-
-        {/* CENTER: Aligned 3-Lane Engagement Divider + Massed Fire Counters */}
-        <div
-          data-testid="engagement-divider"
-          className="grid grid-cols-3 gap-2 px-3"
-        >
-          {LANES.map((lane) => {
-            const count = combat.lane_fire_count[lane];
-            const bonus = count >= 1 ? count * 2 : 0;
-            return (
-              <div
-                key={lane}
-                className={`flex items-center justify-between rounded border px-2.5 py-1 font-mono text-[11px] ${
-                  count >= 1
-                    ? 'border-amber-500/70 bg-amber-950/40 text-amber-200'
-                    : 'border-stone-800 bg-stone-900/70 text-stone-400'
-                }`}
-              >
-                <span>▼ {LANE_LABELS[lane]} ▲</span>
-                <span>
-                  MF: <strong>{count}</strong>
-                  {bonus > 0 ? ` (Next +${bonus})` : ''}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* BOTTOM: Player Grid (ROW_FRONT facing UP toward Enemy, ROW_REAR on bottom) */}
-        <div
-          data-testid="player-grid"
-          className="panel-metal rounded-lg border border-sky-900/60 p-3 space-y-2"
-        >
-          <div className="flex items-center justify-between">
-            <h3 className="stencil-heading text-xs font-bold text-sky-300">
-              Player Caravan (Bottom)
-            </h3>
-            <span className="font-mono text-[10px] text-stone-400">
-              Top: ROW_FRONT (Facing Up ▲) · Bottom: ROW_REAR
-            </span>
-          </div>
-
-          {[ROW_FRONT, ROW_REAR].map((row) => (
-            <div
-              key={row}
-              data-testid={`player-row-${row}`}
-              className="grid grid-cols-3 gap-2"
-            >
-              {LANES.map((lane) => {
-                const unit = getPlayerUnitAt(combat, lane, row);
-                const smoked = hasSmokeOnTile(combat, 'PLAYER', lane, row);
-                const def = unit ? UNIT_BY_ID.get(unit.unit_id) : null;
-                const isHit =
-                  unit !== null && playback.hitUnitIds.includes(unit.instance_id);
-
-                const canMoveHere =
-                  isMoveMode &&
-                  activeMover !== null &&
-                  isOrthogonallyAdjacent(activeMover.position, { lane, row }) &&
-                  (!unit ||
-                    selectedCardDef?.effects.some((e) => e.type === 'SWAP'));
-
-                const isDeploySelected =
-                  isDeployment &&
-                  unit !== null &&
-                  unit.instance_id === selectedDeployUnitId;
-                const isDeployTarget =
-                  isDeployment &&
-                  selectedDeployUnitId !== null &&
-                  !isDeploySelected;
-                const isDeployClickable =
-                  isDeployment &&
-                  (unit !== null || selectedDeployUnitId !== null);
-
-                const isHighlighted =
-                  canMoveHere ||
-                  (isAllySingleTarget && unit !== null) ||
-                  (isMoveMode && !activeMover && unit !== null);
-
-                return (
-                  <button
-                    key={`${lane}-${row}`}
-                    type="button"
-                    data-testid={`player-tile-${lane}-${row}`}
-                    onClick={() => handlePlayerTileClick(lane, row)}
-                    className={`min-h-[112px] rounded-md border p-2 text-left transition ${
-                      isDeploySelected
-                        ? 'border-emerald-400 bg-emerald-950/40 ring-2 ring-emerald-400/80 cursor-pointer'
-                        : isDeployTarget
-                          ? 'border-emerald-500/70 bg-emerald-950/20 hover:border-emerald-400 hover:bg-emerald-950/40 cursor-pointer'
-                          : isDeployClickable
-                            ? 'border-sky-700/80 bg-stone-950/80 hover:border-emerald-400 cursor-pointer'
-                            : isHighlighted
-                              ? 'border-amber-400 bg-amber-950/30 ring-1 ring-amber-400/60 cursor-pointer'
-                              : row === ROW_FRONT
-                                ? 'border-sky-900/70 bg-stone-950/80'
-                                : 'border-stone-800 bg-stone-950/60'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between font-mono text-[10px] text-stone-500">
-                      <span>
-                        {LANE_LABELS[lane]} ·{' '}
-                        {row === ROW_FRONT ? 'FRONT ▲' : 'REAR'}
-                      </span>
-                      {smoked && <StatusBadge statusId="SMOKE" />}
-                    </div>
-
-                    {unit && def ? (
-                      <motion.div
-                        layoutId={unit.instance_id}
-                        animate={
-                          isHit
-                            ? {
-                                x: [0, -6, 6, -4, 4, 0],
-                                backgroundColor: [
-                                  'rgba(239,68,68,0.35)',
-                                  'rgba(0,0,0,0)',
-                                ],
-                              }
-                            : { x: 0 }
-                        }
-                        transition={{
-                          layout: { type: 'spring', stiffness: 420, damping: 32 },
-                          duration: 0.28,
-                        }}
-                        className="mt-1 space-y-1 rounded"
-                      >
-                        <div className="flex items-center justify-between gap-1">
-                          <div className="text-xs font-bold text-stone-100">
-                            {def.name}
-                          </div>
-                          <UnitSprite id={unit.unit_id} side="PLAYER" />
-                        </div>
-                        <HullBar
-                          current={unit.current_hull}
-                          max={unit.max_hull}
-                        />
-                        <div className="flex flex-wrap gap-1 font-mono text-[10px]">
-                          <span className="rounded bg-stone-800 px-1.5 py-0.5 text-stone-200">
-                            ARM {unit.armor}
-                          </span>
-                          <StatusBadge
-                            statusId="SHIELD"
-                            value={unit.shield}
-                            labelOverride={`SHD ${unit.shield}`}
-                          />
-                          {unit.cargo_assigned > 0 && (
-                            <span className="rounded bg-amber-900/60 px-1.5 py-0.5 text-amber-200">
-                              CRG {unit.cargo_assigned}
-                            </span>
-                          )}
-                        </div>
-                        {unit.status_effects.length > 0 && (
-                          <div className="flex flex-wrap gap-1">
-                            {unit.status_effects.map((st) => (
-                              <StatusBadge
-                                key={st.id}
-                                statusId={st.id}
-                                value={st.stacks}
-                              />
-                            ))}
-                          </div>
-                        )}
-                      </motion.div>
-                    ) : (
-                      <div className="mt-6 text-center font-mono text-[11px] text-stone-600">
-                        {isDeployTarget ? 'Click to Place Here' : 'Empty Tile'}
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Hand of Cards */}
-      <section className="panel-metal rounded-lg border border-stone-800 p-3 space-y-2">
+      {/* React Command Hand */}
+      <section className="panel-metal relative z-20 rounded-lg border border-stone-800 p-3 space-y-2">
         <div className="flex items-center justify-between text-xs">
           <h3 className="stencil-heading font-bold text-stone-200">
             Command Hand ({combat.hand.length})

@@ -26,8 +26,8 @@
     "targeting": "DIRECT_ADJACENT_LANE",
     "is_starter": true,
     "scrap_cost": null,
-    "passive_id": null,
-    "passive_description": null
+    "passive_id": "PASSIVE_INFANTRY_RECOVERY",
+    "passive_description": "Heals 20% max Hull after every encounter."
   },
   {
     "id": "unit_lg_mortar",
@@ -119,7 +119,7 @@
     "is_starter": false,
     "scrap_cost": 80,
     "passive_id": "PASSIVE_POST_COMBAT_REPAIR",
-    "passive_description": "At end of combat, repair 2 Hull on all adjacent VEHICLE units."
+    "passive_description": "At end of combat, repair 2 Hull on all adjacent VEHICLE units. Infantry: heals 20% max Hull after every encounter."
   },
   {
     "id": "unit_lg_command",

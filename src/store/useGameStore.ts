@@ -14,6 +14,7 @@ import {
 import {
   applyBivouacAction,
   applyCombatRewards,
+  applyPostCombatUnitPassives,
   buySettlementCard,
   buySettlementMod,
   buySettlementSupply,
@@ -252,7 +253,10 @@ function syncCombatOutcomeToRun(
   const baseRun: RunState = {
     ...run,
     resources: { ...combat.resources },
-    roster: syncedRoster,
+    roster:
+      combat.phase === 'DEFEAT'
+        ? syncedRoster
+        : applyPostCombatUnitPassives(syncedRoster),
   };
 
   if (combat.phase === 'DEFEAT') {

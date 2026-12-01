@@ -1,5 +1,6 @@
 import { Howl, Howler } from 'howler';
 import type { CombatEvent } from '../engine/combat/types';
+import type { LaneIndex } from '../types';
 
 export type SoundCue =
   | 'cannon_fire'
@@ -17,6 +18,8 @@ export type SoundCue =
   | 'card_hover'
   | 'turn_bell';
 
+export type MusicStem = 'map' | 'combat' | 'boss';
+
 export interface AudioSettings {
   master: number;
   sfx: number;
@@ -32,6 +35,20 @@ const DEFAULT_SETTINGS: AudioSettings = {
   music: 0.4,
   muted: false,
 };
+
+/**
+ * Maps battlefield lane index to stereo pan value:
+ * Lane 0 (Left) -> -0.45, Lane 1 (Center) -> 0, Lane 2 (Right) -> +0.45.
+ */
+export function laneToPan(lane: LaneIndex | number): number {
+  if (lane <= 0) {
+    return -0.45;
+  }
+  if (lane >= 2) {
+    return 0.45;
+  }
+  return 0;
+}
 
 function loadAudioSettings(): AudioSettings {
   if (typeof window === 'undefined' || !window.localStorage) {
@@ -77,9 +94,16 @@ function saveAudioSettings(settings: AudioSettings): void {
 class SoundManager {
   private settings: AudioSettings = loadAudioSettings();
   private howls = new Map<SoundCue, Howl>();
-  private missingAssets = new Set<SoundCue>();
+  private musicStems = new Map<MusicStem, Howl>();
+  private activeMusicStem: MusicStem | null = null;
   private audioCtx: AudioContext | null = null;
   private listeners = new Set<() => void>();
+
+  /**
+   * Set to true once real `.ogg`/`.wav` audio assets are placed in `/public/assets/audio/`.
+   * While false, uses crisp procedural Web Audio synths with zero 404 network requests.
+   */
+  public useExternalAudioFiles = false;
 
   constructor() {
     this.syncHowlerGlobal();
@@ -106,6 +130,30 @@ class SoundManager {
     }
     Howler.mute(this.settings.muted);
     Howler.volume(this.settings.master);
+    this.syncMusicStemVolumes();
+  }
+
+  private getEffectiveSfxVolume(): number {
+    if (this.settings.muted) {
+      return 0;
+    }
+    return Math.max(0, Math.min(1, this.settings.master * this.settings.sfx));
+  }
+
+  private getEffectiveMusicVolume(): number {
+    if (this.settings.muted) {
+      return 0;
+    }
+    return Math.max(0, Math.min(1, this.settings.master * this.settings.music));
+  }
+
+  private syncMusicStemVolumes(): void {
+    const targetVol = this.getEffectiveMusicVolume();
+    for (const [stem, howl] of this.musicStems.entries()) {
+      if (stem === this.activeMusicStem && howl.playing()) {
+        howl.volume(targetVol);
+      }
+    }
   }
 
   public updateSettings(partial: Partial<AudioSettings>): AudioSettings {
@@ -123,11 +171,43 @@ class SoundManager {
     return this.updateSettings({ muted: !this.settings.muted });
   }
 
-  private getEffectiveSfxVolume(): number {
-    if (this.settings.muted) {
-      return 0;
+  /**
+   * Crossfades between `map`, `combat`, and `boss` music stems when external audio assets are enabled.
+   */
+  public setMusicStem(stem: MusicStem, fadeMs = 900): void {
+    if (this.activeMusicStem === stem) {
+      return;
     }
-    return Math.max(0, Math.min(1, this.settings.master * this.settings.sfx));
+    const prevStem = this.activeMusicStem;
+    this.activeMusicStem = stem;
+
+    if (!this.useExternalAudioFiles || typeof window === 'undefined') {
+      return;
+    }
+
+    const targetVol = this.getEffectiveMusicVolume();
+
+    if (prevStem) {
+      const prevHowl = this.musicStems.get(prevStem);
+      if (prevHowl && prevHowl.playing()) {
+        prevHowl.fade(prevHowl.volume(), 0, fadeMs);
+      }
+    }
+
+    let nextHowl = this.musicStems.get(stem);
+    if (!nextHowl) {
+      nextHowl = new Howl({
+        src: [`./assets/audio/music_${stem}.ogg`, `./assets/audio/music_${stem}.wav`],
+        loop: true,
+        volume: 0,
+      });
+      this.musicStems.set(stem, nextHowl);
+    }
+
+    if (!nextHowl.playing()) {
+      nextHowl.play();
+    }
+    nextHowl.fade(nextHowl.volume(), targetVol, fadeMs);
   }
 
   private getAudioContext(): AudioContext | null {
@@ -151,47 +231,44 @@ class SoundManager {
   }
 
   /**
-   * Plays a sound cue via Howler if `/public/assets/audio/<cue>.ogg` exists,
-   * otherwise synthesizes a diesel-punk procedural Web Audio fallback with slight pitch jitter.
+   * Plays a sound cue with optional stereo panning (-1..+1) and slight pitch randomization.
    */
-  public play(cue: SoundCue): void {
+  public play(cue: SoundCue, pan = 0): void {
     const vol = this.getEffectiveSfxVolume();
     if (vol <= 0.001) {
       return;
     }
 
+    const clampedPan = Math.max(-1, Math.min(1, pan));
     const pitch = 0.94 + Math.random() * 0.12;
 
-    if (!this.missingAssets.has(cue) && typeof window !== 'undefined') {
+    if (this.useExternalAudioFiles && typeof window !== 'undefined') {
       let howl = this.howls.get(cue);
       if (!howl) {
         howl = new Howl({
           src: [`./assets/audio/${cue}.ogg`, `./assets/audio/${cue}.wav`],
           volume: vol,
-          preload: false,
-          onloaderror: () => {
-            this.missingAssets.add(cue);
-            this.playProceduralFallback(cue, vol, pitch);
-          },
+          preload: true,
         });
         this.howls.set(cue, howl);
-        howl.load();
       }
       if (howl.state() === 'loaded') {
         howl.volume(vol);
-        howl.rate(pitch);
-        howl.play();
+        const soundId = howl.play();
+        howl.rate(pitch, soundId);
+        howl.stereo(clampedPan, soundId);
         return;
       }
     }
 
-    this.playProceduralFallback(cue, vol, pitch);
+    this.playProceduralFallback(cue, vol, pitch, clampedPan);
   }
 
   private playProceduralFallback(
     cue: SoundCue,
     volume: number,
     pitch: number,
+    pan: number,
   ): void {
     const ctx = this.getAudioContext();
     if (!ctx) {
@@ -199,7 +276,15 @@ class SoundManager {
     }
     const now = ctx.currentTime;
     const gain = ctx.createGain();
-    gain.connect(ctx.destination);
+
+    if (typeof ctx.createStereoPanner === 'function') {
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(pan, now);
+      gain.connect(panner);
+      panner.connect(ctx.destination);
+    } else {
+      gain.connect(ctx.destination);
+    }
 
     switch (cue) {
       case 'cannon_fire':
@@ -320,44 +405,53 @@ class SoundManager {
   public playForCombatEvent(event: CombatEvent): void {
     switch (event.type) {
       case 'UNIT_MOVED':
-      case 'UNITS_SWAPPED':
-        this.play('engine_move');
+        this.play('engine_move', laneToPan(event.to.lane));
         break;
-      case 'ATTACK_FIRED':
+      case 'UNITS_SWAPPED':
+        this.play('engine_move', laneToPan(event.posA.lane));
+        break;
+      case 'ATTACK_FIRED': {
+        const pan = laneToPan(event.from.lane);
         if (event.isFlanking) {
-          this.play('flank_alert');
+          this.play('flank_alert', pan);
         } else if (
           event.targeting === 'INDIRECT_ANY' ||
           event.targeting === 'INDIRECT_AOE_CROSS'
         ) {
-          this.play('mortar_launch');
+          this.play('mortar_launch', pan);
         } else {
-          this.play('cannon_fire');
+          this.play('cannon_fire', pan);
         }
         break;
-      case 'DAMAGE_RESOLVED':
+      }
+      case 'DAMAGE_RESOLVED': {
+        const pan = laneToPan(event.coord.lane);
+        // Layered ricochet / shield / hull impact SFX
+        if (event.armorBlocked > 0) {
+          this.play('armor_ricochet', pan);
+        }
+        if (event.shieldAbsorbed > 0) {
+          this.play('shield_hit', pan);
+        }
         if (event.hullDamage > 0) {
-          this.play('hull_impact');
-        } else if (event.shieldAbsorbed > 0) {
-          this.play('shield_hit');
-        } else if (event.armorBlocked > 0) {
-          this.play('armor_ricochet');
+          this.play('hull_impact', pan);
         }
         break;
+      }
       case 'CARGO_LOST':
-        this.play('cargo_break');
+        this.play('cargo_break', laneToPan(event.coord.lane));
         break;
       case 'STATUS_APPLIED':
-        this.play('status_apply');
+        this.play('status_apply', laneToPan(event.coord.lane));
         break;
       case 'SHIELD_GAINED':
-        this.play('shield_gain');
+        this.play('shield_gain', laneToPan(event.coord.lane));
         break;
       case 'UNIT_DESTROYED':
-        this.play('unit_destroyed');
+        this.play('unit_destroyed', laneToPan(event.coord.lane));
         break;
       case 'TURN_STARTED':
-        this.play('turn_bell');
+        this.play('turn_bell', 0);
         break;
       default:
         break;
