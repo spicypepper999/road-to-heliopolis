@@ -65,34 +65,57 @@ function DieselHealthBar({
   max,
   shield,
   side,
+  previewDamage = 0,
 }: {
   current: number;
   max: number;
   shield: number;
   side: 'PLAYER' | 'ENEMY';
+  previewDamage?: number;
 }) {
-  const pct = max > 0 ? Math.max(0, Math.min(100, (current / max) * 100)) : 0;
-  const shieldPct =
-    max > 0 && shield > 0 ? Math.min(100, (shield / max) * 100) : 0;
+  const safeMax = Math.max(1, max);
+  const safeCurrent = Math.max(0, current);
+  const safeShield = Math.max(0, shield);
+  const totalCapacity = Math.max(safeMax, safeCurrent + safeShield);
+
+  const hullPct = (safeCurrent / totalCapacity) * 100;
+  const shieldPct = (safeShield / totalCapacity) * 100;
+  const effectiveFill = safeCurrent + safeShield;
+  const clampedPreview = Math.max(0, Math.min(effectiveFill, previewDamage));
+  const previewPct = (clampedPreview / totalCapacity) * 100;
+  const previewLeftPct = ((effectiveFill - clampedPreview) / totalCapacity) * 100;
+  const hullRatio = safeCurrent / safeMax;
 
   return (
-    <div className="relative h-4 w-full overflow-hidden rounded-sm border border-[#1a1410] bg-[#1e1713] shadow-[0_2px_4px_rgba(0,0,0,0.65)]">
-      {/* Hull Fill */}
+    <div
+      data-testid="diesel-health-bar"
+      className="relative h-4 w-full overflow-hidden rounded-sm border border-[#1a1410] bg-[#1e1713] shadow-[0_2px_4px_rgba(0,0,0,0.65)]"
+    >
+      {/* Hull Fill (Left to Right) */}
       <div
-        className={`h-full transition-all duration-300 ${
+        className={`absolute inset-y-0 left-0 transition-all duration-300 ${
           side === 'ENEMY'
             ? 'bg-gradient-to-b from-[#d9413b] to-[#8a1e1a]'
-            : pct < 45
+            : hullRatio < 0.45
               ? 'bg-gradient-to-b from-[#e05638] to-[#9b2416]'
               : 'bg-gradient-to-b from-[#cf3a33] to-[#8c1d18]'
         }`}
-        style={{ width: `${pct}%` }}
+        style={{ width: `${hullPct}%` }}
       />
-      {/* Shield Sheen Overlay */}
+      {/* Shield Segment (Always on the RIGHT side of the health fill) */}
       {shieldPct > 0 && (
         <div
-          className="pointer-events-none absolute inset-y-0 left-0 bg-gradient-to-b from-sky-300/60 to-sky-600/55 border-r border-sky-200"
-          style={{ width: `${shieldPct}%` }}
+          data-testid="health-bar-shield-segment"
+          className="pointer-events-none absolute inset-y-0 border-l border-sky-200 bg-gradient-to-b from-sky-300 via-sky-500 to-sky-700 transition-all duration-300"
+          style={{ left: `${hullPct}%`, width: `${shieldPct}%` }}
+        />
+      )}
+      {/* Incoming Damage Preview Segment (Anchored to the RIGHT end of current HP/Shield) */}
+      {previewPct > 0 && (
+        <div
+          data-testid="health-bar-damage-preview"
+          className="pointer-events-none absolute inset-y-0 border-l border-amber-100 bg-amber-300/70 animate-pulse"
+          style={{ left: `${previewLeftPct}%`, width: `${previewPct}%` }}
         />
       )}
       <div className="pointer-events-none absolute inset-0 flex items-center justify-center font-mono text-[10px] font-black text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
@@ -1108,7 +1131,7 @@ export function CombatScreen() {
                                 </div>
                               </div>
                               {unit.status_effects.length > 0 && (
-                                <div className="flex flex-wrap gap-1 pt-0.5">
+                                <div className="flex flex-wrap justify-end gap-1 pt-0.5">
                                   {unit.status_effects.map((st) => (
                                     <StatusBadge
                                       key={st.id}
@@ -1342,6 +1365,7 @@ export function CombatScreen() {
                                   max={enemy.max_hull}
                                   shield={enemy.shield}
                                   side="ENEMY"
+                                  previewDamage={previewDmg?.totalDamage ?? 0}
                                 />
                                 <div className="flex items-center justify-between gap-1">
                                   <span className="truncate rounded bg-stone-950/75 px-1.5 py-0.2 text-[10px] sm:text-[11px] font-extrabold text-rose-100 drop-shadow">
@@ -1372,7 +1396,7 @@ export function CombatScreen() {
                                   </div>
                                 </div>
                                 {enemy.status_effects.length > 0 && (
-                                  <div className="flex flex-wrap gap-1 pt-0.5">
+                                  <div className="flex flex-wrap justify-end gap-1 pt-0.5">
                                     {enemy.status_effects.map((st) => (
                                       <StatusBadge
                                         key={st.id}
