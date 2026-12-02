@@ -652,13 +652,15 @@ export function CombatScreen() {
     );
   }
 
-  // Slight dynamic negative overlap on 6+ cards so fanned hand fits on 16:9 & 21:9 cleanly
+  // Dynamic overlap for ~1.5x larger cards so 5-8 cards fit cleanly on 16:9 (1280px) & 21:9 (1680px+)
   const handOverlapClass =
     combat.hand.length >= 7
-      ? '-space-x-5 sm:-space-x-4 xl:-space-x-2'
-      : combat.hand.length >= 5
-        ? '-space-x-3 sm:-space-x-2 xl:space-x-1'
-        : 'space-x-2';
+      ? '-space-x-14 lg:-space-x-12 xl:-space-x-11 2xl:-space-x-4'
+      : combat.hand.length >= 6
+        ? '-space-x-11 lg:-space-x-10 xl:-space-x-9 2xl:-space-x-2'
+        : combat.hand.length >= 5
+          ? '-space-x-6 lg:-space-x-5 xl:-space-x-4 2xl:space-x-1'
+          : 'space-x-2';
 
   return (
     <main

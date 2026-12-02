@@ -120,7 +120,7 @@ export function UnitSprite({
 
   const defaultImgClass =
     size === 'battle'
-      ? 'h-[clamp(52px,10.5vh,114px)] w-auto max-w-[92%] object-contain sprite-grounded select-none pointer-events-none'
+      ? 'h-[clamp(44px,9.2vh,112px)] w-auto max-w-[92%] object-contain sprite-grounded select-none pointer-events-none'
       : 'h-7 w-14 object-contain select-none pointer-events-none';
 
   const activeSrc =

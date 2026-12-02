@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { CardDefinition } from '../types';
 import { getCardArtPath } from './assets';
 import { CARD_UNIT_TAG_STYLES, CardDescription } from './CardDescription';
@@ -38,6 +38,68 @@ const STATUS_CARD_THEMES: Record<
   },
 };
 
+function AutoFitCardDescription({ text }: { text: string }) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    const content = contentRef.current;
+    if (!container || !content) {
+      return;
+    }
+
+    const fit = () => {
+      const boxH = container.clientHeight;
+      const boxW = container.clientWidth;
+      if (boxH <= 0 || boxW <= 0) {
+        return;
+      }
+
+      const baseMax = Math.min(14, Math.max(11.5, boxW / 13.2));
+      const minSize = 8.25;
+      let size =
+        text.length <= 36
+          ? baseMax
+          : text.length <= 75
+            ? baseMax - 0.75
+            : baseMax - 1.5;
+
+      content.style.fontSize = `${size}px`;
+      content.style.lineHeight = size <= 10 ? '1.16' : '1.26';
+
+      let guard = 0;
+      while (size > minSize && content.scrollHeight > boxH + 0.5 && guard < 20) {
+        size = Math.max(minSize, size - 0.5);
+        content.style.fontSize = `${size}px`;
+        content.style.lineHeight = size <= 10 ? '1.15' : '1.22';
+        guard += 1;
+      }
+    };
+
+    fit();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(() => fit());
+      observer.observe(container);
+      return () => observer.disconnect();
+    }
+    return undefined;
+  }, [text]);
+
+  return (
+    <div
+      ref={containerRef}
+      data-testid="card-description-fit-box"
+      className="flex flex-1 min-h-0 items-center overflow-hidden"
+    >
+      <div ref={contentRef} className="w-full text-stone-200">
+        <CardDescription text={text} className="text-inherit leading-inherit" />
+      </div>
+    </div>
+  );
+}
+
 export function TacticalCard({
   def,
   effectiveCpCost,
@@ -58,12 +120,16 @@ export function TacticalCard({
   const statusTheme = STATUS_CARD_THEMES[def.id];
   const isDeadWeight = def.id === 'card_dead_weight';
 
-  // Subtle Slay-the-Spire style fan arc that scales nicely for 1..8+ cards
+  // Subtle Slay-the-Spire style fan arc scaled for larger ~1.5x cards
   const mid = (fanTotal - 1) / 2;
   const offset = fanIndex - mid;
-  const maxAngle = Math.min(4.2, 16 / Math.max(1, fanTotal));
+  const maxAngle = Math.min(3.5, 13 / Math.max(1, fanTotal));
   const rotateDeg = isSelected || isHovered ? 0 : offset * maxAngle;
-  const arcDropY = isSelected ? -18 : isHovered ? -12 : Math.abs(offset) * Math.abs(offset) * 1.8;
+  const arcDropY = isSelected
+    ? -16
+    : isHovered
+      ? -10
+      : Math.abs(offset) * Math.abs(offset) * 1.4;
 
   const borderClass = isSelected
     ? 'border-amber-300 ring-2 ring-amber-300/90 shadow-[0_0_26px_rgba(251,191,36,0.6)]'
@@ -83,7 +149,7 @@ export function TacticalCard({
         opacity: disabled && !isSelected ? 0.62 : 1,
         y: arcDropY,
         rotate: rotateDeg,
-        scale: isSelected ? 1.07 : isHovered ? 1.04 : 1,
+        scale: isSelected ? 1.06 : isHovered ? 1.03 : 1,
       }}
       exit={{ opacity: 0, y: -32, scale: 0.86 }}
       transition={{ type: 'spring', stiffness: 420, damping: 28 }}
@@ -99,14 +165,14 @@ export function TacticalCard({
         data-testid={`hand-card-${def.id}`}
         disabled={disabled}
         onClick={onSelect}
-        className={`tactical-card-frame relative flex h-[clamp(146px,21vh,198px)] w-[clamp(118px,15.5vh,152px)] flex-col justify-between rounded-lg border-2 p-1.5 text-left transition-colors ${borderClass} ${
+        className={`tactical-card-frame relative flex h-[clamp(204px,28vh,292px)] w-[clamp(166px,21.5vh,228px)] flex-col justify-between rounded-lg border-2 p-2 text-left transition-colors ${borderClass} ${
           disabled ? 'cursor-not-allowed' : 'cursor-pointer'
         }`}
       >
         {/* Top-left Protruding Brass CP Cost Dial */}
         <div
           data-testid={`card-cp-cost-${def.id}`}
-          className={`absolute -left-2.5 -top-2.5 z-20 flex h-7 w-7 items-center justify-center rounded-full border-2 font-mono text-sm font-black shadow-lg transition-colors ${
+          className={`absolute -left-2.5 -top-2.5 z-20 flex h-8 w-8 items-center justify-center rounded-full border-2 font-mono text-sm font-black shadow-lg transition-colors ${
             effectiveCpCost === null
               ? 'border-stone-500 bg-stone-800 text-stone-400'
               : def.cp_cost !== null && effectiveCpCost > def.cp_cost
@@ -147,14 +213,14 @@ export function TacticalCard({
         )}
 
         {/* Title Banner */}
-        <div className="mt-0.5 rounded bg-gradient-to-r from-stone-900/95 via-[#352b20] to-stone-900/95 px-2 py-0.5 pl-4 border border-[#7c6340]/60">
-          <div className="truncate text-[11px] font-bold tracking-tight text-amber-100">
+        <div className="mt-0.5 shrink-0 rounded border border-[#7c6340]/60 bg-gradient-to-r from-stone-900/95 via-[#352b20] to-stone-900/95 px-2 py-0.5 pl-5">
+          <div className="truncate text-[clamp(11px,1.45vh,14px)] font-bold tracking-tight text-amber-100">
             {def.name}
           </div>
         </div>
 
         {/* Illustrated Card Art Window */}
-        <div className="relative my-0.5 h-[clamp(44px,7.2vh,68px)] w-full shrink-0 overflow-hidden rounded border border-[#755b39] bg-stone-900">
+        <div className="relative my-1 h-[clamp(56px,8.4vh,94px)] w-full shrink-0 overflow-hidden rounded border border-[#755b39] bg-stone-900">
           {artPath && !artFailed ? (
             <img
               src={artPath}
@@ -166,16 +232,16 @@ export function TacticalCard({
           ) : (
             <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-stone-800 via-[#382b1e] to-stone-950">
               {statusTheme ? (
-                <StatusEffectIcon statusId={statusTheme.badge} className="h-9 w-9" />
+                <StatusEffectIcon statusId={statusTheme.badge} className="h-10 w-10" />
               ) : (
-                <span className="text-xl opacity-70">{tagStyle.icon}</span>
+                <span className="text-2xl opacity-70">{tagStyle.icon}</span>
               )}
             </div>
           )}
 
           {/* Unit Tag Ribbon */}
           <span
-            className={`absolute bottom-0.5 left-0.5 rounded px-1 py-0.2 font-mono text-[8px] font-bold uppercase leading-tight backdrop-blur-sm ${tagStyle.badgeClass}`}
+            className={`absolute bottom-0.5 left-0.5 rounded px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase leading-tight backdrop-blur-sm ${tagStyle.badgeClass}`}
           >
             {tagStyle.label}
           </span>
@@ -186,13 +252,10 @@ export function TacticalCard({
           )}
         </div>
 
-        {/* Description Box */}
-        <div className="flex flex-1 flex-col justify-between rounded border border-stone-800/90 bg-stone-950/90 px-1.5 py-1">
-          <CardDescription
-            text={def.description}
-            className="line-clamp-3 text-[10px] leading-snug text-stone-200"
-          />
-          <div className="mt-0.5 flex items-center justify-between gap-1 border-t border-stone-800/80 pt-0.5 font-mono text-[8.5px] text-amber-300/80">
+        {/* Auto-Fitting Description Box */}
+        <div className="flex min-h-0 flex-1 flex-col justify-between gap-1 rounded border border-stone-800/90 bg-stone-950/92 px-2 py-1.5">
+          <AutoFitCardDescription text={def.description} />
+          <div className="shrink-0 flex items-center justify-between gap-1 border-t border-stone-800/80 pt-0.5 font-mono text-[clamp(8.5px,1.1vh,10.5px)] text-amber-300/85">
             <span className="truncate">
               {matchingUnits.length > 0 ? matchingUnits.join(', ') : 'No unit'}
             </span>
