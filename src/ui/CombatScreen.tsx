@@ -26,7 +26,11 @@ import {
 import { useGameStore } from '../store/useGameStore';
 import type { LaneIndex, RelativeTileCoordinate, RowIndex } from '../types';
 import { getBiomeBackgroundPath } from './assets';
-import { CARD_UNIT_TAG_STYLES, getMatchingUnitNames } from './CardDescription';
+import {
+  CARD_UNIT_TAG_STYLES,
+  CardDescription,
+  getMatchingUnitNames,
+} from './CardDescription';
 import { CombatVfxOverlay } from './CombatVfxOverlay';
 import {
   ArmorPlateIcon,
@@ -149,6 +153,7 @@ export function CombatScreen() {
     side: 'PLAYER' | 'ENEMY';
     instanceId: string;
   } | null>(null);
+  const [openPile, setOpenPile] = useState<'DRAW' | 'DISCARD' | null>(null);
   const [hoveredEnemyTile, setHoveredEnemyTile] =
     useState<RelativeTileCoordinate | null>(null);
   const [hoveredPlayerTile, setHoveredPlayerTile] =
@@ -1490,17 +1495,25 @@ export function CombatScreen() {
       <footer className="relative z-30 mx-auto flex w-full max-w-[1860px] shrink-0 items-end justify-between gap-2 px-3 pb-2 pt-0 sm:px-6">
         {/* BOTTOM-LEFT: Draw Stack + Brass Command Point Pressure Gauge */}
         <div className="flex items-end gap-2.5 sm:gap-3.5 shrink-0">
-          {/* Draw Pile Corner Anchor */}
-          <div
+          {/* Draw Pile Corner Anchor (Clickable) */}
+          <button
+            type="button"
             data-testid="draw-pile-counter"
-            title={`Draw Pile: ${combat.draw_pile.length} cards`}
-            className="panel-riveted relative flex h-12 w-12 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-md"
+            onClick={() => {
+              soundManager.play('ui_click');
+              setOpenPile((prev) => (prev === 'DRAW' ? null : 'DRAW'));
+            }}
+            title={`View Draw Pile (${combat.draw_pile.length} cards)`}
+            className="panel-riveted relative flex h-12 w-12 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-md transition hover:border-amber-300 hover:brightness-115 cursor-pointer"
           >
-            <DeckStackIcon className="h-6 w-6" />
+            <DeckStackIcon className="h-5 w-5" />
+            <span className="font-mono text-[8px] font-bold uppercase tracking-wider text-amber-200/80">
+              Draw
+            </span>
             <span className="absolute -bottom-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border border-amber-300 bg-rose-900 px-1 font-mono text-[11px] font-black text-white shadow">
               {combat.draw_pile.length}
             </span>
-          </div>
+          </button>
 
           {/* Brass Pressure Gauge CP Dial */}
           <div
@@ -1702,19 +1715,169 @@ export function CombatScreen() {
             </button>
           )}
 
-          {/* Discard Pile Corner Anchor */}
-          <div
+          {/* Discard Pile Corner Anchor (Clickable) */}
+          <button
+            type="button"
             data-testid="discard-pile-counter"
-            title={`Discard Pile: ${combat.discard_pile.length} · Exhaust: ${combat.exhaust_pile.length}`}
-            className="panel-riveted relative flex h-12 w-12 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-md"
+            onClick={() => {
+              soundManager.play('ui_click');
+              setOpenPile((prev) => (prev === 'DISCARD' ? null : 'DISCARD'));
+            }}
+            title={`View Discard Pile (${combat.discard_pile.length} · Exhaust: ${combat.exhaust_pile.length})`}
+            className="panel-riveted relative flex h-12 w-12 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-md transition hover:border-amber-300 hover:brightness-115 cursor-pointer"
           >
-            <DeckStackIcon className="h-6 w-6 opacity-80" />
+            <DeckStackIcon className="h-5 w-5 opacity-80" />
+            <span className="font-mono text-[8px] font-bold uppercase tracking-wider text-amber-200/80">
+              Discard
+            </span>
             <span className="absolute -bottom-1.5 -left-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border border-amber-300 bg-rose-900 px-1 font-mono text-[11px] font-black text-white shadow">
               {combat.discard_pile.length}
             </span>
-          </div>
+          </button>
         </div>
       </footer>
+
+      {/* Draw / Discard Pile Viewer Modal */}
+      {openPile && (
+        <div
+          data-testid="pile-viewer-modal"
+          onClick={() => setOpenPile(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="panel-riveted flex max-h-[82vh] w-full max-w-3xl flex-col rounded-lg border border-amber-700/70 bg-stone-950/95 p-4 text-stone-100 shadow-2xl"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-3">
+              <div>
+                <h3 className="stencil-heading text-base font-bold text-amber-200">
+                  {openPile === 'DRAW'
+                    ? `Draw Pile (${combat.draw_pile.length})`
+                    : `Discard Pile (${combat.discard_pile.length})`}
+                </h3>
+                <p className="font-mono text-[11px] text-stone-400">
+                  {openPile === 'DRAW'
+                    ? 'Cards remaining in draw pile (sorted alphabetically — actual draw order is shuffled).'
+                    : `Cards in discard pile (most recently discarded first). Exhausted this combat: ${combat.exhaust_pile.length}.`}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="pile-tab-draw"
+                  onClick={() => setOpenPile('DRAW')}
+                  className={`rounded border px-2.5 py-1 font-mono text-xs font-bold transition cursor-pointer ${
+                    openPile === 'DRAW'
+                      ? 'border-amber-400 bg-amber-950/60 text-amber-200'
+                      : 'border-stone-700 bg-stone-900 text-stone-400 hover:text-stone-200'
+                  }`}
+                >
+                  Draw ({combat.draw_pile.length})
+                </button>
+                <button
+                  type="button"
+                  data-testid="pile-tab-discard"
+                  onClick={() => setOpenPile('DISCARD')}
+                  className={`rounded border px-2.5 py-1 font-mono text-xs font-bold transition cursor-pointer ${
+                    openPile === 'DISCARD'
+                      ? 'border-amber-400 bg-amber-950/60 text-amber-200'
+                      : 'border-stone-700 bg-stone-900 text-stone-400 hover:text-stone-200'
+                  }`}
+                >
+                  Discard ({combat.discard_pile.length})
+                </button>
+                <button
+                  type="button"
+                  data-testid="close-pile-viewer-btn"
+                  onClick={() => setOpenPile(null)}
+                  className="rounded border border-stone-700 bg-stone-900 px-2.5 py-1 font-mono text-xs text-stone-300 hover:border-amber-500 hover:text-amber-200 cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-3 overflow-y-auto pr-1">
+              {(() => {
+                const pileCards =
+                  openPile === 'DRAW'
+                    ? [...combat.draw_pile].sort((a, b) => {
+                        const nameA = CARD_BY_ID.get(a.card_id)?.name ?? a.card_id;
+                        const nameB = CARD_BY_ID.get(b.card_id)?.name ?? b.card_id;
+                        return nameA.localeCompare(nameB);
+                      })
+                    : [...combat.discard_pile].reverse();
+
+                if (pileCards.length === 0) {
+                  return (
+                    <div className="rounded border border-stone-800 bg-stone-900/50 py-10 text-center font-mono text-xs text-stone-400">
+                      No cards currently in {openPile === 'DRAW' ? 'draw' : 'discard'} pile.
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3">
+                    {pileCards.map((cardInst) => {
+                      const def = CARD_BY_ID.get(cardInst.card_id);
+                      if (!def) {
+                        return null;
+                      }
+                      const tagStyle = CARD_UNIT_TAG_STYLES[def.unit_tag];
+                      const matching = getMatchingUnitNames(
+                        def.unit_tag,
+                        combat.player_units,
+                        def.unit_id,
+                      );
+                      return (
+                        <div
+                          key={cardInst.instance_id}
+                          data-testid={`pile-card-${def.id}`}
+                          className={`flex flex-col justify-between rounded-md border border-stone-800 bg-stone-900/80 p-2.5 text-left ${tagStyle.accentBorderClass}`}
+                        >
+                          <div className="space-y-1.5">
+                            <div className="flex items-start justify-between gap-1">
+                              <span className="text-xs font-bold text-stone-100">
+                                {def.name}
+                              </span>
+                              <span className="shrink-0 rounded bg-amber-600/30 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-200">
+                                {def.cp_cost === null ? '—' : `${def.cp_cost} CP`}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1 font-mono text-[10px]">
+                              <span
+                                className={`rounded px-1.5 py-0.5 font-bold ${tagStyle.badgeClass}`}
+                              >
+                                {tagStyle.icon} {tagStyle.label}
+                              </span>
+                              {def.resource_cost.ammo && (
+                                <span className="rounded bg-sky-950 px-1 py-0.5 text-sky-300">
+                                  {def.resource_cost.ammo} Ammo
+                                </span>
+                              )}
+                              {def.resource_cost.fuel && (
+                                <span className="rounded bg-orange-950 px-1 py-0.5 text-orange-300">
+                                  {def.resource_cost.fuel} Fuel
+                                </span>
+                              )}
+                            </div>
+                            <div className="truncate font-mono text-[10px] text-stone-400">
+                              {matching.length > 0
+                                ? `Unit: ${matching.join(', ')}`
+                                : 'No matching unit'}
+                            </div>
+                            <CardDescription text={def.description} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

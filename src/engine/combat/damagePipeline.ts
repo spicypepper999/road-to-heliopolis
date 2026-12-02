@@ -1,5 +1,6 @@
-import { ENEMY_BY_ID, MOD_BY_ID, UNIT_BY_ID } from '../../data';
+import { CARD_BY_ID, ENEMY_BY_ID, MOD_BY_ID, UNIT_BY_ID } from '../../data';
 import type { DamageType, GridSide } from '../../types';
+import { doesUnitMatchCard } from './cardResolver';
 import { getEnemyUnitAt, getPlayerUnitAt, ROW_FRONT, ROW_REAR } from './grid';
 import { getStatusStacks, hasStatus } from './statusEffects';
 import type {
@@ -256,6 +257,11 @@ export function applyDamageToPlayerUnit(
       remainingCargo: nextResources.cargo,
     });
   }
+  let nextHand = state.hand;
+  let nextDrawPile = state.draw_pile;
+  let nextDiscardPile = state.discard_pile;
+  let nextExhaustPile = state.exhaust_pile;
+
   if (targetDestroyed) {
     emittedEvents.push({
       type: 'UNIT_DESTROYED',
@@ -264,12 +270,46 @@ export function applyDamageToPlayerUnit(
       unitId: target.unit_id,
       coord: { lane: target.position.lane, row: target.position.row },
     });
+
+    const aliveAfter = nextUnits.filter((u) => u.current_hull > 0);
+    const keepCard = (cardInst: { card_id: string }): boolean => {
+      const def = CARD_BY_ID.get(cardInst.card_id);
+      if (!def || def.unit_tag === 'UNIVERSAL' || def.unit_tag === 'STATUS') {
+        return true;
+      }
+      return aliveAfter.some((u) => doesUnitMatchCard(u, def));
+    };
+
+    const beforeTotal =
+      state.hand.length +
+      state.draw_pile.length +
+      state.discard_pile.length +
+      state.exhaust_pile.length;
+    nextHand = state.hand.filter(keepCard);
+    nextDrawPile = state.draw_pile.filter(keepCard);
+    nextDiscardPile = state.discard_pile.filter(keepCard);
+    nextExhaustPile = state.exhaust_pile.filter(keepCard);
+    const removedCount =
+      beforeTotal -
+      (nextHand.length +
+        nextDrawPile.length +
+        nextDiscardPile.length +
+        nextExhaustPile.length);
+    if (removedCount > 0) {
+      logEntries.push(
+        `Deleted ${removedCount} card(s) tied to destroyed ${target.unit_id}.`,
+      );
+    }
   }
 
   return {
     state: {
       ...state,
       player_units: nextUnits,
+      hand: nextHand,
+      draw_pile: nextDrawPile,
+      discard_pile: nextDiscardPile,
+      exhaust_pile: nextExhaustPile,
       resources: nextResources,
       last_events: emittedEvents,
       log: logEntries,

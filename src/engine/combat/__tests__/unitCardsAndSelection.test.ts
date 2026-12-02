@@ -7,11 +7,12 @@ import {
   rollEventCardDraft,
 } from '../../economy';
 import {
-  convertDeadUnitCards,
+  applyDamageToPlayerUnit,
   createSeededRng,
   doesUnitMatchCard,
   initCombat,
   playCard,
+  pruneDeadUnitCards,
   ROW_FRONT,
   type CombatUnitState,
 } from '../index';
@@ -48,7 +49,7 @@ describe('Unit-centric card base, recruitment defaults, and multi-unit selection
     ).toHaveLength(2);
   });
 
-  it('restricts unit_id-bound cards to their exact unit and applies Dead Unit Rule per unit_id', () => {
+  it('restricts unit_id-bound cards to their exact unit and deletes dead-unit cards immediately', () => {
     const landshipCard = CARD_BY_ID.get('card_lg_armored_spear')!;
     const sharedArmoredCard = CARD_BY_ID.get('card_lg_ap_round')!;
 
@@ -58,16 +59,39 @@ describe('Unit-centric card base, recruitment defaults, and multi-unit selection
 
     const run = createInitialLeagueRunState();
     const combat = initCombat(run, 'enc_s1_scouts', createSeededRng(99));
-    // Half-Track is alive, Landship is NOT in roster -> Landship unique card converts to dead_weight
-    const converted = convertDeadUnitCards(
+    // Half-Track is alive, Landship is NOT in roster -> Landship unique card is deleted, shared ARMORED stays
+    const pruned = pruneDeadUnitCards(
       [
         { instance_id: 'u1', card_id: 'card_lg_armored_spear', upgraded: false },
         { instance_id: 'u2', card_id: 'card_lg_ap_round', upgraded: false },
       ],
       combat.player_units,
     );
-    expect(converted[0]?.card_id).toBe('card_dead_weight');
-    expect(converted[1]?.card_id).toBe('card_lg_ap_round');
+    expect(pruned).toHaveLength(1);
+    expect(pruned[0]?.card_id).toBe('card_lg_ap_round');
+
+    // Mid-combat unit death deletes all cards tied to that unit from hand, draw_pile, and discard_pile
+    const mortar = combat.player_units.find(
+      (u) => u.unit_id === 'unit_lg_mortar',
+    )!;
+    const killedRes = applyDamageToPlayerUnit(combat, mortar.instance_id, {
+      baseDamage: 50,
+      ignoreArmor: true,
+    });
+    expect(killedRes.targetDestroyed).toBe(true);
+    const remaining = [
+      ...killedRes.state.hand,
+      ...killedRes.state.draw_pile,
+      ...killedRes.state.discard_pile,
+    ];
+    expect(
+      remaining.filter(
+        (c) =>
+          c.card_id === 'card_lg_hemortar' ||
+          c.card_id === 'card_lg_smoke_round',
+      ),
+    ).toHaveLength(0);
+    expect(remaining).toHaveLength(10);
   });
 
   it('only offers unit-unique draft/shop cards for units currently alive in the roster', () => {

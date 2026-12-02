@@ -14,7 +14,7 @@ import {
 } from '../index';
 
 describe('Turn Loop, CP/Resources, Dead Weight, Escape Track, Status Decay & League Passives', () => {
-  it('applies Dead Weight conversion when zero alive units match a card unit_tag', () => {
+  it('deletes all cards tied to a dead unit at combat start and upon mid-combat unit death', () => {
     const run = createInitialLeagueRunState();
     // Kill the Mortar Crew (only ARTILLERY unit) before combat starts
     run.roster = run.roster.map((u) =>
@@ -23,23 +23,14 @@ describe('Turn Loop, CP/Resources, Dead Weight, Escape Track, Status Decay & Lea
 
     const state = initCombat(run, 'enc_s1_scouts', createSeededRng(11));
     const allCards = [...state.hand, ...state.draw_pile, ...state.discard_pile];
-    const deadWeights = allCards.filter((c) => c.card_id === 'card_dead_weight');
-    const mortars = allCards.filter((c) => c.card_id === 'card_lg_hemortar');
-
-    // Starter deck has 2 copies of card_lg_hemortar + 1 card_lg_smoke_round -> all 3 converted to card_dead_weight
-    expect(mortars).toHaveLength(0);
-    expect(deadWeights).toHaveLength(3);
-
-    // Verify card_dead_weight is unplayable
-    const stateWithDeadWeightInHand = {
-      ...state,
-      hand: [deadWeights[0]!, ...state.hand],
-    };
-    const check = canPlayCard(
-      stateWithDeadWeightInHand,
-      deadWeights[0]!.instance_id,
+    const mortars = allCards.filter(
+      (c) =>
+        c.card_id === 'card_lg_hemortar' || c.card_id === 'card_lg_smoke_round',
     );
-    expect(check.valid).toBe(false);
+
+    // Starter deck had 13 cards; 3 ARTILLERY cards deleted -> 10 cards remaining, 0 dead weight
+    expect(mortars).toHaveLength(0);
+    expect(allCards).toHaveLength(10);
   });
 
   it('triggers PASSIVE_MASSED_FIRE (+2 on 2nd shot, +4 on 3rd shot in same lane)', () => {

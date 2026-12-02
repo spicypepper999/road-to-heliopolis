@@ -7,6 +7,7 @@ import {
   endPlayerTurn,
   initCombat,
   playCard,
+  pruneDeadUnitCards,
   repositionDeploymentUnit,
   type CombatState,
   type PlayCardOptions,
@@ -250,13 +251,16 @@ function syncCombatOutcomeToRun(
     };
   });
 
+  const nextRoster =
+    combat.phase === 'DEFEAT'
+      ? syncedRoster
+      : applyPostCombatUnitPassives(syncedRoster);
+
   const baseRun: RunState = {
     ...run,
     resources: { ...combat.resources },
-    roster:
-      combat.phase === 'DEFEAT'
-        ? syncedRoster
-        : applyPostCombatUnitPassives(syncedRoster),
+    roster: nextRoster,
+    deck: pruneDeadUnitCards(run.deck, nextRoster),
   };
 
   if (combat.phase === 'DEFEAT') {
@@ -350,7 +354,17 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       return;
     }
 
-    const travelRes = travelAlongEdge(state.run, edge);
+    const rawTravelRes = travelAlongEdge(state.run, edge);
+    const travelRes = {
+      ...rawTravelRes,
+      runState: {
+        ...rawTravelRes.runState,
+        deck: pruneDeadUnitCards(
+          rawTravelRes.runState.deck,
+          rawTravelRes.runState.roster,
+        ),
+      },
+    };
     const nextRngStep = state.rngStep + 1;
     const rng = createSeededRng(state.seed + nextRngStep * 31);
 
@@ -827,7 +841,14 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     try {
       const nextRngStep = state.rngStep + 1;
       const rng = createSeededRng(state.seed + nextRngStep * 83);
-      const res = resolveEventChoice(state.run, event, choiceId, rng, options);
+      const rawRes = resolveEventChoice(state.run, event, choiceId, rng, options);
+      const res = {
+        ...rawRes,
+        runState: {
+          ...rawRes.runState,
+          deck: pruneDeadUnitCards(rawRes.runState.deck, rawRes.runState.roster),
+        },
+      };
 
       if (res.triggered_encounter_id) {
         const combat = initCombat(

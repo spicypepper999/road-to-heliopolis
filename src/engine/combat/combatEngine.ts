@@ -85,30 +85,22 @@ function checkCombatOutcome(state: CombatState): CombatState {
 }
 
 /**
- * Applies the Dead Unit Rule:
- * If a card has a unit_tag (other than UNIVERSAL / STATUS) and zero alive
- * friendly units possess that tag, transform it into card_dead_weight for combat.
+ * Deletes all cards tied to units that have zero surviving eligible owners
+ * (matching by `card.unit_id` when set, otherwise by `card.unit_tag`).
+ * UNIVERSAL and STATUS cards are always preserved.
  */
-export function convertDeadUnitCards(
-  deck: readonly CombatCardInstance[],
-  playerUnits: readonly CombatUnitState[],
-): CombatCardInstance[] {
+export function pruneDeadUnitCards<T extends { card_id: string }>(
+  deck: readonly T[],
+  playerUnits: readonly Pick<CombatUnitState, 'unit_id' | 'current_hull'>[],
+): T[] {
   const aliveUnits = playerUnits.filter((u) => u.current_hull > 0);
 
-  return deck.map((cardInst) => {
+  return deck.filter((cardInst) => {
     const def = CARD_BY_ID.get(cardInst.card_id);
     if (!def || def.unit_tag === 'UNIVERSAL' || def.unit_tag === 'STATUS') {
-      return cardInst;
+      return true;
     }
-    const hasOwner = aliveUnits.some((unit) => doesUnitMatchCard(unit, def));
-    if (!hasOwner) {
-      return {
-        ...cardInst,
-        original_card_id: cardInst.original_card_id ?? cardInst.card_id,
-        card_id: 'card_dead_weight',
-      };
-    }
-    return cardInst;
+    return aliveUnits.some((unit) => doesUnitMatchCard(unit, def));
   });
 }
 
@@ -216,8 +208,8 @@ export function initCombat(
     },
   );
 
-  // Build draw pile with Dead Unit Rule
-  let drawPile: CombatCardInstance[] = convertDeadUnitCards(
+  // Build draw pile, deleting any cards tied to dead units
+  let drawPile: CombatCardInstance[] = pruneDeadUnitCards(
     runState.deck.map((c) => ({ ...c })),
     playerUnits,
   );
