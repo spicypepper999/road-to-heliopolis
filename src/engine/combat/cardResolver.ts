@@ -275,22 +275,35 @@ export function validatePlayCard(
             reason: 'No alive unit can move.',
           };
         }
-        const affordableUnit = movableUnits.find((u) => {
-          const uCosts = getEffectiveCosts(state, card, null, [u]);
-          return (
-            state.cp >= uCosts.cp &&
-            getTotalAvailableAmmo(state) >= uCosts.ammo &&
-            state.resources.fuel >= uCosts.fuel &&
-            state.resources.supplies >= uCosts.supplies
-          );
-        });
-        if (!affordableUnit) {
+        const affordableUnits = movableUnits
+          .map((u) => ({ unit: u, costs: getEffectiveCosts(state, card, null, [u]) }))
+          .filter(
+            ({ costs: uCosts }) =>
+              state.cp >= uCosts.cp &&
+              getTotalAvailableAmmo(state) >= uCosts.ammo &&
+              state.resources.fuel >= uCosts.fuel &&
+              state.resources.supplies >= uCosts.supplies,
+          )
+          .sort((a, b) => a.costs.cp - b.costs.cp);
+        const cheapestAffordable = affordableUnits[0];
+        if (!cheapestAffordable) {
+          const cheapestAny = movableUnits
+            .map((u) => getEffectiveCosts(state, card, null, [u]))
+            .sort((a, b) => a.cp - b.cp)[0];
           return {
             valid: false,
             reason: 'Insufficient CP or resources to move any unit.',
+            effectiveCpCost: cheapestAny?.cp,
+            effectiveResourceCost: cheapestAny
+              ? {
+                  ammo: cheapestAny.ammo,
+                  fuel: cheapestAny.fuel,
+                  supplies: cheapestAny.supplies,
+                }
+              : undefined,
           };
         }
-        movingUnits.push(affordableUnit);
+        movingUnits.push(cheapestAffordable.unit);
       } else {
         return {
           valid: false,
@@ -376,39 +389,48 @@ export function validatePlayCard(
   }
 
   const costs = getEffectiveCosts(state, card, sourceUnit, movingUnits);
+  const effectiveResourceCost = {
+    ammo: costs.ammo,
+    fuel: costs.fuel,
+    supplies: costs.supplies,
+  };
   if (state.cp < costs.cp) {
     return {
       valid: false,
       reason: `Insufficient CP (need ${costs.cp}, have ${state.cp}).`,
+      effectiveCpCost: costs.cp,
+      effectiveResourceCost,
     };
   }
   if (getTotalAvailableAmmo(state) < costs.ammo) {
     return {
       valid: false,
       reason: `Insufficient Ammo (need ${costs.ammo}, have ${getTotalAvailableAmmo(state)}).`,
+      effectiveCpCost: costs.cp,
+      effectiveResourceCost,
     };
   }
   if (state.resources.fuel < costs.fuel) {
     return {
       valid: false,
       reason: `Insufficient Fuel (need ${costs.fuel}, have ${state.resources.fuel}).`,
+      effectiveCpCost: costs.cp,
+      effectiveResourceCost,
     };
   }
   if (state.resources.supplies < costs.supplies) {
     return {
       valid: false,
       reason: `Insufficient Supplies (need ${costs.supplies}, have ${state.resources.supplies}).`,
+      effectiveCpCost: costs.cp,
+      effectiveResourceCost,
     };
   }
 
   return {
     valid: true,
     effectiveCpCost: costs.cp,
-    effectiveResourceCost: {
-      ammo: costs.ammo,
-      fuel: costs.fuel,
-      supplies: costs.supplies,
-    },
+    effectiveResourceCost,
   };
 }
 

@@ -15,7 +15,15 @@ export type SoundCue =
   | 'shield_gain'
   | 'ui_click'
   | 'card_hover'
-  | 'turn_bell';
+  | 'card_draw'
+  | 'card_play'
+  | 'card_discard'
+  | 'target_lock'
+  | 'turn_bell'
+  | 'victory_horn'
+  | 'defeat_klaxon';
+
+export type MusicTrack = 'map' | 'combat' | 'boss';
 
 export interface AudioSettings {
   master: number;
@@ -33,6 +41,10 @@ const DEFAULT_SETTINGS: AudioSettings = {
   muted: false,
 };
 
+function clamp01(value: number): number {
+  return Math.max(0, Math.min(1, value));
+}
+
 function loadAudioSettings(): AudioSettings {
   if (typeof window === 'undefined' || !window.localStorage) {
     return { ...DEFAULT_SETTINGS };
@@ -46,15 +58,15 @@ function loadAudioSettings(): AudioSettings {
     return {
       master:
         typeof parsed.master === 'number'
-          ? Math.max(0, Math.min(1, parsed.master))
+          ? clamp01(parsed.master)
           : DEFAULT_SETTINGS.master,
       sfx:
         typeof parsed.sfx === 'number'
-          ? Math.max(0, Math.min(1, parsed.sfx))
+          ? clamp01(parsed.sfx)
           : DEFAULT_SETTINGS.sfx,
       music:
         typeof parsed.music === 'number'
-          ? Math.max(0, Math.min(1, parsed.music))
+          ? clamp01(parsed.music)
           : DEFAULT_SETTINGS.music,
       muted: Boolean(parsed.muted),
     };
@@ -74,11 +86,63 @@ function saveAudioSettings(settings: AudioSettings): void {
   }
 }
 
-class SoundManager {
+/**
+ * Maps a deterministic CombatEvent to its primary SFX cue.
+ */
+export function resolveCombatEventCue(event: CombatEvent): SoundCue | null {
+  switch (event.type) {
+    case 'UNIT_MOVED':
+    case 'UNITS_SWAPPED':
+      return 'engine_move';
+    case 'ATTACK_FIRED':
+      if (event.isFlanking) {
+        return 'flank_alert';
+      }
+      if (
+        event.targeting === 'INDIRECT_ANY' ||
+        event.targeting === 'INDIRECT_AOE_CROSS'
+      ) {
+        return 'mortar_launch';
+      }
+      return 'cannon_fire';
+    case 'DAMAGE_RESOLVED':
+      if (event.hullDamage > 0) {
+        return 'hull_impact';
+      }
+      if (event.shieldAbsorbed > 0) {
+        return 'shield_hit';
+      }
+      if (event.armorBlocked > 0) {
+        return 'armor_ricochet';
+      }
+      return null;
+    case 'CARGO_LOST':
+      return 'cargo_break';
+    case 'STATUS_APPLIED':
+      return 'status_apply';
+    case 'SHIELD_GAINED':
+      return 'shield_gain';
+    case 'UNIT_DESTROYED':
+      return 'unit_destroyed';
+    case 'TURN_STARTED':
+      return 'turn_bell';
+    default:
+      return null;
+  }
+}
+
+export class SoundManager {
   private settings: AudioSettings = loadAudioSettings();
   private howls = new Map<SoundCue, Howl>();
   private missingAssets = new Set<SoundCue>();
+  private musicHowls = new Map<MusicTrack, Howl>();
+  private missingMusicTracks = new Set<MusicTrack>();
+  private currentMusicTrack: MusicTrack | null = null;
+  private activeMusicHowl: Howl | null = null;
   private audioCtx: AudioContext | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
+  private ambientGain: GainNode | null = null;
+  private ambientSource: AudioBufferSourceNode | null = null;
   private listeners = new Set<() => void>();
 
   constructor() {
@@ -87,6 +151,10 @@ class SoundManager {
 
   public getSettings(): AudioSettings {
     return { ...this.settings };
+  }
+
+  public getCurrentMusicTrack(): MusicTrack | null {
+    return this.currentMusicTrack;
   }
 
   public subscribe(listener: () => void): () => void {
@@ -106,12 +174,53 @@ class SoundManager {
     }
     Howler.mute(this.settings.muted);
     Howler.volume(this.settings.master);
+    this.syncMusicVolume();
+  }
+
+  public getEffectiveSfxVolume(): number {
+    if (this.settings.muted) {
+      return 0;
+    }
+    return clamp01(this.settings.master * this.settings.sfx);
+  }
+
+  public getEffectiveMusicVolume(): number {
+    if (this.settings.muted) {
+      return 0;
+    }
+    return clamp01(this.settings.master * this.settings.music);
+  }
+
+  private syncMusicVolume(): void {
+    const musicVol = this.getEffectiveMusicVolume();
+    if (this.activeMusicHowl) {
+      this.activeMusicHowl.volume(musicVol);
+    }
+    if (this.ambientGain && this.audioCtx) {
+      this.ambientGain.gain.setTargetAtTime(
+        musicVol * 0.08,
+        this.audioCtx.currentTime,
+        0.15,
+      );
+    }
   }
 
   public updateSettings(partial: Partial<AudioSettings>): AudioSettings {
     this.settings = {
-      ...this.settings,
-      ...partial,
+      master:
+        typeof partial.master === 'number'
+          ? clamp01(partial.master)
+          : this.settings.master,
+      sfx:
+        typeof partial.sfx === 'number'
+          ? clamp01(partial.sfx)
+          : this.settings.sfx,
+      music:
+        typeof partial.music === 'number'
+          ? clamp01(partial.music)
+          : this.settings.music,
+      muted:
+        typeof partial.muted === 'boolean' ? partial.muted : this.settings.muted,
     };
     this.syncHowlerGlobal();
     saveAudioSettings(this.settings);
@@ -121,13 +230,6 @@ class SoundManager {
 
   public toggleMute(): AudioSettings {
     return this.updateSettings({ muted: !this.settings.muted });
-  }
-
-  private getEffectiveSfxVolume(): number {
-    if (this.settings.muted) {
-      return 0;
-    }
-    return Math.max(0, Math.min(1, this.settings.master * this.settings.sfx));
   }
 
   private getAudioContext(): AudioContext | null {
@@ -150,9 +252,149 @@ class SoundManager {
     return this.audioCtx;
   }
 
+  private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
+      return this.noiseBuffer;
+    }
+    const length = ctx.sampleRate * 1.5;
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < length; i++) {
+      const white = Math.random() * 2 - 1;
+      // Slightly warm pink-ish noise so explosions & desert wind sound organic
+      last = (last + 0.06 * white) / 1.06;
+      data[i] = Math.max(-1, Math.min(1, white * 0.65 + last * 1.6));
+    }
+    this.noiseBuffer = buffer;
+    return buffer;
+  }
+
   /**
-   * Plays a sound cue via Howler if `/public/assets/audio/<cue>.ogg` exists,
-   * otherwise synthesizes a diesel-punk procedural Web Audio fallback with slight pitch jitter.
+   * Crossfades to a looping music track from `/public/assets/audio/music/<track>.ogg`,
+   * falling back cleanly to a subtle desert-wind ambient bed if no music file exists yet.
+   */
+  public playMusic(track: MusicTrack): void {
+    if (this.currentMusicTrack === track) {
+      return;
+    }
+    const previousHowl = this.activeMusicHowl;
+    this.currentMusicTrack = track;
+
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    if (previousHowl) {
+      const prevVol = previousHowl.volume();
+      previousHowl.fade(prevVol, 0, 500);
+      window.setTimeout(() => {
+        if (this.activeMusicHowl !== previousHowl) {
+          previousHowl.stop();
+        }
+      }, 540);
+      this.activeMusicHowl = null;
+    }
+
+    if (this.missingMusicTracks.has(track)) {
+      this.ensureDesertAmbientFallback();
+      return;
+    }
+
+    let howl = this.musicHowls.get(track);
+    if (!howl) {
+      howl = new Howl({
+        src: [
+          `./assets/audio/music/${track}.ogg`,
+          `./assets/audio/music/${track}.mp3`,
+        ],
+        loop: true,
+        volume: 0,
+        preload: true,
+        onload: () => {
+          if (this.currentMusicTrack === track && howl) {
+            this.stopDesertAmbientFallback();
+            this.activeMusicHowl = howl;
+            howl.play();
+            howl.fade(0, this.getEffectiveMusicVolume(), 650);
+          }
+        },
+        onloaderror: () => {
+          this.missingMusicTracks.add(track);
+          if (this.currentMusicTrack === track) {
+            this.ensureDesertAmbientFallback();
+          }
+        },
+      });
+      this.musicHowls.set(track, howl);
+    } else if (howl.state() === 'loaded') {
+      this.stopDesertAmbientFallback();
+      this.activeMusicHowl = howl;
+      howl.volume(0);
+      howl.play();
+      howl.fade(0, this.getEffectiveMusicVolume(), 650);
+    }
+  }
+
+  public stopMusic(): void {
+    this.currentMusicTrack = null;
+    if (this.activeMusicHowl) {
+      this.activeMusicHowl.stop();
+      this.activeMusicHowl = null;
+    }
+    this.stopDesertAmbientFallback();
+  }
+
+  private ensureDesertAmbientFallback(): void {
+    if (this.ambientSource || typeof window === 'undefined') {
+      this.syncMusicVolume();
+      return;
+    }
+    const ctx = this.audioCtx;
+    // Only start procedural ambient once user interaction has unlocked AudioContext
+    if (!ctx || ctx.state !== 'running') {
+      return;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = this.getNoiseBuffer(ctx);
+    src.loop = true;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 340;
+    filter.Q.value = 0.7;
+
+    const gain = ctx.createGain();
+    gain.gain.value = this.getEffectiveMusicVolume() * 0.08;
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start();
+
+    this.ambientSource = src;
+    this.ambientGain = gain;
+  }
+
+  private stopDesertAmbientFallback(): void {
+    if (this.ambientSource) {
+      try {
+        this.ambientSource.stop();
+      } catch {
+        // Already stopped
+      }
+      this.ambientSource.disconnect();
+      this.ambientSource = null;
+    }
+    if (this.ambientGain) {
+      this.ambientGain.disconnect();
+      this.ambientGain = null;
+    }
+  }
+
+  /**
+   * Plays a sound cue via Howler if `/public/assets/audio/sfx/<cue>.ogg` (or legacy `/audio/<cue>.ogg`)
+   * exists, otherwise synthesizes a diesel-punk procedural Web Audio fallback with pitch jitter.
    */
   public play(cue: SoundCue): void {
     const vol = this.getEffectiveSfxVolume();
@@ -166,7 +408,11 @@ class SoundManager {
       let howl = this.howls.get(cue);
       if (!howl) {
         howl = new Howl({
-          src: [`./assets/audio/${cue}.ogg`, `./assets/audio/${cue}.wav`],
+          src: [
+            `./assets/audio/sfx/${cue}.ogg`,
+            `./assets/audio/${cue}.ogg`,
+            `./assets/audio/sfx/${cue}.wav`,
+          ],
           volume: vol,
           preload: false,
           onloaderror: () => {
@@ -188,6 +434,37 @@ class SoundManager {
     this.playProceduralFallback(cue, vol, pitch);
   }
 
+  private playNoiseBurst(
+    ctx: AudioContext,
+    duration: number,
+    volume: number,
+    filterType: BiquadFilterType,
+    freqStart: number,
+    freqEnd: number,
+  ): void {
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.getNoiseBuffer(ctx);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.frequency.setValueAtTime(freqStart, now);
+    filter.frequency.exponentialRampToValueAtTime(
+      Math.max(40, freqEnd),
+      now + duration,
+    );
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(now);
+    src.stop(now + duration);
+  }
+
   private playProceduralFallback(
     cue: SoundCue,
     volume: number,
@@ -197,6 +474,14 @@ class SoundManager {
     if (!ctx) {
       return;
     }
+    if (
+      this.currentMusicTrack &&
+      this.missingMusicTracks.has(this.currentMusicTrack) &&
+      !this.ambientSource
+    ) {
+      this.ensureDesertAmbientFallback();
+    }
+
     const now = ctx.currentTime;
     const gain = ctx.createGain();
     gain.connect(ctx.destination);
@@ -205,46 +490,57 @@ class SoundManager {
       case 'cannon_fire':
       case 'hull_impact':
       case 'unit_destroyed': {
-        const duration = cue === 'unit_destroyed' ? 0.28 : 0.16;
+        const duration = cue === 'unit_destroyed' ? 0.36 : 0.18;
         const osc = ctx.createOscillator();
         osc.type = 'sawtooth';
         osc.frequency.setValueAtTime(
-          (cue === 'cannon_fire' ? 140 : 110) * pitch,
+          (cue === 'cannon_fire' ? 155 : 115) * pitch,
           now,
         );
-        osc.frequency.exponentialRampToValueAtTime(34, now + duration);
+        osc.frequency.exponentialRampToValueAtTime(30, now + duration);
         gain.gain.setValueAtTime(volume * 0.28, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
         osc.connect(gain);
         osc.start(now);
         osc.stop(now + duration);
+
+        // Diesel ballistic noise crack / explosion rumble
+        this.playNoiseBurst(
+          ctx,
+          cue === 'unit_destroyed' ? 0.42 : 0.15,
+          volume * (cue === 'unit_destroyed' ? 0.34 : 0.22),
+          cue === 'cannon_fire' ? 'bandpass' : 'lowpass',
+          cue === 'cannon_fire' ? 1400 * pitch : 750 * pitch,
+          cue === 'cannon_fire' ? 280 : 95,
+        );
         break;
       }
 
       case 'mortar_launch': {
         const osc = ctx.createOscillator();
         osc.type = 'triangle';
-        osc.frequency.setValueAtTime(220 * pitch, now);
-        osc.frequency.exponentialRampToValueAtTime(520 * pitch, now + 0.09);
-        osc.frequency.exponentialRampToValueAtTime(75, now + 0.26);
-        gain.gain.setValueAtTime(volume * 0.24, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.frequency.setValueAtTime(190 * pitch, now);
+        osc.frequency.exponentialRampToValueAtTime(520 * pitch, now + 0.08);
+        osc.frequency.exponentialRampToValueAtTime(70, now + 0.28);
+        gain.gain.setValueAtTime(volume * 0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
         osc.connect(gain);
         osc.start(now);
-        osc.stop(now + 0.26);
+        osc.stop(now + 0.28);
+        this.playNoiseBurst(ctx, 0.14, volume * 0.18, 'lowpass', 520, 120);
         break;
       }
 
       case 'flank_alert': {
         const osc = ctx.createOscillator();
         osc.type = 'square';
-        osc.frequency.setValueAtTime(640 * pitch, now);
-        osc.frequency.setValueAtTime(480 * pitch, now + 0.07);
+        osc.frequency.setValueAtTime(660 * pitch, now);
+        osc.frequency.setValueAtTime(490 * pitch, now + 0.075);
         gain.gain.setValueAtTime(volume * 0.14, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
         osc.connect(gain);
         osc.start(now);
-        osc.stop(now + 0.16);
+        osc.stop(now + 0.17);
         break;
       }
 
@@ -254,47 +550,90 @@ class SoundManager {
         const osc = ctx.createOscillator();
         osc.type = cue === 'armor_ricochet' ? 'triangle' : 'sine';
         const base =
-          cue === 'armor_ricochet' ? 920 : cue === 'shield_gain' ? 420 : 620;
+          cue === 'armor_ricochet' ? 1020 : cue === 'shield_gain' ? 420 : 620;
         osc.frequency.setValueAtTime(base * pitch, now);
         osc.frequency.exponentialRampToValueAtTime(
-          (cue === 'shield_gain' ? 760 : base * 0.55) * pitch,
-          now + 0.12,
+          (cue === 'shield_gain' ? 780 : base * 0.52) * pitch,
+          now + 0.13,
         );
         gain.gain.setValueAtTime(volume * 0.16, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
         osc.connect(gain);
         osc.start(now);
-        osc.stop(now + 0.12);
+        osc.stop(now + 0.13);
+        if (cue === 'armor_ricochet') {
+          this.playNoiseBurst(ctx, 0.08, volume * 0.14, 'highpass', 2400, 1200);
+        }
         break;
       }
 
       case 'engine_move': {
         const osc = ctx.createOscillator();
         osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(65 * pitch, now);
-        osc.frequency.linearRampToValueAtTime(88 * pitch, now + 0.14);
-        gain.gain.setValueAtTime(volume * 0.12, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.frequency.setValueAtTime(62 * pitch, now);
+        osc.frequency.linearRampToValueAtTime(92 * pitch, now + 0.15);
+        gain.gain.setValueAtTime(volume * 0.13, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
         osc.connect(gain);
         osc.start(now);
-        osc.stop(now + 0.16);
+        osc.stop(now + 0.18);
         break;
       }
 
       case 'cargo_break':
       case 'status_apply':
-      case 'turn_bell': {
+      case 'turn_bell':
+      case 'victory_horn':
+      case 'defeat_klaxon': {
         const osc = ctx.createOscillator();
-        osc.type = 'sine';
+        osc.type = cue === 'victory_horn' || cue === 'defeat_klaxon' ? 'sawtooth' : 'sine';
         const freq =
-          cue === 'cargo_break' ? 190 : cue === 'turn_bell' ? 520 : 380;
+          cue === 'cargo_break'
+            ? 190
+            : cue === 'turn_bell'
+              ? 520
+              : cue === 'victory_horn'
+                ? 330
+                : cue === 'defeat_klaxon'
+                  ? 145
+                  : 380;
+        const dur =
+          cue === 'victory_horn' || cue === 'defeat_klaxon' ? 0.34 : 0.15;
         osc.frequency.setValueAtTime(freq * pitch, now);
-        osc.frequency.exponentialRampToValueAtTime(freq * 0.8 * pitch, now + 0.14);
-        gain.gain.setValueAtTime(volume * 0.15, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.frequency.exponentialRampToValueAtTime(
+          (cue === 'victory_horn' ? freq * 1.25 : freq * 0.8) * pitch,
+          now + dur,
+        );
+        gain.gain.setValueAtTime(volume * 0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
         osc.connect(gain);
         osc.start(now);
-        osc.stop(now + 0.15);
+        osc.stop(now + dur);
+        break;
+      }
+
+      case 'card_play':
+      case 'card_draw':
+      case 'card_discard':
+      case 'target_lock': {
+        const freq =
+          cue === 'target_lock'
+            ? 840
+            : cue === 'card_play'
+              ? 440
+              : cue === 'card_draw'
+                ? 580
+                : 340;
+        const osc = ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq * pitch, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.72, now + 0.065);
+        gain.gain.setValueAtTime(volume * 0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+        osc.connect(gain);
+        osc.start(now);
+        osc.stop(now + 0.065);
+        this.playNoiseBurst(ctx, 0.055, volume * 0.09, 'bandpass', 1800, 900);
         break;
       }
 
@@ -305,7 +644,7 @@ class SoundManager {
         const freq = cue === 'ui_click' ? 540 : 720;
         osc.frequency.setValueAtTime(freq * pitch, now);
         gain.gain.setValueAtTime(
-          volume * (cue === 'ui_click' ? 0.1 : 0.04),
+          volume * (cue === 'ui_click' ? 0.1 : 0.045),
           now,
         );
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
@@ -318,49 +657,9 @@ class SoundManager {
   }
 
   public playForCombatEvent(event: CombatEvent): void {
-    switch (event.type) {
-      case 'UNIT_MOVED':
-      case 'UNITS_SWAPPED':
-        this.play('engine_move');
-        break;
-      case 'ATTACK_FIRED':
-        if (event.isFlanking) {
-          this.play('flank_alert');
-        } else if (
-          event.targeting === 'INDIRECT_ANY' ||
-          event.targeting === 'INDIRECT_AOE_CROSS'
-        ) {
-          this.play('mortar_launch');
-        } else {
-          this.play('cannon_fire');
-        }
-        break;
-      case 'DAMAGE_RESOLVED':
-        if (event.hullDamage > 0) {
-          this.play('hull_impact');
-        } else if (event.shieldAbsorbed > 0) {
-          this.play('shield_hit');
-        } else if (event.armorBlocked > 0) {
-          this.play('armor_ricochet');
-        }
-        break;
-      case 'CARGO_LOST':
-        this.play('cargo_break');
-        break;
-      case 'STATUS_APPLIED':
-        this.play('status_apply');
-        break;
-      case 'SHIELD_GAINED':
-        this.play('shield_gain');
-        break;
-      case 'UNIT_DESTROYED':
-        this.play('unit_destroyed');
-        break;
-      case 'TURN_STARTED':
-        this.play('turn_bell');
-        break;
-      default:
-        break;
+    const cue = resolveCombatEventCue(event);
+    if (cue) {
+      this.play(cue);
     }
   }
 }

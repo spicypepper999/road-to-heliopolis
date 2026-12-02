@@ -2,11 +2,13 @@ import {
   formatStatusDecay,
   STATUS_EFFECT_REGISTRY,
 } from '../engine/combat';
-import type { StatusEffectId } from '../types';
+import type { StatusEffectId, StatusEffectInstance } from '../types';
+import { StatusEffectIcon } from './icons/DieselIcons';
 
 export interface StatusVisualStyle {
   badgeClass: string;
   textClass: string;
+  shortCode: string;
 }
 
 /**
@@ -15,48 +17,59 @@ export interface StatusVisualStyle {
  */
 export const STATUS_VISUAL_STYLES: Record<StatusEffectId, StatusVisualStyle> = {
   SHIELD: {
-    badgeClass: 'bg-sky-900/70 text-sky-200 border border-sky-700/60',
+    badgeClass: 'bg-sky-950/90 text-sky-200 border border-sky-500/80 shadow-sm',
     textClass: 'text-sky-300',
+    shortCode: 'SHD',
   },
   FORTIFIED: {
-    badgeClass: 'bg-emerald-950/90 text-emerald-200 border border-emerald-700/60',
+    badgeClass: 'bg-emerald-950/95 text-emerald-200 border border-emerald-500/80 shadow-sm',
     textClass: 'text-emerald-300',
+    shortCode: 'FORT',
   },
   BARRICADE: {
-    badgeClass: 'bg-emerald-950/90 text-emerald-200 border border-emerald-700/60',
+    badgeClass: 'bg-emerald-950/95 text-emerald-200 border border-teal-400/80 shadow-sm',
     textClass: 'text-emerald-300',
+    shortCode: 'BARR',
   },
   SMOKE: {
-    badgeClass: 'bg-stone-700 text-stone-100 border border-stone-500/60',
+    badgeClass: 'bg-stone-800/95 text-stone-100 border border-stone-400/80 shadow-sm',
     textClass: 'text-stone-200',
+    shortCode: 'SMK',
   },
   MARKED: {
-    badgeClass: 'bg-amber-950/90 text-amber-200 border border-amber-700/60',
+    badgeClass: 'bg-amber-950/95 text-amber-200 border border-amber-400/85 shadow-sm',
     textClass: 'text-amber-300',
+    shortCode: 'MRK',
   },
   SUPPRESSED: {
-    badgeClass: 'bg-rose-950/90 text-rose-200 border border-rose-700/60',
+    badgeClass: 'bg-rose-950/95 text-rose-200 border border-rose-500/85 shadow-sm',
     textClass: 'text-rose-300',
+    shortCode: 'SUPP',
   },
   STUNNED: {
-    badgeClass: 'bg-rose-950/90 text-rose-200 border border-rose-700/60',
+    badgeClass: 'bg-rose-950/95 text-rose-100 border border-red-400/90 shadow-sm',
     textClass: 'text-rose-300',
+    shortCode: 'STUN',
   },
   SHREDDED: {
-    badgeClass: 'bg-orange-950/90 text-orange-200 border border-orange-700/60',
+    badgeClass: 'bg-orange-950/95 text-orange-200 border border-orange-500/85 shadow-sm',
     textClass: 'text-orange-300',
+    shortCode: 'SHRD',
   },
   OVERHEAT: {
-    badgeClass: 'bg-purple-950 text-purple-200 border border-purple-700/60',
+    badgeClass: 'bg-purple-950/95 text-purple-200 border border-orange-500/80 shadow-sm',
     textClass: 'text-purple-300',
+    shortCode: 'HEAT',
   },
   GRIDLOCK: {
-    badgeClass: 'bg-purple-950 text-purple-200 border border-purple-700/60',
+    badgeClass: 'bg-purple-950/95 text-purple-200 border border-purple-500/80 shadow-sm',
     textClass: 'text-purple-300',
+    shortCode: 'LOCK',
   },
   EXHAUSTION: {
-    badgeClass: 'bg-purple-950 text-purple-200 border border-purple-700/60',
+    badgeClass: 'bg-purple-950/95 text-purple-200 border border-purple-400/80 shadow-sm',
     textClass: 'text-purple-300',
+    shortCode: 'EXH',
   },
 };
 
@@ -64,6 +77,7 @@ interface StatusBadgeProps {
   statusId: StatusEffectId;
   value?: number;
   labelOverride?: string;
+  compact?: boolean;
   className?: string;
   tooltipAlign?: 'left' | 'right';
 }
@@ -72,6 +86,7 @@ export function StatusBadge({
   statusId,
   value,
   labelOverride,
+  compact = false,
   className,
   tooltipAlign = 'left',
 }: StatusBadgeProps) {
@@ -82,31 +97,155 @@ export function StatusBadge({
 
   const displayLabel =
     labelOverride ??
-    (value !== undefined ? `${def.name} (${value})` : def.name);
+    (compact
+      ? value !== undefined
+        ? `${value}`
+        : visual.shortCode
+      : value !== undefined
+        ? `${def.name} (${value})`
+        : def.name);
 
   return (
     <span
       data-testid={`status-badge-${statusId}`}
       title={titleText}
-      className={`group relative inline-flex items-center rounded px-1.5 py-0.5 font-mono text-[10px] cursor-help ${className ?? visual.badgeClass}`}
+      className={`group relative inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none cursor-help ${className ?? visual.badgeClass}`}
     >
+      <StatusEffectIcon statusId={statusId} className="h-3 w-3 shrink-0" />
       <span>{displayLabel}</span>
       <span
         role="tooltip"
         data-testid={`status-tooltip-${statusId}`}
-        className={`pointer-events-none invisible absolute bottom-full z-50 mb-1.5 w-56 rounded-md border border-amber-700/70 bg-stone-950 p-2 text-left font-sans text-[11px] leading-snug text-stone-200 opacity-0 shadow-2xl transition-opacity group-hover:visible group-hover:opacity-100 ${
+        className={`pointer-events-none invisible absolute bottom-full z-50 mb-1.5 w-56 rounded-md border border-amber-700/80 bg-stone-950/98 p-2 text-left font-sans text-[11px] font-normal leading-snug text-stone-200 opacity-0 shadow-2xl transition-opacity group-hover:visible group-hover:opacity-100 ${
           tooltipAlign === 'right' ? 'right-0' : 'left-0'
         }`}
       >
-        <span className={`block font-bold ${visual.textClass}`}>
-          {def.name}
-          {value !== undefined ? ` (${value})` : ''}
+        <span className={`flex items-center gap-1.5 font-bold ${visual.textClass}`}>
+          <StatusEffectIcon statusId={statusId} className="h-3.5 w-3.5 shrink-0" />
+          <span>
+            {def.name}
+            {value !== undefined ? ` (${value})` : ''}
+          </span>
         </span>
-        <span className="mt-0.5 block text-stone-200">{def.description}</span>
+        <span className="mt-1 block text-stone-200">{def.description}</span>
         <span className="mt-1 block font-mono text-[10px] text-stone-400">
           {decayText}
         </span>
       </span>
     </span>
+  );
+}
+
+interface UnitStatusOverlayProps {
+  side: 'PLAYER' | 'ENEMY';
+  statuses: readonly StatusEffectInstance[];
+  smoked?: boolean;
+}
+
+/**
+ * Diegetic on-unit and on-tile status visual indicators so players can read
+ * tactical conditions (SMOKE, MARKED, SUPPRESSED, STUNNED, SHREDDED, FORTIFIED, BARRICADE)
+ * directly on the battlefield without needing to hover every badge.
+ */
+export function UnitStatusOverlay({
+  side,
+  statuses,
+  smoked = false,
+}: UnitStatusOverlayProps) {
+  const has = (id: StatusEffectId) => statuses.some((s) => s.id === id);
+  const isMarked = has('MARKED');
+  const isSuppressed = has('SUPPRESSED');
+  const isStunned = has('STUNNED');
+  const isShredded = has('SHREDDED');
+  const isFortified = has('FORTIFIED');
+  const isBarricade = has('BARRICADE');
+
+  if (
+    !smoked &&
+    !isMarked &&
+    !isSuppressed &&
+    !isStunned &&
+    !isShredded &&
+    !isFortified &&
+    !isBarricade
+  ) {
+    return null;
+  }
+
+  return (
+    <div
+      className="pointer-events-none absolute inset-0 overflow-hidden rounded-md"
+      aria-hidden="true"
+    >
+      {/* Tile SMOKE billowing haze */}
+      {smoked && (
+        <div
+          data-testid="tile-smoke-overlay"
+          className="smoke-tile-cloud absolute inset-0 bg-[radial-gradient(circle_at_30%_60%,rgba(168,162,158,0.52),transparent_58%),radial-gradient(circle_at_70%_45%,rgba(120,113,108,0.48),transparent_62%)] backdrop-blur-[1px]"
+        />
+      )}
+
+      {/* FORTIFIED / BARRICADE front-edge steel guard glow */}
+      {(isFortified || isBarricade) && (
+        <div
+          data-testid="unit-fortified-overlay"
+          className={`absolute top-2 bottom-2 w-1.5 rounded-full bg-gradient-to-b from-emerald-300 via-teal-400 to-emerald-600 shadow-[0_0_10px_rgba(16,185,129,0.9)] ${
+            side === 'PLAYER' ? 'right-1' : 'left-1'
+          }`}
+        />
+      )}
+
+      {/* SUPPRESSED crimson pinned-fire top caution bar */}
+      {isSuppressed && (
+        <div
+          data-testid="unit-suppressed-overlay"
+          className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-rose-500 to-transparent shadow-[0_0_10px_rgba(244,63,94,0.95)]"
+        />
+      )}
+
+      {/* MARKED pulsing amber-crimson laser crosshair over sprite center */}
+      {isMarked && (
+        <div
+          data-testid="unit-marked-overlay"
+          className="status-marked-reticle absolute inset-0 flex items-center justify-center"
+        >
+          <svg
+            viewBox="0 0 64 64"
+            className="h-14 w-14 opacity-85 drop-shadow-[0_0_6px_rgba(251,191,36,0.9)]"
+            fill="none"
+          >
+            <circle cx="32" cy="32" r="20" stroke="#fbbf24" strokeWidth="2" strokeDasharray="6 4" />
+            <circle cx="32" cy="32" r="6" stroke="#ef4444" strokeWidth="2" />
+            <path d="M32 6v10M32 48v10M6 32h10M48 32h10" stroke="#fde68a" strokeWidth="2.2" strokeLinecap="round" />
+          </svg>
+        </div>
+      )}
+
+      {/* STUNNED hazard sparks */}
+      {isStunned && (
+        <div
+          data-testid="unit-stunned-overlay"
+          className="absolute inset-0 flex items-center justify-center bg-rose-950/25"
+        >
+          <StatusEffectIcon
+            statusId="STUNNED"
+            className="h-9 w-9 animate-pulse drop-shadow-[0_0_8px_rgba(251,113,133,0.95)]"
+          />
+        </div>
+      )}
+
+      {/* SHREDDED cracked armor corner spark */}
+      {isShredded && (
+        <div
+          data-testid="unit-shredded-overlay"
+          className="absolute bottom-7 right-2 flex items-center justify-center"
+        >
+          <StatusEffectIcon
+            statusId="SHREDDED"
+            className="h-5 w-5 drop-shadow-[0_0_6px_rgba(249,115,22,0.95)]"
+          />
+        </div>
+      )}
+    </div>
   );
 }

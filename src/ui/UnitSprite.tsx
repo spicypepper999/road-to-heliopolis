@@ -4,23 +4,31 @@ import { getSpriteAsset, type SilhouetteArchetype } from './assets';
 interface UnitSpriteProps {
   id: string;
   side: 'PLAYER' | 'ENEMY';
+  size?: 'sm' | 'battle';
+  isVehicle?: boolean;
   className?: string;
 }
 
 function SilhouetteSvg({
   archetype,
   side,
+  size,
 }: {
   archetype: SilhouetteArchetype;
   side: 'PLAYER' | 'ENEMY';
+  size: 'sm' | 'battle';
 }) {
-  const fill = side === 'PLAYER' ? '#d97706' : '#e11d48';
-  const stroke = side === 'PLAYER' ? '#fde68a' : '#fda4af';
+  const fill = side === 'PLAYER' ? '#70784e' : '#8c3b2f';
+  const stroke = side === 'PLAYER' ? '#e7c288' : '#fda4af';
+  const dims =
+    size === 'battle'
+      ? 'h-16 w-28 sm:h-20 sm:w-32 lg:h-24 lg:w-36 shrink-0 sprite-grounded'
+      : 'h-7 w-14 shrink-0';
 
   switch (archetype) {
     case 'halftrack':
       return (
-        <svg viewBox="0 0 64 32" className="h-7 w-14 shrink-0" aria-hidden="true">
+        <svg viewBox="0 0 64 32" className={dims} aria-hidden="true">
           <path d="M8 22 L12 12 L42 12 L52 18 L52 24 L8 24 Z" fill={fill} stroke={stroke} strokeWidth="1.5" />
           <rect x="26" y="7" width="12" height="5" fill={fill} stroke={stroke} strokeWidth="1.2" />
           <line x1="38" y1="9" x2="56" y2="9" stroke={stroke} strokeWidth="2.2" />
@@ -31,7 +39,7 @@ function SilhouetteSvg({
     case 'landship':
     case 'dreadnought':
       return (
-        <svg viewBox="0 0 64 32" className="h-7 w-14 shrink-0" aria-hidden="true">
+        <svg viewBox="0 0 64 32" className={dims} aria-hidden="true">
           <polygon points="6,24 10,12 52,12 58,24" fill={fill} stroke={stroke} strokeWidth="1.5" />
           <rect x="20" y="6" width="22" height="7" fill={fill} stroke={stroke} strokeWidth="1.3" />
           <line x1="42" y1="9" x2="60" y2="7" stroke={stroke} strokeWidth="2.5" />
@@ -41,7 +49,7 @@ function SilhouetteSvg({
     case 'howitzer':
     case 'mortar':
       return (
-        <svg viewBox="0 0 64 32" className="h-7 w-14 shrink-0" aria-hidden="true">
+        <svg viewBox="0 0 64 32" className={dims} aria-hidden="true">
           <path d="M12 24 L26 24 L32 16 L18 16 Z" fill={fill} stroke={stroke} strokeWidth="1.4" />
           <line x1="26" y1="18" x2="48" y2="5" stroke={stroke} strokeWidth="3.5" strokeLinecap="round" />
           <circle cx="20" cy="25" r="4.5" fill="#292524" stroke={stroke} strokeWidth="1.3" />
@@ -50,7 +58,7 @@ function SilhouetteSvg({
       );
     case 'hauler':
       return (
-        <svg viewBox="0 0 64 32" className="h-7 w-14 shrink-0" aria-hidden="true">
+        <svg viewBox="0 0 64 32" className={dims} aria-hidden="true">
           <rect x="6" y="10" width="32" height="14" rx="1.5" fill={fill} stroke={stroke} strokeWidth="1.5" />
           <path d="M38 14 L50 14 L55 20 L55 24 L38 24 Z" fill={fill} stroke={stroke} strokeWidth="1.4" />
           <line x1="14" y1="10" x2="14" y2="24" stroke={stroke} strokeWidth="1" />
@@ -63,7 +71,7 @@ function SilhouetteSvg({
     case 'infantry':
     case 'sniper':
       return (
-        <svg viewBox="0 0 64 32" className="h-7 w-14 shrink-0" aria-hidden="true">
+        <svg viewBox="0 0 64 32" className={dims} aria-hidden="true">
           <circle cx="20" cy="9" r="3.5" fill={fill} stroke={stroke} strokeWidth="1.2" />
           <path d="M14 27 L16 14 L24 14 L26 27 Z" fill={fill} stroke={stroke} strokeWidth="1.2" />
           <line x1="22" y1="16" x2="36" y2="14" stroke={stroke} strokeWidth="2" />
@@ -74,7 +82,7 @@ function SilhouetteSvg({
       );
     case 'turret':
       return (
-        <svg viewBox="0 0 64 32" className="h-7 w-14 shrink-0" aria-hidden="true">
+        <svg viewBox="0 0 64 32" className={dims} aria-hidden="true">
           <polygon points="14,28 20,16 44,16 50,28" fill={fill} stroke={stroke} strokeWidth="1.5" />
           <rect x="22" y="9" width="20" height="8" rx="2" fill={fill} stroke={stroke} strokeWidth="1.4" />
           <line x1="42" y1="12" x2="58" y2="12" stroke={stroke} strokeWidth="2.5" />
@@ -87,7 +95,7 @@ function SilhouetteSvg({
     case 'command':
     default:
       return (
-        <svg viewBox="0 0 64 32" className="h-7 w-14 shrink-0" aria-hidden="true">
+        <svg viewBox="0 0 64 32" className={dims} aria-hidden="true">
           <path d="M10 23 L14 14 L38 14 L46 18 L54 19 L54 24 L10 24 Z" fill={fill} stroke={stroke} strokeWidth="1.4" />
           <line x1="24" y1="14" x2="40" y2="6" stroke={stroke} strokeWidth="2" />
           <circle cx="18" cy="26" r="4" fill="#292524" stroke={stroke} strokeWidth="1.2" />
@@ -97,25 +105,54 @@ function SilhouetteSvg({
   }
 }
 
-export function UnitSprite({ id, side, className }: UnitSpriteProps) {
-  const [imgFailed, setImgFailed] = useState(false);
+export function UnitSprite({
+  id,
+  side,
+  size = 'sm',
+  isVehicle = false,
+  className,
+}: UnitSpriteProps) {
   const asset = getSpriteAsset(id, side);
+  // 0 = primary sprite, 1 = archetype fallback sprite, 2 = SVG silhouette
+  const [stage, setStage] = useState<0 | 1 | 2>(0);
   const facingClass = side === 'ENEMY' ? '-scale-x-100' : '';
+  const motionClass = isVehicle ? 'unit-idle-rumble' : '';
 
-  if (!imgFailed) {
+  const defaultImgClass =
+    size === 'battle'
+      ? 'h-[clamp(52px,10.5vh,114px)] w-auto max-w-[92%] object-contain sprite-grounded select-none pointer-events-none'
+      : 'h-7 w-14 object-contain select-none pointer-events-none';
+
+  const activeSrc =
+    stage === 0
+      ? asset.spritePath
+      : stage === 1 && asset.fallbackSpritePath
+        ? asset.fallbackSpritePath
+        : null;
+
+  if (activeSrc) {
     return (
-      <img
-        src={asset.spritePath}
-        alt={id}
-        onError={() => setImgFailed(true)}
-        className={`${className ?? 'h-7 w-14 object-contain'} ${facingClass}`}
-      />
+      <div className={`relative inline-flex items-end justify-center ${motionClass}`}>
+        <img
+          src={activeSrc}
+          alt={id}
+          draggable={false}
+          onError={() => {
+            if (stage === 0 && asset.fallbackSpritePath) {
+              setStage(1);
+            } else {
+              setStage(2);
+            }
+          }}
+          className={`${className ?? defaultImgClass} ${facingClass}`}
+        />
+      </div>
     );
   }
 
   return (
-    <span className={`inline-flex shrink-0 ${facingClass}`}>
-      <SilhouetteSvg archetype={asset.archetype} side={side} />
+    <span className={`inline-flex shrink-0 ${motionClass} ${facingClass}`}>
+      <SilhouetteSvg archetype={asset.archetype} side={side} size={size} />
     </span>
   );
 }

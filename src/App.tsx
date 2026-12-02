@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { soundManager } from './audio/soundManager';
 import { useGameStore } from './store/useGameStore';
 import { BivouacModal } from './ui/BivouacModal';
 import { CaravanDrawer, type InspectorTab } from './ui/CaravanDrawer';
@@ -15,10 +16,24 @@ export function App() {
   const combat = useGameStore((s) => s.combat);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab | null>(null);
 
+  useEffect(() => {
+    if (phase !== 'COMBAT_STATE') {
+      soundManager.playMusic('map');
+    }
+  }, [phase]);
+
+  const isCombat = phase === 'COMBAT_STATE' && combat !== null;
+
   return (
-    <div className="min-h-screen bg-stone-950 text-stone-100">
+    <div
+      className={
+        isCombat
+          ? 'flex h-screen flex-col overflow-hidden bg-stone-950 text-stone-100'
+          : 'min-h-screen bg-stone-950 text-stone-100'
+      }
+    >
       <TopResourceBar onOpenInspector={(tab) => setInspectorTab(tab)} />
-      {phase === 'COMBAT_STATE' && combat ? <CombatScreen /> : <MapScreen />}
+      {isCombat ? <CombatScreen /> : <MapScreen />}
       <SettlementModal />
       <EventModal />
       <BivouacModal />

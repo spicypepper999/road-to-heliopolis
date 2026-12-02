@@ -1,20 +1,61 @@
 @import "tailwindcss";
 
 @layer base {
+  :root {
+    --rth-iron-dark: #171412;
+    --rth-iron-mid: #27221e;
+    --rth-iron-light: #3c342e;
+    --rth-brass: #c28e3d;
+    --rth-brass-bright: #f2c063;
+    --rth-brass-dark: #6b4c1d;
+    --rth-sand-light: #e7c288;
+    --rth-sand-mid: #c58c4d;
+    --rth-sand-deep: #7a4c25;
+    --rth-crimson: #c93434;
+    --rth-olive: #5e6642;
+  }
+
   body {
-    background-color: #0c0a09;
+    background-color: #120e0b;
     background-image:
-      radial-gradient(circle at 18% 0%, rgba(180, 83, 9, 0.14), transparent 42%),
-      radial-gradient(circle at 82% 100%, rgba(127, 29, 29, 0.12), transparent 45%);
-    color: #f5f5f4;
+      radial-gradient(circle at 18% 0%, rgba(194, 142, 61, 0.14), transparent 44%),
+      radial-gradient(circle at 82% 100%, rgba(153, 27, 27, 0.14), transparent 46%);
+    color: #f5f2eb;
+    overflow-x: hidden;
   }
 }
 
+/* Riveted Diesel-Punk Gunmetal Panels */
 .panel-metal {
-  background: linear-gradient(180deg, rgba(28, 25, 23, 0.94), rgba(17, 15, 14, 0.96));
+  background: linear-gradient(180deg, rgba(37, 32, 28, 0.96), rgba(20, 17, 15, 0.98));
   box-shadow:
-    inset 0 1px 0 rgba(251, 191, 36, 0.12),
-    0 8px 24px rgba(0, 0, 0, 0.45);
+    inset 0 1px 0 rgba(242, 192, 99, 0.18),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.7),
+    0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+.panel-riveted {
+  position: relative;
+  background:
+    radial-gradient(circle at 7px 7px, rgba(242, 192, 99, 0.42) 1.6px, transparent 2px),
+    radial-gradient(circle at calc(100% - 7px) 7px, rgba(242, 192, 99, 0.42) 1.6px, transparent 2px),
+    radial-gradient(circle at 7px calc(100% - 7px), rgba(242, 192, 99, 0.42) 1.6px, transparent 2px),
+    radial-gradient(circle at calc(100% - 7px) calc(100% - 7px), rgba(242, 192, 99, 0.42) 1.6px, transparent 2px),
+    linear-gradient(180deg, #322b25 0%, #201c19 52%, #171412 100%);
+  border: 2px solid #594a3a;
+  box-shadow:
+    inset 0 1px 0 rgba(242, 192, 99, 0.25),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.65),
+    0 6px 20px rgba(0, 0, 0, 0.55);
+}
+
+.plate-brass {
+  background: linear-gradient(180deg, #524333 0%, #31271e 48%, #211a14 100%);
+  border: 2px solid #a97b36;
+  box-shadow:
+    inset 0 1px 0 rgba(254, 240, 180, 0.35),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.7),
+    0 4px 12px rgba(0, 0, 0, 0.55);
 }
 
 .panel-chamfer {
@@ -31,7 +72,174 @@
 }
 
 .stencil-heading {
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: 'Bahnschrift', 'DIN Condensed', 'Arial Narrow', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Desert Battlefield Fallback Gradient (behind background artwork) */
+.desert-stage-fallback {
+  background:
+    linear-gradient(
+      180deg,
+      #89b7b0 0%,
+      #c6ccb3 22%,
+      #e3b679 36%,
+      #c7884b 44%,
+      #d49b62 62%,
+      #b77c43 100%
+    );
+}
+
+/* Tactical Chalk Grid Markings on Desert Floor */
+.chalk-tile-base {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 244, 222, 0.04) 0%,
+    rgba(255, 244, 222, 0.09) 100%
+  );
+  border: 1.5px solid rgba(255, 240, 206, 0.34);
+  box-shadow: inset 0 0 18px rgba(48, 28, 12, 0.16);
+}
+
+.chalk-tile-front {
+  border-color: rgba(255, 236, 192, 0.48);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 244, 222, 0.06) 0%,
+    rgba(255, 244, 222, 0.13) 100%
+  );
+}
+
+/* Grounded Diesel-Punk Card Frame */
+.tactical-card-frame {
+  background:
+    radial-gradient(circle at 6px 6px, rgba(242, 192, 99, 0.4) 1.3px, transparent 1.7px),
+    radial-gradient(circle at calc(100% - 6px) 6px, rgba(242, 192, 99, 0.4) 1.3px, transparent 1.7px),
+    radial-gradient(circle at 6px calc(100% - 6px), rgba(242, 192, 99, 0.4) 1.3px, transparent 1.7px),
+    radial-gradient(circle at calc(100% - 6px) calc(100% - 6px), rgba(242, 192, 99, 0.4) 1.3px, transparent 1.7px),
+    linear-gradient(180deg, #4b3e30 0%, #2d251d 30%, #1f1a15 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 228, 168, 0.3),
+    0 10px 24px rgba(0, 0, 0, 0.65);
+}
+
+/* CP Pressure Gauge Dial */
+.cp-gauge-dial {
+  background:
+    radial-gradient(circle at 38% 30%, rgba(255, 248, 220, 0.35), transparent 46%),
+    radial-gradient(circle at 50% 60%, #1d6b56 0%, #0f3d33 65%, #071e19 100%);
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.8),
+    inset 0 0 14px rgba(52, 211, 153, 0.25),
+    0 6px 18px rgba(0, 0, 0, 0.65);
+}
+
+.cp-gauge-dial-empty {
+  background:
+    radial-gradient(circle at 38% 30%, rgba(255, 220, 180, 0.2), transparent 46%),
+    radial-gradient(circle at 50% 60%, #5c2618 0%, #34140d 65%, #1a0a06 100%);
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.8),
+    inset 0 0 14px rgba(248, 113, 113, 0.2),
+    0 6px 18px rgba(0, 0, 0, 0.65);
+}
+
+/* Atmospheric Desert Haze & Diesel Idle Animations */
+@keyframes desertDustDrift {
+  0% {
+    transform: translate3d(-4%, 0, 0);
+    opacity: 0.22;
+  }
+  50% {
+    transform: translate3d(4%, -1.5%, 0);
+    opacity: 0.36;
+  }
+  100% {
+    transform: translate3d(-4%, 0, 0);
+    opacity: 0.22;
+  }
+}
+
+@keyframes dieselIdleRumble {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-1.2px);
+  }
+}
+
+@keyframes smokeBillow {
+  0%, 100% {
+    transform: scale(1) translateY(0px);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.06) translateY(-3px);
+    opacity: 0.88;
+  }
+}
+
+@keyframes reticlePulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+}
+
+@keyframes exhaustPuff {
+  0% {
+    transform: translate(0, 0) scale(0.5);
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate(-12px, -22px) scale(1.7);
+    opacity: 0;
+  }
+}
+
+.desert-dust-layer {
+  background:
+    radial-gradient(ellipse at 25% 55%, rgba(255, 224, 172, 0.22), transparent 55%),
+    radial-gradient(ellipse at 72% 45%, rgba(236, 189, 124, 0.2), transparent 52%);
+  animation: desertDustDrift 14s ease-in-out infinite;
+}
+
+.unit-idle-rumble {
+  animation: dieselIdleRumble 1.9s ease-in-out infinite;
+}
+
+.smoke-tile-cloud {
+  animation: smokeBillow 3.4s ease-in-out infinite;
+}
+
+.status-marked-reticle {
+  animation: reticlePulse 1.4s ease-in-out infinite;
+}
+
+.exhaust-puff {
+  animation: exhaustPuff 2.2s ease-out infinite;
+}
+
+/* Unit sprite grounding drop-shadow */
+.sprite-grounded {
+  filter: drop-shadow(0 8px 6px rgba(24, 14, 6, 0.55));
+}
+
+/* Crisp thin scrollbar for combat log drawer */
+.rth-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.rth-scroll::-webkit-scrollbar-track {
+  background: rgba(20, 17, 15, 0.8);
+}
+.rth-scroll::-webkit-scrollbar-thumb {
+  background: rgba(169, 123, 54, 0.45);
+  border-radius: 3px;
 }
