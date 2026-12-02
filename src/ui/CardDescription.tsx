@@ -1,6 +1,7 @@
 import { MODS, UNIT_BY_ID } from '../data';
 import { formatStatusDecay, STATUS_EFFECT_REGISTRY } from '../engine/combat';
 import type { CardTag, UnitInstance } from '../types';
+import { PortalTooltip } from './PortalTooltip';
 import { STATUS_VISUAL_STYLES } from './StatusBadge';
 
 export interface CardUnitTagStyle {
@@ -230,31 +231,29 @@ export function CardDescription({ text, className }: CardDescriptionProps) {
           return <span key={idx}>{part}</span>;
         }
         return (
-          <span
+          <PortalTooltip
             key={idx}
-            data-testid={`card-tooltip-trigger-${entry.displayLabel}`}
+            triggerTestId={`card-tooltip-trigger-${entry.displayLabel}`}
+            tooltipTestId={`card-tooltip-body-${entry.displayLabel}`}
             title={`${entry.title}: ${entry.description}${entry.footer ? ` (${entry.footer})` : ''}`}
-            className={`group/tip relative inline-block cursor-help font-semibold underline decoration-dotted underline-offset-2 ${entry.textClass}`}
-          >
-            {entry.displayLabel}
-            <span
-              role="tooltip"
-              data-testid={`card-tooltip-body-${entry.displayLabel}`}
-              className="pointer-events-none invisible absolute bottom-full left-0 z-50 mb-1.5 w-52 rounded-md border border-amber-700/80 bg-stone-950 p-2 text-left font-sans text-[11px] font-normal leading-snug text-stone-200 opacity-0 shadow-2xl transition-opacity group-hover/tip:visible group-hover/tip:opacity-100"
-            >
-              <span className={`block font-bold ${entry.textClass}`}>
-                {entry.title}
-              </span>
-              <span className="mt-0.5 block text-stone-200">
-                {entry.description}
-              </span>
-              {entry.footer && (
-                <span className="mt-1 block font-mono text-[10px] text-stone-400">
-                  {entry.footer}
+            triggerClassName={`relative inline-block cursor-help font-semibold underline decoration-dotted underline-offset-2 ${entry.textClass}`}
+            trigger={entry.displayLabel}
+            content={
+              <>
+                <span className={`block font-bold ${entry.textClass}`}>
+                  {entry.title}
                 </span>
-              )}
-            </span>
-          </span>
+                <span className="mt-0.5 block text-stone-200">
+                  {entry.description}
+                </span>
+                {entry.footer && (
+                  <span className="mt-1 block font-mono text-[10px] text-stone-400">
+                    {entry.footer}
+                  </span>
+                )}
+              </>
+            }
+          />
         );
       })}
     </p>

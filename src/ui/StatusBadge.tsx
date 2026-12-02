@@ -4,6 +4,7 @@ import {
 } from '../engine/combat';
 import type { StatusEffectId, StatusEffectInstance } from '../types';
 import { StatusEffectIcon } from './icons/DieselIcons';
+import { PortalTooltip } from './PortalTooltip';
 
 export interface StatusVisualStyle {
   badgeClass: string;
@@ -88,7 +89,6 @@ export function StatusBadge({
   labelOverride,
   compact = false,
   className,
-  tooltipAlign = 'left',
 }: StatusBadgeProps) {
   const def = STATUS_EFFECT_REGISTRY[statusId];
   const visual = STATUS_VISUAL_STYLES[statusId];
@@ -106,33 +106,33 @@ export function StatusBadge({
         : def.name);
 
   return (
-    <span
-      data-testid={`status-badge-${statusId}`}
+    <PortalTooltip
+      triggerTestId={`status-badge-${statusId}`}
+      tooltipTestId={`status-tooltip-${statusId}`}
       title={titleText}
-      className={`group relative inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none cursor-help ${className ?? visual.badgeClass}`}
-    >
-      <StatusEffectIcon statusId={statusId} className="h-3 w-3 shrink-0" />
-      <span>{displayLabel}</span>
-      <span
-        role="tooltip"
-        data-testid={`status-tooltip-${statusId}`}
-        className={`pointer-events-none invisible absolute bottom-full z-50 mb-1.5 w-56 rounded-md border border-amber-700/80 bg-stone-950/98 p-2 text-left font-sans text-[11px] font-normal leading-snug text-stone-200 opacity-0 shadow-2xl transition-opacity group-hover:visible group-hover:opacity-100 ${
-          tooltipAlign === 'right' ? 'right-0' : 'left-0'
-        }`}
-      >
-        <span className={`flex items-center gap-1.5 font-bold ${visual.textClass}`}>
-          <StatusEffectIcon statusId={statusId} className="h-3.5 w-3.5 shrink-0" />
-          <span>
-            {def.name}
-            {value !== undefined ? ` (${value})` : ''}
+      triggerClassName={`relative inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none cursor-help ${className ?? visual.badgeClass}`}
+      trigger={
+        <>
+          <StatusEffectIcon statusId={statusId} className="h-3 w-3 shrink-0" />
+          <span>{displayLabel}</span>
+        </>
+      }
+      content={
+        <>
+          <span className={`flex items-center gap-1.5 font-bold ${visual.textClass}`}>
+            <StatusEffectIcon statusId={statusId} className="h-3.5 w-3.5 shrink-0" />
+            <span>
+              {def.name}
+              {value !== undefined ? ` (${value})` : ''}
+            </span>
           </span>
-        </span>
-        <span className="mt-1 block text-stone-200">{def.description}</span>
-        <span className="mt-1 block font-mono text-[10px] text-stone-400">
-          {decayText}
-        </span>
-      </span>
-    </span>
+          <span className="mt-1 block text-stone-200">{def.description}</span>
+          <span className="mt-1 block font-mono text-[10px] text-stone-400">
+            {decayText}
+          </span>
+        </>
+      }
+    />
   );
 }
 
