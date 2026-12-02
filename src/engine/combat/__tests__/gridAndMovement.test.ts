@@ -133,6 +133,35 @@ describe('3x2 Grid Positioning, Cover Blocking, Targeting & Movement', () => {
         ?.position,
     ).toEqual({ side: 'PLAYER', lane: 1, row: ROW_FRONT });
 
+    // Diagonal swap succeeds: Half-Track (1,0) <-> Mortar (0,1)
+    const mortar = state.player_units.find(
+      (u) => u.unit_id === 'unit_lg_mortar',
+    )!;
+    const diagSwapped = swapPlayerUnits(
+      state,
+      halftrack.instance_id,
+      mortar.instance_id,
+    );
+    expect(diagSwapped.swapped).toBe(true);
+    expect(
+      diagSwapped.state.player_units.find(
+        (u) => u.instance_id === halftrack.instance_id,
+      )?.position,
+    ).toEqual({ side: 'PLAYER', lane: 0, row: ROW_REAR });
+    expect(
+      diagSwapped.state.player_units.find(
+        (u) => u.instance_id === mortar.instance_id,
+      )?.position,
+    ).toEqual({ side: 'PLAYER', lane: 1, row: ROW_FRONT });
+
+    // Non-adjacent swap (2 lanes apart) still fails
+    const farSwap = swapPlayerUnits(
+      moved.state,
+      halftrack.instance_id,
+      mortar.instance_id,
+    );
+    expect(farSwap.swapped).toBe(false);
+
     // Zero Fuel Lock: fuel == 0 blocks VEHICLE movement, but INFANTRY can still move
     const zeroFuel = {
       ...state,

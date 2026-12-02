@@ -1,6 +1,7 @@
 import { MODS, UNIT_BY_ID } from '../data';
 import { formatStatusDecay, STATUS_EFFECT_REGISTRY } from '../engine/combat';
 import type { CardTag, UnitInstance } from '../types';
+import { STATUS_VISUAL_STYLES } from './StatusBadge';
 
 export interface CardUnitTagStyle {
   label: string;
@@ -102,52 +103,52 @@ export function getMatchingUnitNames(
   return names;
 }
 
-type TooltipKind = 'STATUS' | 'MOD' | 'KEYWORD';
-
 interface TooltipEntry {
-  kind: TooltipKind;
+  displayLabel: string;
   title: string;
   description: string;
+  textClass: string;
   footer?: string;
 }
 
-const TOOLTIP_TRIGGER_CLASSES: Record<TooltipKind, string> = {
-  STATUS: 'text-amber-300',
-  MOD: 'text-emerald-300',
-  KEYWORD: 'text-sky-300',
-};
-
-const KEYWORD_TOOLTIPS: Record<string, Omit<TooltipEntry, 'kind'>> = {
+const KEYWORD_TOOLTIPS: Record<string, Omit<TooltipEntry, 'textClass'>> = {
   EXHAUST: {
+    displayLabel: 'Exhaust',
     title: 'Exhaust',
     description: 'Removed from your deck for the remainder of this combat after being played.',
   },
   RETAIN: {
+    displayLabel: 'Retain',
     title: 'Retain',
     description: 'Stays in your hand at the end of your turn instead of being discarded.',
   },
   POWER: {
+    displayLabel: 'Power',
     title: 'Power',
     description: 'Grants a persistent buff for the rest of combat, then exhausts.',
   },
   'Massed Fire': {
-    title: 'PASSIVE_MASSED_FIRE',
+    displayLabel: 'Massed Fire',
+    title: 'Massed Fire',
     description:
       '2nd shot down the same lane this turn deals +2 damage, 3rd shot +4, stacking per additional shot.',
   },
   'Rigid Doctrine': {
-    title: 'PASSIVE_RIGID_DOCTRINE',
+    displayLabel: 'Rigid Doctrine',
+    title: 'Rigid Doctrine',
     description:
       'Moving ARMORED or ARTILLERY units costs +1 CP unless ignored by a card, Gyro Stabilizer, or adjacent Command Car. Enemy Enfilade Flank Shots deal +3 bonus damage.',
   },
   armor_pierce: {
+    displayLabel: 'Armor Pierce',
     title: 'Armor Pierce',
     description: 'Ignores this amount of target Armor when calculating damage.',
   },
   INCENDIARY: {
+    displayLabel: 'Incendiary',
     title: 'Incendiary Damage',
     description:
-      'Enemies killed by INCENDIARY damage burn their tanks and drop 0 Fuel salvage.',
+      'Enemies killed by Incendiary damage burn their tanks and drop 0 Fuel salvage.',
   },
 };
 
@@ -155,10 +156,12 @@ function buildTooltipMap(): Map<string, TooltipEntry> {
   const map = new Map<string, TooltipEntry>();
 
   for (const status of Object.values(STATUS_EFFECT_REGISTRY)) {
+    const visual = STATUS_VISUAL_STYLES[status.id];
     const entry: TooltipEntry = {
-      kind: 'STATUS',
+      displayLabel: status.name,
       title: status.name,
       description: status.description,
+      textClass: visual.textClass,
       footer: formatStatusDecay(status.decay),
     };
     map.set(status.id, entry);
@@ -175,9 +178,10 @@ function buildTooltipMap(): Map<string, TooltipEntry> {
 
   for (const mod of MODS) {
     const entry: TooltipEntry = {
-      kind: 'MOD',
+      displayLabel: mod.name,
       title: `Mod: ${mod.name}`,
       description: mod.description,
+      textClass: 'text-emerald-300',
       footer: `Allowed: ${mod.allowed_tags.join(', ')}`,
     };
     map.set(mod.id, entry);
@@ -185,7 +189,7 @@ function buildTooltipMap(): Map<string, TooltipEntry> {
   }
 
   for (const [key, entry] of Object.entries(KEYWORD_TOOLTIPS)) {
-    map.set(key, { kind: 'KEYWORD', ...entry });
+    map.set(key, { ...entry, textClass: 'text-cyan-300' });
   }
 
   return map;
@@ -212,8 +216,8 @@ interface CardDescriptionProps {
 }
 
 /**
- * Renders card or mod description text with consistent interactive inline hover tooltips
- * for all status effects, mods, and combat keywords.
+ * Renders card or mod description text with consistent Title Case labels and
+ * semantic colors matching StatusBadge across all status effects, mods, and keywords.
  */
 export function CardDescription({ text, className }: CardDescriptionProps) {
   const parts = text.split(TOKEN_PATTERN);
@@ -228,17 +232,17 @@ export function CardDescription({ text, className }: CardDescriptionProps) {
         return (
           <span
             key={idx}
-            data-testid={`card-tooltip-trigger-${part}`}
+            data-testid={`card-tooltip-trigger-${entry.displayLabel}`}
             title={`${entry.title}: ${entry.description}${entry.footer ? ` (${entry.footer})` : ''}`}
-            className={`group/tip relative inline-block cursor-help font-semibold underline decoration-dotted underline-offset-2 ${TOOLTIP_TRIGGER_CLASSES[entry.kind]}`}
+            className={`group/tip relative inline-block cursor-help font-semibold underline decoration-dotted underline-offset-2 ${entry.textClass}`}
           >
-            {part}
+            {entry.displayLabel}
             <span
               role="tooltip"
-              data-testid={`card-tooltip-body-${part}`}
+              data-testid={`card-tooltip-body-${entry.displayLabel}`}
               className="pointer-events-none invisible absolute bottom-full left-0 z-50 mb-1.5 w-52 rounded-md border border-amber-700/80 bg-stone-950 p-2 text-left font-sans text-[11px] font-normal leading-snug text-stone-200 opacity-0 shadow-2xl transition-opacity group-hover/tip:visible group-hover/tip:opacity-100"
             >
-              <span className="block font-bold text-amber-300">
+              <span className={`block font-bold ${entry.textClass}`}>
                 {entry.title}
               </span>
               <span className="mt-0.5 block text-stone-200">

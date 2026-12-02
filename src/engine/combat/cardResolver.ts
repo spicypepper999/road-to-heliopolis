@@ -17,6 +17,7 @@ import {
   getEnemyUnitAt,
   getPlayerUnitAt,
   getValidEnemyTargets,
+  isAdjacentIncludingDiagonal,
   isOrthogonallyAdjacent,
   movePlayerUnit,
   resolveDirectLaneTarget,
@@ -310,12 +311,23 @@ export function validatePlayCard(
           options.destinationTile.row,
         );
         const allowsSwap = card.effects.some((e) => e.type === 'SWAP');
-        if (
-          !isOrthogonallyAdjacent(primaryMover.position, options.destinationTile)
-        ) {
+        const validDistance =
+          occupant && allowsSwap
+            ? isAdjacentIncludingDiagonal(
+                primaryMover.position,
+                options.destinationTile,
+              )
+            : isOrthogonallyAdjacent(
+                primaryMover.position,
+                options.destinationTile,
+              );
+        if (!validDistance) {
           return {
             valid: false,
-            reason: 'Destination tile must be orthogonally adjacent.',
+            reason:
+              occupant && allowsSwap
+                ? 'Swap target must be adjacent (orthogonally or diagonally).'
+                : 'Destination tile must be orthogonally adjacent.',
           };
         }
         if (occupant) {

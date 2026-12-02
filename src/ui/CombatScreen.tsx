@@ -11,6 +11,7 @@ import {
   getUnitCrossEffects,
   getValidEnemyTargets,
   hasSmokeOnTile,
+  isAdjacentIncludingDiagonal,
   isMovementCard,
   isOrthogonallyAdjacent,
   predictCardTargetDamage,
@@ -380,7 +381,12 @@ export function CombatScreen() {
         }
         return;
       }
-      if (isOrthogonallyAdjacent(activeMover.position, { lane, row })) {
+      const allowsSwap = selectedCardDef.effects.some((e) => e.type === 'SWAP');
+      const canReach =
+        occupant && allowsSwap
+          ? isAdjacentIncludingDiagonal(activeMover.position, { lane, row })
+          : !occupant && isOrthogonallyAdjacent(activeMover.position, { lane, row });
+      if (canReach) {
         playSelectedCard({
           sourceUnitId: activeMover.instance_id,
           targetUnitId: activeMover.instance_id,
@@ -638,12 +644,22 @@ export function CombatScreen() {
                     unit !== null &&
                     playback.hitUnitIds.includes(unit.instance_id);
 
+                  const allowsSwap =
+                    selectedCardDef?.effects.some((e) => e.type === 'SWAP') ??
+                    false;
                   const canMoveHere =
                     isMoveMode &&
                     activeMover !== null &&
-                    isOrthogonallyAdjacent(activeMover.position, { lane, row }) &&
-                    (!unit ||
-                      selectedCardDef?.effects.some((e) => e.type === 'SWAP'));
+                    (unit
+                      ? allowsSwap &&
+                        isAdjacentIncludingDiagonal(activeMover.position, {
+                          lane,
+                          row,
+                        })
+                      : isOrthogonallyAdjacent(activeMover.position, {
+                          lane,
+                          row,
+                        }));
 
                   const isDeploySelected =
                     isDeployment &&

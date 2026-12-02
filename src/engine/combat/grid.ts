@@ -29,6 +29,15 @@ export function isOrthogonallyAdjacent(
   return dist === 1;
 }
 
+export function isAdjacentIncludingDiagonal(
+  a: RelativeTileCoordinate,
+  b: RelativeTileCoordinate,
+): boolean {
+  const dLane = Math.abs(a.lane - b.lane);
+  const dRow = Math.abs(a.row - b.row);
+  return dLane <= 1 && dRow <= 1 && dLane + dRow > 0;
+}
+
 export function getAlivePlayerUnits(state: CombatState): CombatUnitState[] {
   return state.player_units.filter((u) => u.current_hull > 0);
 }
@@ -435,8 +444,12 @@ export function swapPlayerUnits(
     return { state, swapped: false, reason: checkB.reason };
   }
 
-  if (!isOrthogonallyAdjacent(unitA.position, unitB.position)) {
-    return { state, swapped: false, reason: 'Units must be orthogonally adjacent to swap.' };
+  if (!isAdjacentIncludingDiagonal(unitA.position, unitB.position)) {
+    return {
+      state,
+      swapped: false,
+      reason: 'Units must be adjacent (orthogonally or diagonally) to swap.',
+    };
   }
 
   const posA = { ...unitA.position };
