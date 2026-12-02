@@ -35,7 +35,7 @@ description: Architecture, data-driven constraints, and verification rules for t
   5. Shield Absorption
   6. Hull Damage
   7. Supply Truck Cargo Integrity Check (first drop below 50% max hull destroys 1 Cargo; 0 hull destroys all assigned Cargo)
-- **Dead Unit Rule:** At combat start and upon unit death, any card whose `unit_tag` has zero surviving friendly units must convert to unplayable `card_dead_weight` for the remainder of that combat.
+- **Dead Unit Rule:** At combat start, upon unit death in combat, and after map/event unit death, delete all cards whose `unit_id` or `unit_tag` has zero surviving friendly units (preserving `UNIVERSAL` and `STATUS` cards).
 - **Zero-Resource Penalties:** Enforce `fuel == 0` (no `VEHICLE` movement, no Escape Track progress, +2 Hull damage per `VEHICLE` on travel) and `supplies == 0` (+2 Hull damage per `INFANTRY`/`CREW` on travel, shuffle 2 `EXHAUSTION` cards at combat start).
 
 ## 4. Coding Conventions
@@ -49,3 +49,8 @@ description: Architecture, data-driven constraints, and verification rules for t
   1. Run `npm test` — all Vitest suites must pass.
   2. Run `npm run build` — TypeScript compilation and Vite bundling must succeed with zero errors.
   3. For UI tasks, verify the live build via `npm run dev` in the built-in browser with zero console or runtime errors.
+
+## 6. Git & GitHub Workflow
+- After completing and verifying any task (passing `npm test`, `npm run build`, and live browser checks when applicable), **always** stage, commit, and push all changes to GitHub (`origin/main` at `https://github.com/spicypepper999/road-to-heliopolis.git`).
+- Any git commit made in any conversation in this repository must also be pushed to GitHub (`git push`) before concluding the task.
+- Report the resulting commit hash and push confirmation in the final response.
