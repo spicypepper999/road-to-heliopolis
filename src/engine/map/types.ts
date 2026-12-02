@@ -72,6 +72,8 @@ export interface MapEdge {
   from_node_id: string;
   to_node_id: string;
   terrain: TerrainType;
+  /** Deterministic lateral Bezier sway in normalized chart units (-0.04..0.04). Always populated by generateSectorMap. */
+  curve_offset?: number;
 }
 
 export interface MapNode {
@@ -81,6 +83,10 @@ export interface MapNode {
   row: number;
   /** 0-indexed column within the row. */
   col: number;
+  /** Deterministic normalized horizontal coordinate on the chart (0.12..0.88). Always populated by generateSectorMap. */
+  x?: number;
+  /** Deterministic normalized vertical jitter within the row band (-0.18..0.18). Always populated by generateSectorMap. */
+  y_jitter?: number;
   type: NodeType;
   outgoing_edges: MapEdge[];
 }
@@ -93,8 +99,15 @@ export interface SectorMap {
   boss_row: number;
   nodes: MapNode[];
   edges: MapEdge[];
+  /** Deterministic edges from the Staging Outpost (s{sector}_start) into Row 1 nodes. */
+  entry_edges: MapEdge[];
   start_node_ids: string[];
   boss_node_id: string;
+}
+
+export interface MapSubgraph {
+  nodeIds: Set<string>;
+  edgeIds: Set<string>;
 }
 
 export interface NodeEntryResolution {

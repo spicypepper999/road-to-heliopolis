@@ -243,3 +243,173 @@
   background: rgba(169, 123, 54, 0.45);
   border-radius: 3px;
 }
+
+/* =====================================================================
+   Tactical Military Operational Chart (Map View Layer)
+   ===================================================================== */
+
+.map-command-table {
+  background-color: #13100d;
+  background-image:
+    radial-gradient(circle at 50% 15%, rgba(194, 142, 61, 0.1), transparent 58%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.015) 0px,
+      rgba(255, 255, 255, 0.015) 1px,
+      transparent 1px,
+      transparent 28px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.015) 0px,
+      rgba(255, 255, 255, 0.015) 1px,
+      transparent 1px,
+      transparent 28px
+    );
+}
+
+/* Weathered khaki-linen military survey chart with subtle grid & fold creases */
+.map-tactical-chart {
+  position: relative;
+  background-color: #c8b698;
+  background-image:
+    /* Edge aging vignette */
+    radial-gradient(ellipse at 50% 50%, transparent 56%, rgba(62, 46, 26, 0.34) 100%),
+    /* Subtle horizontal & vertical operational map fold creases */
+    linear-gradient(
+      180deg,
+      transparent 0%,
+      transparent 24.6%,
+      rgba(48, 35, 20, 0.13) 25%,
+      rgba(255, 248, 232, 0.22) 25.3%,
+      transparent 26%,
+      transparent 49.6%,
+      rgba(48, 35, 20, 0.15) 50%,
+      rgba(255, 248, 232, 0.24) 50.3%,
+      transparent 51%,
+      transparent 74.6%,
+      rgba(48, 35, 20, 0.13) 75%,
+      rgba(255, 248, 232, 0.2) 75.3%,
+      transparent 76%,
+      transparent 100%
+    ),
+    linear-gradient(
+      90deg,
+      transparent 0%,
+      transparent 49.5%,
+      rgba(48, 35, 20, 0.11) 50%,
+      rgba(255, 248, 232, 0.18) 50.35%,
+      transparent 51%,
+      transparent 100%
+    ),
+    /* Warm buff survey linen gradient */
+    linear-gradient(180deg, #d1c1a4 0%, #c7b493 48%, #bba582 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(64, 48, 28, 0.45),
+    inset 0 0 36px rgba(56, 40, 20, 0.28),
+    0 24px 60px rgba(0, 0, 0, 0.72);
+}
+
+.map-tactical-chart-s2 {
+  background-color: #bfb29c;
+  background-image:
+    radial-gradient(ellipse at 50% 50%, transparent 54%, rgba(52, 40, 32, 0.38) 100%),
+    linear-gradient(
+      180deg,
+      transparent 0%,
+      transparent 33%,
+      rgba(40, 32, 26, 0.15) 33.3%,
+      rgba(255, 248, 236, 0.2) 33.6%,
+      transparent 34.4%,
+      transparent 66.3%,
+      rgba(40, 32, 26, 0.15) 66.6%,
+      rgba(255, 248, 236, 0.2) 66.9%,
+      transparent 67.6%,
+      transparent 100%
+    ),
+    linear-gradient(180deg, #c8bbb0 0%, #b9a896 52%, #a89682 100%);
+}
+
+.map-tactical-chart-s3 {
+  background-color: #cfb78e;
+  background-image:
+    radial-gradient(ellipse at 50% 50%, transparent 52%, rgba(78, 44, 18, 0.36) 100%),
+    linear-gradient(
+      180deg,
+      transparent 0%,
+      transparent 24.6%,
+      rgba(68, 38, 16, 0.14) 25%,
+      rgba(255, 245, 220, 0.24) 25.3%,
+      transparent 26%,
+      transparent 49.6%,
+      rgba(68, 38, 16, 0.16) 50%,
+      rgba(255, 245, 220, 0.24) 50.3%,
+      transparent 51%,
+      transparent 74.6%,
+      rgba(68, 38, 16, 0.14) 75%,
+      rgba(255, 245, 220, 0.22) 75.3%,
+      transparent 76%,
+      transparent 100%
+    ),
+    linear-gradient(180deg, #dcc292 0%, #cfb281 48%, #be9d6a 100%);
+}
+
+/* Riveted brass & gunmetal map-board clamping bar */
+.map-board-clamp {
+  background:
+    radial-gradient(circle at 18px 50%, rgba(242, 192, 99, 0.72) 3px, rgba(32, 24, 16, 0.9) 4.2px, transparent 5px),
+    radial-gradient(circle at calc(100% - 18px) 50%, rgba(242, 192, 99, 0.72) 3px, rgba(32, 24, 16, 0.9) 4.2px, transparent 5px),
+    linear-gradient(180deg, #4b3e30 0%, #2a231c 50%, #191511 100%);
+  border: 2px solid #8a642c;
+  box-shadow:
+    inset 0 1px 0 rgba(254, 232, 170, 0.38),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.72),
+    0 6px 18px rgba(0, 0, 0, 0.65);
+}
+
+.map-stencil-stamp {
+  font-family: 'Bahnschrift', 'DIN Condensed', 'Arial Narrow', ui-monospace, monospace;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+@keyframes trailMarch {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes nodeBeaconPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.16);
+    opacity: 0.35;
+  }
+}
+
+@keyframes reticleSpinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.map-trail-active {
+  animation: trailMarch 1.15s linear infinite;
+}
+
+.map-node-beacon {
+  animation: nodeBeaconPulse 1.8s ease-in-out infinite;
+}
+
+.map-reticle-spin {
+  animation: reticleSpinSlow 16s linear infinite;
+}

@@ -110,8 +110,100 @@ describe('Seeded DAG Sector Map Generator & Node Resolver', () => {
         // Pre-Boss Bivouac guarantee
         const preBossNodes = map.nodes.filter((n) => n.row === regRows);
         expect(preBossNodes.every((n) => n.type === 'NODE_BIVOUAC')).toBe(true);
+
+        // Deterministic entry_edges match Row 1 nodes
+        const row1Nodes = map.nodes.filter((n) => n.row === 1);
+        expect(map.entry_edges).toHaveLength(row1Nodes.length);
+        for (const entryEdge of map.entry_edges) {
+          expect(entryEdge.from_node_id).toBe(`s${sector}_start`);
+          expect(TERRAIN_CONFIGS[entryEdge.terrain]).toBeDefined();
+          expect(typeof entryEdge.curve_offset).toBe('number');
+        }
       }
     }
+  });
+
+  it('stress-tests 60 seeds across Sectors 1-3 for zero crossings, strictly ordered cartographic x-coords, and organic branching diversity', () => {
+    let totalSplits = 0;
+    let totalMerges = 0;
+    let totalLeftLeaning = 0;
+    let totalRightLeaning = 0;
+
+    for (const sector of [1, 2, 3] as const) {
+      for (let seed = 100; seed < 120; seed += 1) {
+        const map = generateSectorMap(sector, seed);
+        const nodeById = new Map(map.nodes.map((n) => [n.id, n]));
+        const incomingCounts = new Map<string, number>();
+
+        for (let r = 1; r <= map.regular_rows; r += 1) {
+          const rowNodes = map.nodes
+            .filter((n) => n.row === r)
+            .sort((a, b) => a.col - b.col);
+
+          // Strictly increasing cartographic x coordinates inside [0.12, 0.88]
+          let prevX = 0;
+          for (const node of rowNodes) {
+            expect(node.x).toBeDefined();
+            expect(node.y_jitter).toBeDefined();
+            const nx = node.x ?? -1;
+            const ny = node.y_jitter ?? 99;
+            expect(nx).toBeGreaterThanOrEqual(0.12);
+            expect(nx).toBeLessThanOrEqual(0.88);
+            expect(nx).toBeGreaterThan(prevX);
+            expect(Math.abs(ny)).toBeLessThanOrEqual(0.2);
+            prevX = nx;
+          }
+
+          // Zero crossings and degree checks
+          let prevMaxTargetCol = -1;
+          for (const node of rowNodes) {
+            expect(node.outgoing_edges.length).toBeGreaterThanOrEqual(1);
+            expect(node.outgoing_edges.length).toBeLessThanOrEqual(2);
+            if (node.outgoing_edges.length === 2) {
+              totalSplits += 1;
+            }
+
+            let minTargetCol = Infinity;
+            let maxTargetCol = -1;
+            for (const edge of node.outgoing_edges) {
+              const target = nodeById.get(edge.to_node_id);
+              expect(target).toBeDefined();
+              if (target) {
+                incomingCounts.set(
+                  target.id,
+                  (incomingCounts.get(target.id) ?? 0) + 1,
+                );
+                minTargetCol = Math.min(minTargetCol, target.col);
+                maxTargetCol = Math.max(maxTargetCol, target.col);
+                if (r < map.regular_rows) {
+                  if (target.col < node.col) totalLeftLeaning += 1;
+                  if (target.col > node.col) totalRightLeaning += 1;
+                }
+              }
+            }
+            expect(minTargetCol).toBeGreaterThanOrEqual(prevMaxTargetCol);
+            prevMaxTargetCol = maxTargetCol;
+          }
+        }
+
+        // Every node in rows 2..boss_row is reachable and merges occur
+        for (const node of map.nodes) {
+          if (node.row > 1) {
+            const deg = incomingCounts.get(node.id) ?? 0;
+            expect(deg).toBeGreaterThanOrEqual(1);
+            if (node.row <= map.regular_rows && deg >= 2) {
+              totalMerges += 1;
+            }
+          }
+        }
+      }
+    }
+
+    // Confirm genuine branching variety (both splits/merges and left/right leaning routes)
+    expect(totalSplits).toBeGreaterThan(50);
+    expect(totalMerges).toBeGreaterThan(50);
+    expect(totalLeftLeaning).toBeGreaterThan(20);
+    expect(totalRightLeaning).toBeGreaterThan(20);
   });
 
   it('triggers Bounty Hunter Ambush override on NODE_UNKNOWN and respects terrain ambush modifiers', () => {

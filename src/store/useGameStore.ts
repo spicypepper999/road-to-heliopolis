@@ -143,6 +143,7 @@ export interface GameStoreState {
   run: RunState;
   sectorMap: SectorMap;
   visitedNodeIds: string[];
+  visitedEdgeIds: string[];
   visitedEventIds: string[];
   lastEdge: MapEdge | null;
   combat: CombatState | null;
@@ -198,6 +199,7 @@ function createInitialStoreSlice(seed = DEFAULT_SEED) {
     run,
     sectorMap,
     visitedNodeIds: [] as string[],
+    visitedEdgeIds: [] as string[],
     visitedEventIds: [] as string[],
     lastEdge: null as MapEdge | null,
     combat: null as CombatState | null,
@@ -326,13 +328,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   getAvailableEdges: () => {
     const { run, sectorMap } = get();
     if (run.current_node_id === `s${run.sector}_start`) {
-      // Entry edges from Staging Outpost into Row 1 nodes
-      return sectorMap.start_node_ids.map((nodeId, idx) => ({
-        id: `entry_${nodeId}`,
-        from_node_id: run.current_node_id,
-        to_node_id: nodeId,
-        terrain: idx % 2 === 0 ? 'HARDPACK_ROAD' : 'SALT_FLATS',
-      }));
+      return sectorMap.entry_edges;
     }
     const current = getMapNode(sectorMap, run.current_node_id);
     return current?.outgoing_edges ?? [];
@@ -395,6 +391,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     };
 
     const visitedNodeIds = [...state.visitedNodeIds, targetNode.id];
+    const visitedEdgeIds = [...state.visitedEdgeIds, edge.id];
 
     if (entry.next_phase === 'COMBAT_STATE' && entry.encounter_id) {
       const combatState = initCombat(
@@ -406,6 +403,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       set({
         run: updatedRun,
         visitedNodeIds,
+        visitedEdgeIds,
         lastEdge: edge,
         rngStep: nextRngStep + 1,
         combat: combatState,
@@ -426,6 +424,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       set({
         run: updatedRun,
         visitedNodeIds,
+        visitedEdgeIds,
         lastEdge: edge,
         rngStep: nextRngStep + 1,
         settlement,
@@ -438,6 +437,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       set({
         run: updatedRun,
         visitedNodeIds,
+        visitedEdgeIds,
         visitedEventIds: [...state.visitedEventIds, entry.event_id],
         lastEdge: edge,
         rngStep: nextRngStep + 1,
@@ -452,6 +452,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     set({
       run: updatedRun,
       visitedNodeIds,
+      visitedEdgeIds,
       lastEdge: edge,
       rngStep: nextRngStep + 1,
       statusBanner: `${upkeepNote}${deficitNote}`,
@@ -659,6 +660,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         },
         sectorMap: nextMap,
         visitedNodeIds: [],
+        visitedEdgeIds: [],
         stats: nextStats,
         combat: null,
         pendingRewards: null,
