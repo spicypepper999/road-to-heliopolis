@@ -83,7 +83,7 @@
     "scrap_cost": 140,
     "passive_id": "PASSIVE_LANDSHIP_IMMOBILE",
     "passive_description": "Immune to SUPPRESSED. Cannot be moved during combat.",
-    "default_cards": ["card_lg_landship_cannon", "card_lg_landship_cannon", "card_lg_hulldown"],
+    "default_cards": ["card_lg_landship_cannon", "card_lg_landship_cannon", "card_lg_landship_brace"],
     "unique_cards": ["card_lg_armored_spear", "card_lg_landship_bastion"]
   },
   {
@@ -100,7 +100,7 @@
     "scrap_cost": 120,
     "passive_id": "PASSIVE_HEAVY_ORDNANCE",
     "passive_description": "All ARTILLERY cards cost +1 Ammo when fired by this unit, but deal +4 Damage.",
-    "default_cards": ["card_lg_howitzer_shell", "card_lg_howitzer_shell", "card_lg_smoke_round"],
+    "default_cards": ["card_lg_howitzer_shell", "card_lg_howitzer_shell", "card_lg_howitzer_smoke"],
     "unique_cards": ["card_lg_rolling_barrage", "card_lg_incendiary", "card_lg_siege_protocol"]
   },
   {
@@ -168,7 +168,7 @@
     "scrap_cost": 130,
     "passive_id": "PASSIVE_VAULT_CAPACITY",
     "passive_description": "Holds +2 Max Cargo (increases run score ceiling).",
-    "default_cards": ["card_lg_vault_turret", "card_lg_vault_turret", "card_lg_hulldown"],
+    "default_cards": ["card_lg_vault_turret", "card_lg_vault_turret", "card_lg_vault_brace"],
     "unique_cards": ["card_lg_vault_lockdown"],
     "cargo_capacity": 2,
     "max_cargo_bonus": 2,

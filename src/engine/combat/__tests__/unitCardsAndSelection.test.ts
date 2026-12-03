@@ -122,19 +122,28 @@ describe('Unit-centric card base, recruitment defaults, and multi-unit selection
     }
   });
 
-  it('applies a shared-tag SELF card to whichever eligible unit the player selects via sourceUnitId', () => {
+  it('restricts default cards to their specific unit (including duplicates) and applies to the chosen instance via sourceUnitId', () => {
     const run = createInitialLeagueRunState();
     let combat = initCombat(run, 'enc_s1_scouts', createSeededRng(55));
-    const landship: CombatUnitState = {
-      instance_id: 'unit_lg_landship_2',
-      unit_id: 'unit_lg_landship',
-      current_hull: 38,
-      max_hull: 38,
-      starting_hull: 38,
+    const mainBattery = CARD_BY_ID.get('card_lg_landship_cannon')!;
+    const hullDown = CARD_BY_ID.get('card_lg_hulldown')!;
+
+    // Half-Track cannot use Ironclad Landship's Main Battery Salvo; Landship cannot use Half-Track's Hull Down
+    expect(doesUnitMatchCard({ unit_id: 'unit_lg_halftrack' }, mainBattery)).toBe(false);
+    expect(doesUnitMatchCard({ unit_id: 'unit_lg_landship' }, mainBattery)).toBe(true);
+    expect(doesUnitMatchCard({ unit_id: 'unit_lg_landship' }, hullDown)).toBe(false);
+
+    // A duplicate Heavy Half-Track CAN use Hull Down, and sourceUnitId targets the chosen duplicate
+    const secondHalftrack: CombatUnitState = {
+      instance_id: 'unit_lg_halftrack_dup',
+      unit_id: 'unit_lg_halftrack',
+      current_hull: 26,
+      max_hull: 26,
+      starting_hull: 26,
       damaged_this_combat: false,
       temp_armor: 0,
       has_fired_this_combat: false,
-      armor: 6,
+      armor: 4,
       shield: 0,
       position: { side: 'PLAYER', lane: 2, row: ROW_FRONT },
       mod_id: null,
@@ -145,19 +154,21 @@ describe('Unit-centric card base, recruitment defaults, and multi-unit selection
     combat = {
       ...combat,
       cp: 3,
-      player_units: [...combat.player_units, landship],
+      player_units: [...combat.player_units, secondHalftrack],
       hand: [{ instance_id: 'hd_1', card_id: 'card_lg_hulldown', upgraded: false }],
     };
 
     const next = playCard(combat, 'hd_1', {
-      sourceUnitId: 'unit_lg_landship_2',
+      sourceUnitId: 'unit_lg_halftrack_dup',
     });
 
-    const halftrack = next.player_units.find((u) => u.unit_id === 'unit_lg_halftrack');
-    const updatedLandship = next.player_units.find(
-      (u) => u.instance_id === 'unit_lg_landship_2',
+    const firstHalftrack = next.player_units.find(
+      (u) => u.unit_id === 'unit_lg_halftrack' && u.instance_id !== 'unit_lg_halftrack_dup',
     );
-    expect(halftrack?.shield).toBe(0);
-    expect(updatedLandship?.shield).toBe(5);
+    const updatedDup = next.player_units.find(
+      (u) => u.instance_id === 'unit_lg_halftrack_dup',
+    );
+    expect(firstHalftrack?.shield).toBe(0);
+    expect(updatedDup?.shield).toBe(5);
   });
 });

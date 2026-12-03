@@ -93,7 +93,9 @@ describe('JSON Data Catalogs & Schema Integrity', () => {
       }
       expect(unit.default_cards, `Unit ${unit.id} must define exactly 3 default_cards`).toHaveLength(3);
       for (const cardId of unit.default_cards) {
-        expect(CARD_BY_ID.has(cardId), `Unknown default_card ${cardId} on ${unit.id}`).toBe(true);
+        const card = CARD_BY_ID.get(cardId);
+        expect(card, `Unknown default_card ${cardId} on ${unit.id}`).toBeDefined();
+        expect(card?.unit_id, `Default card ${cardId} on ${unit.id} must have unit_id=${unit.id}`).toBe(unit.id);
       }
       expect(unit.unique_cards.length, `Unit ${unit.id} must define at least 1 unique card`).toBeGreaterThan(0);
       for (const cardId of unit.unique_cards) {
