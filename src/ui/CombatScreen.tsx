@@ -177,6 +177,10 @@ export function CombatScreen() {
     instanceId: string;
   } | null>(null);
   const [openPile, setOpenPile] = useState<'DRAW' | 'DISCARD' | null>(null);
+  const [draggingCardInstanceId, setDraggingCardInstanceId] = useState<
+    string | null
+  >(null);
+  const [dragOverTileKey, setDragOverTileKey] = useState<string | null>(null);
   const [hoveredEnemyTile, setHoveredEnemyTile] =
     useState<RelativeTileCoordinate | null>(null);
   const [hoveredPlayerTile, setHoveredPlayerTile] =
@@ -311,11 +315,32 @@ export function CombatScreen() {
   const isPlayerTileTarget =
     selectedCardDef !== null && selectedCardDef.targeting === 'TILE_ANY';
 
-  const isMultiUnitSelfSelect =
+  const isDragToUnitCard = (cardDef: NonNullable<typeof selectedCardDef>) =>
+    !isMovementCard(cardDef) &&
+    ((cardDef.targeting === 'SELF' &&
+      cardDef.unit_tag !== 'UNIVERSAL' &&
+      cardDef.unit_tag !== 'STATUS') ||
+      cardDef.targeting === 'ALLY_ANY' ||
+      cardDef.targeting === 'TILE_ANY');
+
+  const needsCheckmarkConfirm = (cardDef: NonNullable<typeof selectedCardDef>) =>
+    !isMovementCard(cardDef) &&
+    (cardDef.targeting === 'ALLY_ALL' ||
+      (cardDef.targeting === 'SELF' && cardDef.unit_tag === 'UNIVERSAL') ||
+      cardDef.targeting === null);
+
+  const isSelectedDragSelfCard =
     selectedCardDef !== null &&
     !isMoveMode &&
     selectedCardDef.targeting === 'SELF' &&
-    selectedCardOwnerUnits.length > 1;
+    selectedCardDef.unit_tag !== 'UNIVERSAL' &&
+    selectedCardDef.unit_tag !== 'STATUS';
+
+  const isSelectedCheckmarkCard =
+    selectedCardDef !== null && needsCheckmarkConfirm(selectedCardDef);
+
+  const isMultiUnitSelfSelect =
+    isSelectedDragSelfCard && selectedCardOwnerUnits.length > 1;
 
   const isMultiUnitAttackSelect =
     selectedCardDef !== null &&
@@ -453,31 +478,92 @@ export function CombatScreen() {
       return;
     }
 
-    const eligibleOwners = combat.player_units.filter(
-      (u) => u.current_hull > 0 && doesUnitMatchCard(u, cardDef),
-    );
-    const needsMultiUnitSelfPick =
-      cardDef.targeting === 'SELF' && eligibleOwners.length > 1;
+    // Clicking a card only selects it; never auto-activates.
+    selectCard(cardInstanceId);
+    setSelectedMoverId(null);
+    setSelectedSourceUnitId(null);
+  }
 
-    if (
-      !isMovementCard(cardDef) &&
-      !needsMultiUnitSelfPick &&
-      (cardDef.targeting === 'SELF' ||
-        cardDef.targeting === 'ALLY_ALL' ||
-        cardDef.targeting === null)
-    ) {
+  function handleConfirmActivateSelectedCard() {
+    if (!combat || inputLocked || !selectedCardDef || !selectedCardInstanceId) {
+      return;
+    }
+    if (!needsCheckmarkConfirm(selectedCardDef)) {
+      return;
+    }
+    soundManager.play('card_play');
+    playSelectedCard();
+    setSelectedMoverId(null);
+    setSelectedSourceUnitId(null);
+    setHoveredCardInstanceId(null);
+  }
+
+  function handlePlayerTileDrop(
+    lane: LaneIndex,
+    row: RowIndex,
+    droppedCardId?: string,
+  ) {
+    setDragOverTileKey(null);
+    setDraggingCardInstanceId(null);
+    if (!combat || inputLocked) {
+      return;
+    }
+    const cardInstanceId =
+      droppedCardId || draggingCardInstanceId || selectedCardInstanceId;
+    if (!cardInstanceId) {
+      return;
+    }
+    const cardInst = combat.hand.find((c) => c.instance_id === cardInstanceId);
+    const cardDef = cardInst ? CARD_BY_ID.get(cardInst.card_id) : null;
+    if (!cardDef || !isDragToUnitCard(cardDef)) {
+      return;
+    }
+
+    const occupant = getPlayerUnitAt(combat, lane, row);
+
+    if (cardDef.targeting === 'TILE_ANY') {
       soundManager.play('card_play');
       selectCard(cardInstanceId);
-      playSelectedCard();
+      playSelectedCard({
+        sourceUnitId: activeSourceUnit?.instance_id,
+        targetTile: { lane, row },
+      });
       setSelectedMoverId(null);
       setSelectedSourceUnitId(null);
       setHoveredCardInstanceId(null);
       return;
     }
 
-    selectCard(cardInstanceId);
-    setSelectedMoverId(null);
-    setSelectedSourceUnitId(null);
+    if (!occupant) {
+      return;
+    }
+
+    if (cardDef.targeting === 'SELF') {
+      if (!doesUnitMatchCard(occupant, cardDef)) {
+        return;
+      }
+      soundManager.play('card_play');
+      selectCard(cardInstanceId);
+      playSelectedCard({
+        sourceUnitId: occupant.instance_id,
+      });
+      setSelectedMoverId(null);
+      setSelectedSourceUnitId(null);
+      setHoveredCardInstanceId(null);
+      return;
+    }
+
+    if (cardDef.targeting === 'ALLY_ANY') {
+      soundManager.play('card_play');
+      selectCard(cardInstanceId);
+      playSelectedCard({
+        sourceUnitId: activeSourceUnit?.instance_id,
+        targetUnitId: occupant.instance_id,
+      });
+      setSelectedMoverId(null);
+      setSelectedSourceUnitId(null);
+      setHoveredCardInstanceId(null);
+    }
   }
 
   function handleEnemyTileClick(lane: LaneIndex, row: RowIndex) {
@@ -527,18 +613,8 @@ export function CombatScreen() {
       return;
     }
 
-    if (isMultiUnitSelfSelect && occupant) {
-      const isEligible = selectedCardOwnerUnits.some(
-        (u) => u.instance_id === occupant.instance_id,
-      );
-      if (isEligible) {
-        soundManager.play('card_play');
-        playSelectedCard({
-          sourceUnitId: occupant.instance_id,
-        });
-        setSelectedSourceUnitId(null);
-        setHoveredCardInstanceId(null);
-      }
+    // Unit-bound SELF defensive/buff cards activate by dragging the card onto the relevant unit
+    if (isSelectedDragSelfCard) {
       return;
     }
 
@@ -809,31 +885,51 @@ export function CombatScreen() {
                   <strong className="text-amber-300">
                     {selectedCardDef.name}:
                   </strong>{' '}
-                  {isMultiUnitSelfSelect
-                    ? 'Click which eligible League unit should receive this order.'
-                    : isMultiUnitAttackSelect
-                      ? `Firing from ${UNIT_BY_ID.get(activeSourceUnit?.unit_id ?? '')?.name ?? 'unit'} (click another highlighted ally to switch firer), then click a targeted Raider.`
-                      : isSelectedEnemyTargeting
-                        ? `Aiming from ${UNIT_BY_ID.get(activeSourceUnit?.unit_id ?? '')?.name ?? 'unit'} — click a targeted Raider to fire.`
-                        : isPlayerTileTarget
-                          ? 'Click any Player tile to deploy SMOKE.'
-                          : isMoveMode
-                            ? activeMover
-                              ? `Click an adjacent Player tile to move/swap ${UNIT_BY_ID.get(activeMover.unit_id)?.name}.`
-                              : 'Click a League unit to move, then an adjacent tile.'
-                            : 'Click a highlighted League unit.'}
+                  {isSelectedCheckmarkCard
+                    ? 'Click the ✓ checkmark to activate this card.'
+                    : isSelectedDragSelfCard
+                      ? `Drag this card onto ${
+                          selectedCardOwnerUnits.length > 1
+                            ? 'an eligible highlighted League unit'
+                            : UNIT_BY_ID.get(
+                                selectedCardOwnerUnits[0]?.unit_id ?? '',
+                              )?.name ?? 'its League unit'
+                        } to activate.`
+                      : isMultiUnitAttackSelect
+                        ? `Firing from ${UNIT_BY_ID.get(activeSourceUnit?.unit_id ?? '')?.name ?? 'unit'} (click another highlighted ally to switch firer), then click a targeted Raider.`
+                        : isSelectedEnemyTargeting
+                          ? `Aiming from ${UNIT_BY_ID.get(activeSourceUnit?.unit_id ?? '')?.name ?? 'unit'} — click a targeted Raider to fire.`
+                          : isPlayerTileTarget
+                            ? 'Drag onto or click any Player tile to deploy SMOKE.'
+                            : isMoveMode
+                              ? activeMover
+                                ? `Click an adjacent Player tile to move/swap ${UNIT_BY_ID.get(activeMover.unit_id)?.name}.`
+                                : 'Click a League unit to move, then an adjacent tile.'
+                              : 'Drag onto or click a highlighted League unit.'}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    selectCard(null);
-                    setSelectedMoverId(null);
-                    setSelectedSourceUnitId(null);
-                  }}
-                  className="rounded border border-amber-500 px-2 py-0.5 text-[11px] font-bold hover:bg-amber-900/50 cursor-pointer"
-                >
-                  Cancel
-                </button>
+                <div className="flex items-center gap-1.5">
+                  {isSelectedCheckmarkCard && (
+                    <button
+                      type="button"
+                      data-testid="banner-confirm-activate-btn"
+                      onClick={handleConfirmActivateSelectedCard}
+                      className="rounded border border-emerald-400 bg-emerald-600 px-2.5 py-0.5 text-[11px] font-black text-stone-950 hover:bg-emerald-500 cursor-pointer"
+                    >
+                      ✓ Activate
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      selectCard(null);
+                      setSelectedMoverId(null);
+                      setSelectedSourceUnitId(null);
+                    }}
+                    className="rounded border border-amber-500 px-2 py-0.5 text-[11px] font-bold hover:bg-amber-900/50 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
               </div>
             )
           )}
@@ -933,10 +1029,32 @@ export function CombatScreen() {
                     const isHighlighted =
                       canMoveHere ||
                       isPlayerTileTarget ||
-                      (isMultiUnitSelfSelect && isActiveCardOwner) ||
+                      (isSelectedDragSelfCard && isActiveCardOwner) ||
                       (isMultiUnitAttackSelect && isActiveCardOwner) ||
                       (isAllySingleTarget && unit !== null) ||
                       (isMoveMode && !activeMover && unit !== null);
+
+                    const tileKey = `${lane}-${row}`;
+                    const draggedDef = draggingCardInstanceId
+                      ? (() => {
+                          const inst = combat.hand.find(
+                            (c) => c.instance_id === draggingCardInstanceId,
+                          );
+                          return inst ? CARD_BY_ID.get(inst.card_id) ?? null : null;
+                        })()
+                      : selectedCardDef;
+                    const isValidDropTarget =
+                      !isDeployment &&
+                      !inputLocked &&
+                      draggedDef !== null &&
+                      isDragToUnitCard(draggedDef) &&
+                      (draggedDef.targeting === 'TILE_ANY' ||
+                        (draggedDef.targeting === 'ALLY_ANY' && unit !== null) ||
+                        (draggedDef.targeting === 'SELF' &&
+                          unit !== null &&
+                          doesUnitMatchCard(unit, draggedDef)));
+                    const isDragOver =
+                      isValidDropTarget && dragOverTileKey === tileKey;
 
                     const isLogHighlighted =
                       unit !== null && logHighlightedUnitIds.has(unit.instance_id);
@@ -947,9 +1065,31 @@ export function CombatScreen() {
 
                     return (
                       <button
-                        key={`${lane}-${row}`}
+                        key={tileKey}
                         type="button"
                         data-testid={`player-tile-${lane}-${row}`}
+                        onDragOver={(e) => {
+                          if (isValidDropTarget) {
+                            e.preventDefault();
+                            e.dataTransfer.dropEffect = 'move';
+                            if (dragOverTileKey !== tileKey) {
+                              setDragOverTileKey(tileKey);
+                            }
+                          }
+                        }}
+                        onDragLeave={() => {
+                          setDragOverTileKey((prev) =>
+                            prev === tileKey ? null : prev,
+                          );
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          handlePlayerTileDrop(
+                            lane,
+                            row,
+                            e.dataTransfer.getData('text/plain'),
+                          );
+                        }}
                         onMouseEnter={() => {
                           setHoveredPlayerTile({ lane, row });
                           if (unit) {
@@ -975,25 +1115,27 @@ export function CombatScreen() {
                         }}
                         onClick={() => handlePlayerTileClick(lane, row)}
                         className={`relative flex h-full min-h-0 flex-col justify-between rounded-md p-1 sm:p-1.5 text-left transition ${
-                          isLogHighlighted
-                            ? 'border-2 border-cyan-300 bg-cyan-950/35 ring-2 ring-cyan-400/70'
-                            : crossEffectLink
-                              ? 'border-2 border-teal-300 bg-teal-950/35 ring-2 ring-teal-400/70'
-                              : isDeploySelected
-                                ? 'border-2 border-emerald-300 bg-emerald-950/45 ring-2 ring-emerald-400 cursor-pointer'
-                                : isDeployTarget
-                                  ? 'chalk-tile-base border-emerald-400/80 bg-emerald-950/25 hover:bg-emerald-950/45 cursor-pointer'
-                                  : isDeployClickable
-                                    ? 'chalk-tile-base hover:border-emerald-300 cursor-pointer'
-                                    : isHighlighted
-                                      ? 'border-2 border-amber-300 bg-amber-950/35 ring-2 ring-amber-400/70 cursor-pointer'
-                                      : isPrimaryFirer
-                                        ? 'border-2 border-amber-300 bg-amber-950/25 ring-2 ring-amber-400/80 shadow-[0_0_18px_rgba(251,191,36,0.45)]'
-                                        : isActiveCardOwner
-                                          ? 'border-2 border-amber-400/85 bg-amber-950/20 ring-1 ring-amber-300/70'
-                                          : row === ROW_FRONT
-                                            ? 'chalk-tile-base chalk-tile-front'
-                                            : 'chalk-tile-base'
+                          isDragOver
+                            ? 'scale-[1.02] border-2 border-emerald-300 bg-emerald-950/55 ring-4 ring-emerald-400/90 shadow-[0_0_24px_rgba(16,185,129,0.65)]'
+                            : isLogHighlighted
+                              ? 'border-2 border-cyan-300 bg-cyan-950/35 ring-2 ring-cyan-400/70'
+                              : crossEffectLink
+                                ? 'border-2 border-teal-300 bg-teal-950/35 ring-2 ring-teal-400/70'
+                                : isDeploySelected
+                                  ? 'border-2 border-emerald-300 bg-emerald-950/45 ring-2 ring-emerald-400 cursor-pointer'
+                                  : isDeployTarget
+                                    ? 'chalk-tile-base border-emerald-400/80 bg-emerald-950/25 hover:bg-emerald-950/45 cursor-pointer'
+                                    : isDeployClickable
+                                      ? 'chalk-tile-base hover:border-emerald-300 cursor-pointer'
+                                      : isHighlighted
+                                        ? 'border-2 border-amber-300 bg-amber-950/35 ring-2 ring-amber-400/70 cursor-pointer'
+                                        : isPrimaryFirer
+                                          ? 'border-2 border-amber-300 bg-amber-950/25 ring-2 ring-amber-400/80 shadow-[0_0_18px_rgba(251,191,36,0.45)]'
+                                          : isActiveCardOwner
+                                            ? 'border-2 border-amber-400/85 bg-amber-950/20 ring-1 ring-amber-300/70'
+                                            : row === ROW_FRONT
+                                              ? 'chalk-tile-base chalk-tile-front'
+                                              : 'chalk-tile-base'
                         }`}
                       >
                         {/* Diegetic Status Overlays (SMOKE, MARKED, SUPPRESSED, STUNNED, FORTIFIED, etc.) */}
@@ -1009,7 +1151,21 @@ export function CombatScreen() {
                             L{lane}·{row === ROW_FRONT ? 'F' : 'R'}
                           </span>
                           <div className="flex flex-wrap items-center justify-end gap-1">
-                            {isMultiUnitSelfSelect && isActiveCardOwner ? (
+                            {isDragOver ? (
+                              <span
+                                data-testid="drop-target-badge"
+                                className="rounded bg-emerald-400 px-1 font-mono text-[9px] font-black text-stone-950"
+                              >
+                                DROP TO ACTIVATE
+                              </span>
+                            ) : isSelectedDragSelfCard && isActiveCardOwner ? (
+                              <span
+                                data-testid="drop-target-badge"
+                                className="rounded bg-amber-400 px-1 font-mono text-[9px] font-black text-stone-950"
+                              >
+                                DRAG CARD HERE
+                              </span>
+                            ) : isMultiUnitSelfSelect && isActiveCardOwner ? (
                               <span
                                 data-testid="select-source-unit-badge"
                                 className="rounded bg-amber-400 px-1 font-mono text-[9px] font-black text-stone-950"
@@ -1679,6 +1835,9 @@ export function CombatScreen() {
                     def.resource_cost.ammo ??
                     0;
 
+                  const cardDraggable = isDragToUnitCard(def);
+                  const cardNeedsCheckmark = needsCheckmarkConfirm(def);
+
                   return (
                     <TacticalCard
                       key={cardInst.instance_id}
@@ -1691,7 +1850,27 @@ export function CombatScreen() {
                       disabled={disabled}
                       fanIndex={idx}
                       fanTotal={combat.hand.length}
+                      draggable={cardDraggable}
+                      isDragging={draggingCardInstanceId === cardInst.instance_id}
+                      showConfirmCheckmark={cardNeedsCheckmark}
                       onSelect={() => handleCardClick(cardInst.instance_id)}
+                      onConfirmActivate={handleConfirmActivateSelectedCard}
+                      onDragStart={(e) => {
+                        if (disabled || !cardDraggable) {
+                          e.preventDefault();
+                          return;
+                        }
+                        e.dataTransfer.setData('text/plain', cardInst.instance_id);
+                        e.dataTransfer.effectAllowed = 'move';
+                        selectCard(cardInst.instance_id);
+                        setSelectedMoverId(null);
+                        setSelectedSourceUnitId(null);
+                        setDraggingCardInstanceId(cardInst.instance_id);
+                      }}
+                      onDragEnd={() => {
+                        setDraggingCardInstanceId(null);
+                        setDragOverTileKey(null);
+                      }}
                       onHoverStart={() => {
                         setHoveredCardInstanceId(cardInst.instance_id);
                         if (!disabled) {

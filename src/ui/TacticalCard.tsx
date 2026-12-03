@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type DragEvent } from 'react';
 import type { CardDefinition } from '../types';
 import { getCardArtPath } from './assets';
 import { CARD_UNIT_TAG_STYLES, CardDescription } from './CardDescription';
@@ -15,7 +15,13 @@ interface TacticalCardProps {
   disabled: boolean;
   fanIndex: number;
   fanTotal: number;
+  draggable?: boolean;
+  isDragging?: boolean;
+  showConfirmCheckmark?: boolean;
   onSelect: () => void;
+  onConfirmActivate?: () => void;
+  onDragStart?: (e: DragEvent<HTMLButtonElement>) => void;
+  onDragEnd?: () => void;
   onHoverStart: () => void;
   onHoverEnd: () => void;
 }
@@ -110,7 +116,13 @@ export function TacticalCard({
   disabled,
   fanIndex,
   fanTotal,
+  draggable = false,
+  isDragging = false,
+  showConfirmCheckmark = false,
   onSelect,
+  onConfirmActivate,
+  onDragStart,
+  onDragEnd,
   onHoverStart,
   onHoverEnd,
 }: TacticalCardProps) {
@@ -146,7 +158,7 @@ export function TacticalCard({
       layout
       initial={{ opacity: 0, y: 36, scale: 0.9 }}
       animate={{
-        opacity: disabled && !isSelected ? 0.62 : 1,
+        opacity: isDragging ? 0.55 : disabled && !isSelected ? 0.62 : 1,
         y: arcDropY,
         rotate: rotateDeg,
         scale: isSelected ? 1.06 : isHovered ? 1.03 : 1,
@@ -160,13 +172,35 @@ export function TacticalCard({
       onMouseEnter={onHoverStart}
       onMouseLeave={onHoverEnd}
     >
+      {isSelected && showConfirmCheckmark && !disabled && onConfirmActivate && (
+        <button
+          type="button"
+          data-testid="confirm-activate-card-btn"
+          onClick={(e) => {
+            e.stopPropagation();
+            onConfirmActivate();
+          }}
+          title={`Activate ${def.name}`}
+          aria-label={`Activate ${def.name}`}
+          className="absolute -top-5 left-1/2 z-50 flex h-9 w-9 -translate-x-1/2 items-center justify-center rounded-full border-2 border-emerald-200 bg-gradient-to-b from-emerald-500 to-emerald-700 text-lg font-black text-stone-950 shadow-[0_0_18px_rgba(16,185,129,0.8)] transition hover:scale-110 hover:brightness-110 active:scale-95 cursor-pointer"
+        >
+          ✓
+        </button>
+      )}
       <button
         type="button"
         data-testid={`hand-card-${def.id}`}
         disabled={disabled}
+        draggable={draggable && !disabled}
+        onDragStart={onDragStart}
+        onDragEnd={onDragEnd}
         onClick={onSelect}
         className={`tactical-card-frame relative flex h-[clamp(204px,28vh,292px)] w-[clamp(166px,21.5vh,228px)] flex-col justify-between rounded-lg border-2 p-2 text-left transition-colors ${borderClass} ${
-          disabled ? 'cursor-not-allowed' : 'cursor-pointer'
+          disabled
+            ? 'cursor-not-allowed'
+            : draggable
+              ? 'cursor-grab active:cursor-grabbing'
+              : 'cursor-pointer'
         }`}
       >
         {/* Top-left Protruding Brass CP Cost Dial */}
