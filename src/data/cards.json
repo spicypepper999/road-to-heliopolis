@@ -93,7 +93,7 @@
     "resource_cost": { "ammo": 1 },
     "targeting": "INDIRECT_ANY",
     "keywords": [],
-    "description": "Deal 7 damage. Apply SUPPRESSED (1 turn).",
+    "description": "Costs 1 Ammo. Deal 7 damage. Apply SUPPRESSED (1 turn).",
     "effects": [
       { "type": "DAMAGE", "value": 7, "damage_type": "EXPLOSIVE" },
       { "type": "APPLY_STATUS", "status_id": "SUPPRESSED", "duration": 1 }
@@ -142,7 +142,7 @@
     "resource_cost": { "fuel": 1 },
     "targeting": "SELF",
     "keywords": [],
-    "description": "Move Supply Truck 1 tile. Advance escape_progress by 1.",
+    "description": "Costs 1 Fuel. Move Supply Truck 1 tile. Advance escape_progress by 1.",
     "effects": [
       { "type": "MOVE", "value": 1 },
       { "type": "ESCAPE_PROGRESS", "value": 1 }
@@ -158,7 +158,7 @@
     "resource_cost": { "ammo": 1 },
     "targeting": "DIRECT_SAME_LANE",
     "keywords": [],
-    "description": "Deal 8 damage with armor_pierce: 4.",
+    "description": "Costs 1 Ammo. Deal 8 damage with armor_pierce: 4.",
     "effects": [
       { "type": "DAMAGE", "value": 8, "armor_pierce": 4 }
     ]
@@ -206,7 +206,7 @@
     "resource_cost": { "ammo": 1 },
     "targeting": "INDIRECT_ANY",
     "keywords": [],
-    "description": "Deal 4 damage to target tile and 4 damage to the tile behind/in front of it in the same lane.",
+    "description": "Costs 1 Ammo. Deal 4 damage to target tile and 4 damage to the tile behind/in front of it in the same lane.",
     "effects": [
       { "type": "DAMAGE", "value": 4, "damage_type": "EXPLOSIVE", "notes": "Hits both rows in targeted lane." }
     ]
@@ -221,7 +221,7 @@
     "resource_cost": { "fuel": 1 },
     "targeting": "ALLY_ANY",
     "keywords": [],
-    "description": "Apply SMOKE (1 turn) to target vehicle's tile.",
+    "description": "Costs 1 Fuel. Apply SMOKE (1 turn) to target vehicle's tile.",
     "effects": [
       { "type": "APPLY_STATUS", "status_id": "SMOKE", "duration": 1 }
     ]
@@ -298,7 +298,7 @@
     "resource_cost": { "fuel": 1 },
     "targeting": "ALLY_ANY",
     "keywords": ["IGNORE_RIGID_DOCTRINE"],
-    "description": "Move any VEHICLE 1 tile (Ignores Rigid Doctrine). Gain 4 Shield.",
+    "description": "Costs 1 Fuel. Move any VEHICLE 1 tile (Ignores Rigid Doctrine). Gain 4 Shield.",
     "effects": [
       { "type": "MOVE", "value": 1 },
       { "type": "SHIELD", "value": 4 }
@@ -315,7 +315,7 @@
     "resource_cost": { "ammo": 2 },
     "targeting": "INDIRECT_ANY",
     "keywords": [],
-    "description": "Deal 6 damage to ALL 3 tiles in the selected Enemy Row (ROW_FRONT or ROW_REAR).",
+    "description": "Costs 2 Ammo. Deal 6 damage to ALL 3 tiles in the selected Enemy Row (ROW_FRONT or ROW_REAR).",
     "effects": [
       { "type": "DAMAGE", "value": 6, "damage_type": "EXPLOSIVE", "notes": "Hits all 3 tiles in selected enemy row." }
     ]
@@ -330,7 +330,7 @@
     "resource_cost": { "fuel": 1 },
     "targeting": "SELF",
     "keywords": [],
-    "description": "Gain +2 CP this turn. Add 1 card_overheat to discard pile.",
+    "description": "Costs 1 Fuel. Gain +2 CP this turn. Add 1 card_overheat to discard pile.",
     "effects": [
       { "type": "GAIN_CP", "value": 2 },
       { "type": "ADD_CARD_TO_DISCARD", "card_id": "card_overheat", "value": 1 }
@@ -395,7 +395,7 @@
     "resource_cost": { "ammo": 1 },
     "targeting": "DIRECT_SAME_LANE",
     "keywords": [],
-    "description": "Deal 5 damage. Apply 2 SHREDDED.",
+    "description": "Costs 1 Ammo. Deal 5 damage. Apply 2 SHREDDED.",
     "effects": [
       { "type": "DAMAGE", "value": 5 },
       { "type": "APPLY_STATUS", "status_id": "SHREDDED", "value": 2 }
@@ -412,7 +412,7 @@
     "resource_cost": { "fuel": 2 },
     "targeting": "SELF",
     "keywords": [],
-    "description": "Advance escape_progress by 2. All friendly units gain 5 Shield.",
+    "description": "Costs 2 Fuel. Advance escape_progress by 2. All friendly units gain 5 Shield.",
     "effects": [
       { "type": "ESCAPE_PROGRESS", "value": 2 },
       { "type": "SHIELD", "value": 5, "notes": "Applies to all friendly units." }
@@ -429,7 +429,7 @@
     "resource_cost": { "ammo": 1 },
     "targeting": "INDIRECT_ANY",
     "keywords": [],
-    "description": "Deal 6 damage. If target's intent is INDIRECT, deal +6 damage and apply STUNNED (1 turn).",
+    "description": "Costs 1 Ammo. Deal 6 damage. If target's intent is INDIRECT, deal +6 damage and apply STUNNED (1 turn).",
     "effects": [
       { "type": "DAMAGE", "value": 6, "damage_type": "EXPLOSIVE", "notes": "+6 bonus damage if target intent is INDIRECT." },
       { "type": "APPLY_STATUS", "status_id": "STUNNED", "duration": 1, "notes": "Conditional: target intent is INDIRECT." }
@@ -478,7 +478,7 @@
     "resource_cost": { "ammo": 2 },
     "targeting": "LANE_SELECT",
     "keywords": ["EXHAUST"],
-    "description": "Every friendly unit capable of hitting the selected lane immediately fires a basic attack (5 dmg) down that lane, triggering Massed Fire sequentially. EXHAUST.",
+    "description": "Costs 2 Ammo. Every friendly unit capable of hitting the selected lane immediately fires a basic attack (5 dmg) down that lane, triggering Massed Fire sequentially. EXHAUST.",
     "effects": [
       { "type": "FIRE_ALL_IN_LANE", "value": 5 }
     ]
@@ -494,7 +494,7 @@
     "resource_cost": { "fuel": 1 },
     "targeting": "DIRECT_SAME_LANE",
     "keywords": [],
-    "description": "Deal damage equal to unit.armor * 3 + unit.shield.",
+    "description": "Costs 1 Fuel. Deal damage equal to unit.armor * 3 + unit.shield.",
     "effects": [
       { "type": "DAMAGE", "notes": "Dynamic damage: unit.armor * 3 + unit.shield." }
     ]
@@ -542,7 +542,7 @@
     "resource_cost": { "ammo": 2 },
     "targeting": "INDIRECT_AOE_CROSS",
     "keywords": [],
-    "description": "Deal 8 INCENDIARY damage in a cross pattern and apply SUPPRESSED (1 turn). (Enemies killed by INCENDIARY drop 0 Fuel.)",
+    "description": "Costs 2 Ammo. Deal 8 INCENDIARY damage in a cross pattern and apply SUPPRESSED (1 turn). (Enemies killed by INCENDIARY drop 0 Fuel.)",
     "effects": [
       { "type": "DAMAGE", "value": 8, "damage_type": "INCENDIARY" },
       { "type": "APPLY_STATUS", "status_id": "SUPPRESSED", "duration": 1 }
@@ -641,7 +641,7 @@
     "resource_cost": { "ammo": 1 },
     "targeting": "INDIRECT_AOE_CROSS",
     "keywords": [],
-    "description": "Deal 6 damage in a cross pattern.",
+    "description": "Costs 1 Ammo. Deal 6 damage in a cross pattern.",
     "effects": [
       { "type": "DAMAGE", "value": 6 }
     ]
@@ -673,7 +673,7 @@
     "resource_cost": { "ammo": 1 },
     "targeting": "DIRECT_ADJACENT_LANE",
     "keywords": [],
-    "description": "Deal 4 damage twice and apply SUPPRESSED (1 turn).",
+    "description": "Costs 1 Ammo. Deal 4 damage twice and apply SUPPRESSED (1 turn).",
     "effects": [
       { "type": "DAMAGE", "value": 4, "hits": 2 },
       { "type": "APPLY_STATUS", "status_id": "SUPPRESSED", "duration": 1 }

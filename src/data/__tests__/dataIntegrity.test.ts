@@ -109,6 +109,15 @@ describe('JSON Data Catalogs & Schema Integrity', () => {
       if (card.unit_id) {
         expect(UNIT_BY_ID.has(card.unit_id), `Card ${card.id} references unknown unit_id ${card.unit_id}`).toBe(true);
       }
+      if (card.resource_cost.ammo && card.resource_cost.ammo > 0) {
+        expect(card.description, `Card ${card.id} description should mention Ammo cost`).toMatch(/ammo/i);
+      }
+      if (card.resource_cost.fuel && card.resource_cost.fuel > 0) {
+        expect(card.description, `Card ${card.id} description should mention Fuel cost`).toMatch(/fuel/i);
+      }
+      if (card.resource_cost.supplies && card.resource_cost.supplies > 0) {
+        expect(card.description, `Card ${card.id} description should mention Supplies cost`).toMatch(/suppl/i);
+      }
       if (card.cp_cost !== null) {
         expect(card.cp_cost).toBeGreaterThanOrEqual(0);
       }
