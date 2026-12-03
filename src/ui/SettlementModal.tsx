@@ -50,7 +50,7 @@ export function SettlementModal() {
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4 pt-16">
       <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-lg border border-amber-700/70 bg-stone-900 p-5 shadow-2xl space-y-4">
         <header className="flex items-center justify-between border-b border-stone-800 pb-3">
           <div>

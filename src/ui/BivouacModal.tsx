@@ -14,7 +14,7 @@ export function BivouacModal() {
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4 pt-16">
       <div className="w-full max-w-lg rounded-lg border border-emerald-700/70 bg-stone-900 p-5 shadow-2xl space-y-4">
         <header className="border-b border-stone-800 pb-3">
           <p className="font-mono text-[11px] uppercase text-emerald-300">

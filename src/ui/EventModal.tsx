@@ -20,7 +20,7 @@ export function EventModal() {
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4 pt-16">
       <div className="w-full max-w-xl rounded-lg border border-purple-700/70 bg-stone-900 p-5 shadow-2xl space-y-4">
         <header className="border-b border-stone-800 pb-3">
           <p className="font-mono text-[11px] uppercase text-purple-300">

@@ -35,7 +35,7 @@ export function TopResourceBar({ onOpenInspector }: TopResourceBarProps) {
   const aliveUnitCount = activeUnits.filter((u) => u.current_hull > 0).length;
 
   return (
-    <header className="sticky top-0 z-40 border-b-2 border-[#6e573b] bg-gradient-to-b from-[#2f2822] via-[#1f1b18] to-[#161311] shadow-[0_6px_18px_rgba(0,0,0,0.65)]">
+    <header className="sticky top-0 z-[60] border-b-2 border-[#6e573b] bg-gradient-to-b from-[#2f2822] via-[#1f1b18] to-[#161311] shadow-[0_6px_18px_rgba(0,0,0,0.65)]">
       <div className="mx-auto flex max-w-[2200px] flex-wrap items-center justify-between gap-2 px-3 py-1.5 sm:px-5">
         {/* Left: Title & Faction Crest */}
         <div className="flex items-center gap-2.5">
