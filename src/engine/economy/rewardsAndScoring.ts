@@ -200,8 +200,8 @@ export function installModOnUnit(
  * - VICTORY_ESCAPED: 0 Scrap, 0 Salvage, 0 Card Draft.
  * - VICTORY_ELIMINATION:
  *   - Scrap: base roll * terrain scrap_mult * (1 + bullion_escort bonus) * (double ? 2 : 1)
- *   - Fuel: 1 per non-INCENDIARY enemy VEHICLE destroyed + boss fuel_bonus (* 2 if double)
- *   - Supplies: 1 per enemy INFANTRY or SUPPLY destroyed + boss supplies_bonus
+ *   - Fuel: 1-2 per non-INCENDIARY enemy VEHICLE destroyed + boss fuel_bonus (* 2 if double)
+ *   - Supplies: 1-2 per enemy INFANTRY or SUPPLY destroyed + boss supplies_bonus
  *   - Ammo: encounter [ammo_min, ammo_max] + 1 if relic_brass_casings on Skirmish/Elite
  *   - Card Draft: 3 faction cards (rare-weighted on Elite)
  *   - Relic/Mod drop on Elite or guaranteed Relic on Boss
@@ -247,10 +247,13 @@ export function calculateCombatRewards(
     }
   }
 
-  // Salvage Fuel: 1 Fuel per enemy VEHICLE destroyed by non-INCENDIARY damage
-  let fuel = enemyKillLog.filter(
-    (k) => k.tags.includes('VEHICLE') && !k.killed_by_incendiary,
-  ).length;
+  // Salvage Fuel: 1-2 Fuel per enemy VEHICLE destroyed by non-INCENDIARY damage
+  let fuel = 0;
+  for (const kill of enemyKillLog) {
+    if (kill.tags.includes('VEHICLE') && !kill.killed_by_incendiary) {
+      fuel += rollIntInclusive(1, 2, rng);
+    }
+  }
   fuel += encounter.rewards.fuel_bonus ?? 0;
 
   if (options.doubleScrapAndFuel) {
@@ -258,10 +261,13 @@ export function calculateCombatRewards(
     fuel *= 2;
   }
 
-  // Salvage Supplies: 1 Supply per enemy INFANTRY or SUPPLY destroyed
-  let supplies = enemyKillLog.filter(
-    (k) => k.tags.includes('INFANTRY') || k.tags.includes('SUPPLY'),
-  ).length;
+  // Salvage Supplies: 1-2 Supplies per enemy INFANTRY or SUPPLY destroyed
+  let supplies = 0;
+  for (const kill of enemyKillLog) {
+    if (kill.tags.includes('INFANTRY') || kill.tags.includes('SUPPLY')) {
+      supplies += rollIntInclusive(1, 2, rng);
+    }
+  }
   supplies += encounter.rewards.supplies_bonus ?? 0;
 
   // Ammo

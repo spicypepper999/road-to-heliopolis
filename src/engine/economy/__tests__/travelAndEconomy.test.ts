@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ENCOUNTER_BY_ID, EVENT_BY_ID } from '../../../data';
 import { createInitialLeagueRunState } from '../../../store/useGameStore';
 import { createSeededRng } from '../../combat/rng';
+import type { EnemyKillRecord } from '../../combat/types';
 import type { MapEdge } from '../../map/types';
 import {
   applyBivouacAction,
@@ -289,22 +290,48 @@ describe('Events, Bivouac, Combat Salvage & Final Score', () => {
     expect(escapeRewards.fuel).toBe(0);
     expect(escapeRewards.card_draft_ids).toHaveLength(0);
 
-    // Elimination Victory with 2 vehicles (1 killed by INCENDIARY -> 0 fuel, 1 non-incendiary -> 1 fuel) + 1 infantry (-> 1 supply)
+    // Elimination Victory with 2 vehicles (1 killed by INCENDIARY -> 0 fuel, 1 non-incendiary -> 1-2 base fuel) + 1 infantry (-> 1-2 base supply)
+    const killLog: EnemyKillRecord[] = [
+      { enemy_id: 'en_technical', tags: ['VEHICLE'], killed_by_incendiary: false },
+      { enemy_id: 'en_guntruck', tags: ['VEHICLE', 'ARMORED'], killed_by_incendiary: true },
+      { enemy_id: 'en_raider_inf', tags: ['INFANTRY'], killed_by_incendiary: false },
+    ];
+    // Low RNG roll (0.0) -> 1 base each -> 2 after 2x multiplier
+    const elimRewardsLow = calculateCombatRewards(
+      run,
+      scouts,
+      'VICTORY_ELIMINATION',
+      killLog,
+      { next: () => 0.0 },
+      { incomingTerrain: 'RAIDER_PASS' },
+    );
+    expect(elimRewardsLow.fuel).toBe(2);
+    expect(elimRewardsLow.supplies).toBe(2);
+
+    // High RNG roll (0.99) -> 2 base each -> 4 after 2x multiplier
+    const elimRewardsHigh = calculateCombatRewards(
+      run,
+      scouts,
+      'VICTORY_ELIMINATION',
+      killLog,
+      { next: () => 0.99 },
+      { incomingTerrain: 'RAIDER_PASS' },
+    );
+    expect(elimRewardsHigh.fuel).toBe(4);
+    expect(elimRewardsHigh.supplies).toBe(4);
+
     const elimRewards = calculateCombatRewards(
       run,
       scouts,
       'VICTORY_ELIMINATION',
-      [
-        { enemy_id: 'en_technical', tags: ['VEHICLE'], killed_by_incendiary: false },
-        { enemy_id: 'en_guntruck', tags: ['VEHICLE', 'ARMORED'], killed_by_incendiary: true },
-        { enemy_id: 'en_raider_inf', tags: ['INFANTRY'], killed_by_incendiary: false },
-      ],
+      killLog,
       createSeededRng(10),
       { incomingTerrain: 'RAIDER_PASS' },
     );
-    // Rewards are doubled: 1 non-incendiary vehicle -> 2 fuel, 1 infantry -> 2 supplies
-    expect(elimRewards.fuel).toBe(2);
-    expect(elimRewards.supplies).toBe(2);
+    expect(elimRewards.fuel).toBeGreaterThanOrEqual(2);
+    expect(elimRewards.fuel).toBeLessThanOrEqual(4);
+    expect(elimRewards.supplies).toBeGreaterThanOrEqual(2);
+    expect(elimRewards.supplies).toBeLessThanOrEqual(4);
     expect(elimRewards.card_draft_ids).toHaveLength(3);
 
     // Skipping card draft grants +10 Scrap
