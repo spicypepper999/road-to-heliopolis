@@ -76,7 +76,7 @@ export function MapLegendPanel({
   return (
     <aside
       aria-label="Tactical Command Dossier"
-      className="flex flex-col gap-3 lg:w-[340px] lg:shrink-0"
+      className="flex flex-col gap-3 lg:w-[312px] lg:shrink-0"
     >
       {/* Sector Operational Brief & Camera Controls */}
       <section className="panel-riveted rounded-lg p-3.5">

@@ -63,10 +63,9 @@ const LEFT_MARGIN = 46;
 const RIGHT_MARGIN = 46;
 const PLOT_WIDTH = CHART_WIDTH - LEFT_MARGIN - RIGHT_MARGIN;
 
-const DEFAULT_ZOOM = 2.0;
-const MIN_ZOOM = 0.75;
-const MAX_ZOOM = 2.5;
-const ZOOM_STEP = 0.25;
+const DEFAULT_TACTICAL_ZOOM = 1.5;
+const MAX_OVERVIEW_ZOOM = 0.75;
+const MIN_OVERVIEW_ZOOM = 0.44;
 
 const COL_LABELS = ['A', 'B', 'C', 'D'] as const;
 
@@ -146,9 +145,11 @@ export function MapCanvas({
   onTravel,
 }: MapCanvasProps) {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
-  const [zoom, setZoom] = useState<number>(DEFAULT_ZOOM);
-  const zoomRef = useRef<number>(DEFAULT_ZOOM);
-  zoomRef.current = zoom;
+  const [isOverview, setIsOverview] = useState<boolean>(false);
+  const [viewportSize, setViewportSize] = useState<{ width: number; height: number }>({
+    width: 1050,
+    height: 750,
+  });
   const sectorMeta = SECTOR_INTEL_META[sectorMap.sector];
 
   const totalHeight =
@@ -195,6 +196,53 @@ export function MapCanvas({
     [sectorMap.entry_edges, sectorMap.edges],
   );
 
+  // Observe scroll viewport dimensions so tactical zoom (~150%) always fits width-wise
+  // and full-map overview (~75% max) fits the entire sector cleanly in view.
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) {
+      return;
+    }
+    const updateSize = () => {
+      setViewportSize({
+        width: container.clientWidth,
+        height: container.clientHeight,
+      });
+    };
+    updateSize();
+    if (typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
+
+  const unscaledFullWidth = CHART_WIDTH + CLAMP_SIDE_OVERHANG * 2;
+  const unscaledFullHeight = totalHeight + CLAMP_EXTRA_HEIGHT;
+
+  // Default tactical zoom: ~150%, clamped to fit width-wise with zero horizontal overflow
+  const tacticalZoom = useMemo(() => {
+    const usableW = Math.max(320, viewportSize.width - 28);
+    return Math.min(DEFAULT_TACTICAL_ZOOM, usableW / unscaledFullWidth);
+  }, [viewportSize.width, unscaledFullWidth]);
+
+  // Overview zoom: fits the entire map height in view (capped at ~75%)
+  const overviewZoom = useMemo(() => {
+    const usableW = Math.max(320, viewportSize.width - 28);
+    const usableH = Math.max(360, viewportSize.height - 24);
+    const fitW = usableW / unscaledFullWidth;
+    const fitH = usableH / unscaledFullHeight;
+    return Math.max(
+      MIN_OVERVIEW_ZOOM,
+      Math.min(MAX_OVERVIEW_ZOOM, fitW, fitH),
+    );
+  }, [viewportSize.width, viewportSize.height, unscaledFullWidth, unscaledFullHeight]);
+
+  const zoom = isOverview ? overviewZoom : tacticalZoom;
+  const zoomRef = useRef<number>(zoom);
+  zoomRef.current = zoom;
+
   const scrollToPoint = useCallback(
     (
       pt: Point,
@@ -206,80 +254,68 @@ export function MapCanvas({
       if (!container) {
         return;
       }
-      // Account for top clamping bar (~26px) and horizontal padding
-      const scaledX = (pt.x + CLAMP_SIDE_OVERHANG) * targetZoom;
       const scaledY = (pt.y + 26) * targetZoom;
       const desiredTop = Math.max(
         0,
         scaledY - container.clientHeight * verticalRatio,
       );
-      const desiredLeft = Math.max(
-        0,
-        scaledX - container.clientWidth * 0.5,
-      );
-      container.scrollTo({ top: desiredTop, left: desiredLeft, behavior });
+      container.scrollTo({ top: desiredTop, left: 0, behavior });
     },
     [],
   );
 
-  const applyZoom = useCallback((rawNextZoom: number) => {
-    const nextZoom = Math.max(
-      MIN_ZOOM,
-      Math.min(MAX_ZOOM, Math.round(rawNextZoom * 100) / 100),
-    );
-    const prevZoom = zoomRef.current;
-    if (nextZoom === prevZoom) {
-      return;
-    }
-
-    const container = scrollContainerRef.current;
-    let centerChartX = (CHART_WIDTH + CLAMP_SIDE_OVERHANG * 2) * 0.5;
-    let centerChartY = 0;
-    if (container) {
-      centerChartX = (container.scrollLeft + container.clientWidth * 0.5) / prevZoom;
-      centerChartY = (container.scrollTop + container.clientHeight * 0.5) / prevZoom;
-    }
-
-    setZoom(nextZoom);
-
-    if (container) {
-      window.requestAnimationFrame(() => {
-        const targetLeft = Math.max(
-          0,
-          centerChartX * nextZoom - container.clientWidth * 0.5,
-        );
-        const targetTop = Math.max(
-          0,
-          centerChartY * nextZoom - container.clientHeight * 0.5,
-        );
-        container.scrollTo({ top: targetTop, left: targetLeft, behavior: 'auto' });
-      });
-    }
-  }, []);
+  const toggleOverview = useCallback(() => {
+    setIsOverview((prev) => {
+      const next = !prev;
+      const container = scrollContainerRef.current;
+      if (container) {
+        window.requestAnimationFrame(() => {
+          if (next) {
+            container.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+          } else {
+            const pt = nodePositions.get(currentNodeId);
+            if (pt) {
+              scrollToPoint(pt, tacticalZoom, 'smooth', 0.62);
+            }
+          }
+        });
+      }
+      return next;
+    });
+  }, [currentNodeId, nodePositions, scrollToPoint, tacticalZoom]);
 
   useImperativeHandle(
     canvasRef,
     () => ({
       scrollToCurrent: () => {
+        setIsOverview(false);
         const pt = nodePositions.get(currentNodeId);
         if (pt) {
-          scrollToPoint(pt, zoomRef.current, 'smooth', 0.62);
+          window.requestAnimationFrame(() => {
+            scrollToPoint(pt, tacticalZoom, 'smooth', 0.62);
+          });
         }
       },
       scrollToBoss: () => {
+        setIsOverview(false);
         const bossPt = nodePositions.get(sectorMap.boss_node_id);
-        if (bossPt) {
-          scrollToPoint(bossPt, zoomRef.current, 'smooth', 0.35);
-        } else {
-          scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-        }
+        window.requestAnimationFrame(() => {
+          if (bossPt) {
+            scrollToPoint(bossPt, tacticalZoom, 'smooth', 0.35);
+          } else {
+            scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        });
       },
     }),
-    [currentNodeId, nodePositions, sectorMap.boss_node_id, scrollToPoint],
+    [currentNodeId, nodePositions, sectorMap.boss_node_id, scrollToPoint, tacticalZoom],
   );
 
   // Auto-center active frontier on load, sector change, or node movement
   useEffect(() => {
+    if (isOverview) {
+      return;
+    }
     const pt = nodePositions.get(currentNodeId);
     if (!pt) {
       return;
@@ -288,7 +324,7 @@ export function MapCanvas({
       scrollToPoint(pt, zoomRef.current, 'smooth', 0.62);
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [currentNodeId, sectorMap.sector, sectorMap.seed, nodePositions, scrollToPoint]);
+  }, [currentNodeId, sectorMap.sector, sectorMap.seed, nodePositions, scrollToPoint, isOverview]);
 
   // Row guide Y coordinates for left/right elevation tick ruler
   const rowGuideYs = useMemo(() => {
@@ -322,61 +358,34 @@ export function MapCanvas({
 
   return (
     <div className="relative flex-1 min-w-0 flex flex-col overflow-hidden rounded-lg border-2 border-stone-800/90 map-command-table shadow-2xl">
-      {/* Floating Tactical Zoom Controls */}
-      <div
-        aria-label="Map zoom controls"
-        className="panel-riveted right-4 top-3 z-30 flex items-center gap-1 rounded-md px-1.5 py-1 shadow-xl"
+      {/* Floating Zoom Out / Full-Map Toggle Button */}
+      <button
+        type="button"
+        data-testid="map-zoom-toggle"
+        aria-label={isOverview ? 'Zoom in to tactical view' : 'Zoom out to full map'}
+        onClick={() => {
+          soundManager.play('ui_click');
+          toggleOverview();
+        }}
+        className="panel-riveted right-4 top-3 z-30 flex items-center gap-2 rounded-md px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-amber-200 shadow-xl transition hover:border-amber-400 hover:text-amber-100 cursor-pointer"
         style={{ position: 'absolute' }}
       >
-        <button
-          type="button"
-          data-testid="map-zoom-out"
-          aria-label="Zoom out"
-          disabled={zoom <= MIN_ZOOM}
-          onClick={() => {
-            soundManager.play('ui_click');
-            applyZoom(zoom - ZOOM_STEP);
-          }}
-          className="flex h-7 w-7 items-center justify-center rounded border border-amber-700/60 bg-stone-900/90 font-mono text-sm font-bold text-amber-200 transition hover:border-amber-400 hover:bg-stone-800 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
-        >
-          −
-        </button>
-        <button
-          type="button"
-          data-testid="map-zoom-reset"
-          title={
-            zoom === DEFAULT_ZOOM
-              ? 'Switch to 100% overview'
-              : `Reset to ${Math.round(DEFAULT_ZOOM * 100)}% tactical zoom`
-          }
-          onClick={() => {
-            soundManager.play('ui_click');
-            applyZoom(zoom === DEFAULT_ZOOM ? 1.0 : DEFAULT_ZOOM);
-          }}
-          className="min-w-[52px] rounded border border-stone-700/80 bg-stone-950/90 px-2 py-1 font-mono text-[11px] font-bold text-amber-200 transition hover:border-amber-500 cursor-pointer"
-        >
-          {Math.round(zoom * 100)}%
-        </button>
-        <button
-          type="button"
-          data-testid="map-zoom-in"
-          aria-label="Zoom in"
-          disabled={zoom >= MAX_ZOOM}
-          onClick={() => {
-            soundManager.play('ui_click');
-            applyZoom(zoom + ZOOM_STEP);
-          }}
-          className="flex h-7 w-7 items-center justify-center rounded border border-amber-700/60 bg-stone-900/90 font-mono text-sm font-bold text-amber-200 transition hover:border-amber-400 hover:bg-stone-800 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
-        >
-          +
-        </button>
-      </div>
+        <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0" fill="none" aria-hidden="true">
+          <circle cx="8.5" cy="8.5" r="5.5" stroke="currentColor" strokeWidth="1.8" />
+          <path d="M12.8 12.8L17 17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          <path d="M6 8.5H11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          {isOverview && (
+            <path d="M8.5 6V11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          )}
+        </svg>
+        <span>{isOverview ? 'Zoom In' : 'Full Map'}</span>
+      </button>
 
       {/* Scrollable Chart Viewport */}
       <div
         ref={scrollContainerRef}
-        className="rth-scroll relative flex-1 overflow-y-auto overflow-x-auto px-3 py-4 sm:px-6"
-        style={{ maxHeight: 'calc(100vh - 144px)' }}
+        className="rth-scroll relative flex-1 overflow-y-auto overflow-x-hidden px-3 py-3"
+        style={{ maxHeight: 'calc(100vh - 140px)' }}
       >
         <div
           className="relative mx-auto"

@@ -61,7 +61,7 @@ export function MapScreen() {
   };
 
   return (
-    <main className="mx-auto flex max-w-[1400px] flex-col gap-4 px-3 py-3 sm:px-4 lg:flex-row lg:items-start">
+    <main className="mx-auto flex max-w-[1520px] flex-col gap-3.5 px-3 py-3 sm:px-4 lg:flex-row lg:items-start">
       <MapCanvas
         canvasRef={canvasRef}
         sectorMap={sectorMap}
