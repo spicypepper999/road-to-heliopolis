@@ -7,9 +7,9 @@ description: Architecture, data-driven constraints, and verification rules for t
 
 ## 1. Design Source of Truth
 - The authoritative game specification lives in:
-  - @docs/01_CORE_MECHANICS.md
-  - @docs/02_FACTION_LEAGUE.md
-  - @docs/03_MAP_AND_ENCOUNTERS.md
+  - @docs/core_game_mechanics.md
+  - @docs/faction_specification_the_league.md
+  - @docs/map_architecture_encounter_catalog.md
 - Match all entity IDs, status IDs, resource names, and numeric stats verbatim from `/docs`.
 - Do not invent undocumented mechanics, alter balance numbers, or rename IDs. If a rule is ambiguous or contradictory, ask before modifying logic.
 
@@ -17,7 +17,7 @@ description: Architecture, data-driven constraints, and verification rules for t
 - **Stack:** TypeScript (`strict: true`), Vite, React, Zustand, Tailwind CSS, Vitest, and an isolated Electron wrapper.
 - **Strict Layer Isolation:**
   - `/src/types/` — Shared TypeScript interfaces and literal union types. No runtime logic.
-  - `/src/data/` — Data-driven JSON definitions (`units.json`, `cards.json`, `enemies.json`, `encounters.json`, `events.json`, `relics.json`, `mods.json`). Never hardcode unit stats, card tables, or encounter rosters inside engine or UI files.
+  - `/src/data/` — Data-driven JSON definitions (`factions.json`, `units.json`, `cards.json`, `enemies.json`, `encounters.json`, `events.json`, `relics.json`, `mods.json`). Never hardcode unit stats, card tables, or encounter rosters inside engine or UI files.
   - `/src/engine/` — Pure, headless TypeScript simulation (`combat/`, `map/`, `economy/`). **Forbidden imports:** React, DOM APIs, Zustand, Electron, or `window`/`localStorage`.
   - `/src/store/` — Zustand store connecting `/src/engine/` state transitions to `/src/ui/`.
   - `/src/ui/` — React + Tailwind presentation components only. Do not compute damage, armor mitigation, cover blocking, or travel upkeep inside React components.
@@ -27,7 +27,7 @@ description: Architecture, data-driven constraints, and verification rules for t
 - **Seeded RNG Only:** Never call `Math.random()` in `/src/engine/`. Accept an explicit seeded PRNG instance or seed parameter for map generation, deck shuffling, enemy intent rolls, and event outcomes.
 - **Immutable State Transitions:** Engine functions must return new state snapshots (or operate on cloned state) so Zustand updates remain predictable and testable.
 - **3x2 Grid Coordinates:** Always represent tiles as `(side, lane, row)` where `lane` is `0 | 1 | 2` (Left, Center, Right) and `row` is `0 | 1` (Front, Rear).
-- **Damage Pipeline Order:** Always resolve incoming damage in the exact sequence defined in `01_CORE_MECHANICS.md`:
+- **Damage Pipeline Order:** Always resolve incoming damage in the exact sequence defined in `docs/core_game_mechanics.md`:
   1. Base Damage
   2. Attacker Modifiers (flat bonuses such as `PASSIVE_MASSED_FIRE`, then `SUPPRESSED` x0.5 floor)
   3. Defender Modifiers (`MARKED` x1.5 floor)
