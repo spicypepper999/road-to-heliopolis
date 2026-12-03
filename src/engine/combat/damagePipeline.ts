@@ -1,5 +1,5 @@
 import { CARD_BY_ID, ENEMY_BY_ID, MOD_BY_ID, UNIT_BY_ID } from '../../data';
-import type { DamageType, GridSide } from '../../types';
+import type { DamageType, GridSide, UnitInstance } from '../../types';
 import { doesUnitMatchCard } from './cardResolver';
 import { getEnemyUnitAt, getPlayerUnitAt, ROW_FRONT, ROW_REAR } from './grid';
 import { getStatusStacks, hasStatus } from './statusEffects';
@@ -55,6 +55,37 @@ export function getEffectiveUnitArmor(
 export function getEffectiveEnemyArmor(enemy: CombatEnemyState): number {
   const shredded = getStatusStacks(enemy, 'SHREDDED');
   return Math.max(0, enemy.armor - shredded);
+}
+
+/**
+ * Computes effective armor for a persistent roster unit outside active combat
+ * (base armor + installed mod armor bonus + Heavy Half-Track rear cover passive).
+ */
+export function getRosterUnitEffectiveArmor(
+  roster: readonly UnitInstance[],
+  unit: UnitInstance,
+): number {
+  let armor = unit.armor;
+
+  const mod = unit.mod_id ? MOD_BY_ID.get(unit.mod_id) : undefined;
+  if (mod?.armor_bonus) {
+    armor += mod.armor_bonus;
+  }
+
+  // Heavy Half-Track passive: Rear unit directly behind gains +1 Armor.
+  if (unit.position.row === ROW_REAR) {
+    const frontAlly = roster.find(
+      (candidate) =>
+        candidate.current_hull > 0 &&
+        candidate.position.lane === unit.position.lane &&
+        candidate.position.row === ROW_FRONT,
+    );
+    if (frontAlly && frontAlly.unit_id === 'unit_lg_halftrack') {
+      armor += 1;
+    }
+  }
+
+  return Math.max(0, armor);
 }
 
 function isProtectedByFortifiedFront(

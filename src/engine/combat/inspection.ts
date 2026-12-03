@@ -1,6 +1,7 @@
 import { CARD_BY_ID, ENEMY_BY_ID, UNIT_BY_ID } from '../../data';
 import type { GridSide, RelativeTileCoordinate, StatusEffectId } from '../../types';
 import { doesUnitMatchCard } from './cardResolver';
+import { getEffectiveEnemyArmor, getEffectiveUnitArmor } from './damagePipeline';
 import {
   getAliveEnemyUnits,
   getAlivePlayerUnits,
@@ -70,7 +71,7 @@ export function resolveCombatLogEntryMeta(
       alive: u.current_hull > 0,
       currentHull: u.current_hull,
       maxHull: u.max_hull,
-      armor: u.armor + u.temp_armor,
+      armor: getEffectiveUnitArmor(state, u),
       shield: u.shield,
     });
   };
@@ -90,7 +91,7 @@ export function resolveCombatLogEntryMeta(
       alive: e.current_hull > 0,
       currentHull: e.current_hull,
       maxHull: e.max_hull,
-      armor: e.armor,
+      armor: getEffectiveEnemyArmor(e),
       shield: e.shield,
     });
   };

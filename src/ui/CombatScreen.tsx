@@ -5,6 +5,8 @@ import { CARD_BY_ID, ENCOUNTER_BY_ID, ENEMY_BY_ID, UNIT_BY_ID } from '../data';
 import {
   canPlayCard,
   doesUnitMatchCard,
+  getEffectiveEnemyArmor,
+  getEffectiveUnitArmor,
   getEnemyIntentDamagePreview,
   getEnemyUnitAt,
   getPlayerUnitAt,
@@ -1063,6 +1065,9 @@ export function CombatScreen() {
                     const unit = getPlayerUnitAt(combat, lane, row);
                     const smoked = hasSmokeOnTile(combat, 'PLAYER', lane, row);
                     const def = unit ? UNIT_BY_ID.get(unit.unit_id) : null;
+                    const effectiveArmor = unit
+                      ? getEffectiveUnitArmor(combat, unit)
+                      : 0;
                     const isHit =
                       unit !== null &&
                       playback.hitUnitIds.includes(unit.instance_id);
@@ -1338,17 +1343,23 @@ export function CombatScreen() {
                                 </span>
                                 <div className="flex shrink-0 items-center gap-1 font-mono text-[10px]">
                                   <span
-                                    title={`Armor ${unit.armor}`}
+                                    title={
+                                      effectiveArmor !== unit.armor
+                                        ? `Armor ${effectiveArmor} (base ${unit.armor})`
+                                        : `Armor ${effectiveArmor}`
+                                    }
                                     className={`inline-flex items-center gap-0.5 rounded border px-1 py-0.2 font-bold ${
                                       unit.status_effects.some(
                                         (s) => s.id === 'SHREDDED',
                                       )
                                         ? 'border-orange-500 bg-orange-950/90 text-orange-200'
-                                        : 'border-stone-500 bg-stone-900/90 text-stone-100'
+                                        : effectiveArmor > unit.armor
+                                          ? 'border-amber-400/80 bg-stone-900/90 text-amber-200'
+                                          : 'border-stone-500 bg-stone-900/90 text-stone-100'
                                     }`}
                                   >
                                     <ArmorPlateIcon className="h-3 w-3" />
-                                    {unit.armor}
+                                    {effectiveArmor}
                                   </span>
                                   {unit.shield > 0 && (
                                     <StatusBadge
@@ -1610,19 +1621,29 @@ export function CombatScreen() {
                                     {def.name}
                                   </span>
                                   <div className="flex shrink-0 items-center gap-1 font-mono text-[10px]">
-                                    <span
-                                      title={`Armor ${enemy.armor}`}
-                                      className={`inline-flex items-center gap-0.5 rounded border px-1 py-0.2 font-bold ${
-                                        enemy.status_effects.some(
-                                          (s) => s.id === 'SHREDDED',
-                                        )
-                                          ? 'border-orange-500 bg-orange-950/90 text-orange-200'
-                                          : 'border-stone-500 bg-stone-900/90 text-stone-100'
-                                      }`}
-                                    >
-                                      <ArmorPlateIcon className="h-3 w-3" />
-                                      {enemy.armor}
-                                    </span>
+                                    {(() => {
+                                      const enemyEffectiveArmor =
+                                        getEffectiveEnemyArmor(enemy);
+                                      return (
+                                        <span
+                                          title={
+                                            enemyEffectiveArmor !== enemy.armor
+                                              ? `Armor ${enemyEffectiveArmor} (base ${enemy.armor})`
+                                              : `Armor ${enemyEffectiveArmor}`
+                                          }
+                                          className={`inline-flex items-center gap-0.5 rounded border px-1 py-0.2 font-bold ${
+                                            enemy.status_effects.some(
+                                              (s) => s.id === 'SHREDDED',
+                                            )
+                                              ? 'border-orange-500 bg-orange-950/90 text-orange-200'
+                                              : 'border-stone-500 bg-stone-900/90 text-stone-100'
+                                          }`}
+                                        >
+                                          <ArmorPlateIcon className="h-3 w-3" />
+                                          {enemyEffectiveArmor}
+                                        </span>
+                                      );
+                                    })()}
                                     {enemy.shield > 0 && (
                                       <StatusBadge
                                         statusId="SHIELD"

@@ -6,6 +6,10 @@ import {
   RELIC_BY_ID,
   UNIT_BY_ID,
 } from '../data';
+import {
+  getEffectiveUnitArmor,
+  getRosterUnitEffectiveArmor,
+} from '../engine/combat';
 import { useGameStore } from '../store/useGameStore';
 import type { CardInstance } from '../types';
 import {
@@ -178,6 +182,16 @@ export function CaravanDrawer({
                 {displayUnits.map((unit) => {
                   const def = UNIT_BY_ID.get(unit.unit_id);
                   const mod = unit.mod_id ? MOD_BY_ID.get(unit.mod_id) : null;
+                  const combatUnit =
+                    inCombat && combat
+                      ? combat.player_units.find(
+                          (u) => u.instance_id === unit.instance_id,
+                        )
+                      : undefined;
+                  const effectiveArmor =
+                    combatUnit && combat
+                      ? getEffectiveUnitArmor(combat, combatUnit)
+                      : getRosterUnitEffectiveArmor(run.roster, unit);
                   const pct =
                     unit.max_hull > 0
                       ? Math.max(
@@ -243,8 +257,21 @@ export function CaravanDrawer({
 
                       {/* Stats row */}
                       <div className="flex flex-wrap gap-1.5 font-mono text-[10px]">
-                        <span className="rounded bg-stone-800 px-1.5 py-0.5 text-stone-200">
-                          ARM {unit.armor}
+                        <span
+                          title={
+                            effectiveArmor !== unit.armor
+                              ? `Effective Armor ${effectiveArmor} (base ${unit.armor})`
+                              : `Armor ${effectiveArmor}`
+                          }
+                          className={`rounded px-1.5 py-0.5 ${
+                            effectiveArmor > unit.armor
+                              ? 'bg-amber-950/60 text-amber-200 border border-amber-700/60'
+                              : effectiveArmor < unit.armor
+                                ? 'bg-orange-950/70 text-orange-200 border border-orange-700/60'
+                                : 'bg-stone-800 text-stone-200'
+                          }`}
+                        >
+                          ARM {effectiveArmor}
                         </span>
                         {inCombat && (
                           <StatusBadge

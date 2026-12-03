@@ -179,4 +179,56 @@ describe('combat log & cross-unit aura inspection', () => {
       getUnitCrossEffects(deadState, 'PLAYER', halftrack.instance_id),
     ).toHaveLength(0);
   });
+
+  it('reports effective armor (including Reactive Plate, cover, and SHREDDED) in combat log metadata', () => {
+    const baseState = createSampleCombat();
+    const state: CombatState = {
+      ...baseState,
+      player_units: baseState.player_units.map((u): CombatUnitState =>
+        u.unit_id === 'unit_lg_halftrack'
+          ? { ...u, mod_id: 'mod_reactive_plate' }
+          : u,
+      ),
+      enemy_units: baseState.enemy_units.map((e, idx) =>
+        idx === 0
+          ? {
+              ...e,
+              armor: 3,
+              status_effects: [{ id: 'SHREDDED', stacks: 2 }],
+            }
+          : e,
+      ),
+    };
+
+    const halftrack = state.player_units.find(
+      (u) => u.unit_id === 'unit_lg_halftrack',
+    );
+    const hauler = state.player_units.find(
+      (u) => u.unit_id === 'unit_lg_hauler',
+    );
+    const enemy = state.enemy_units[0];
+    expect(halftrack).toBeDefined();
+    expect(hauler).toBeDefined();
+    expect(enemy).toBeDefined();
+    if (!halftrack || !hauler || !enemy) return;
+
+    const meta = resolveCombatLogEntryMeta(
+      `Heavy Half-Track, Bullion Hauler, and ${enemy.enemy_id} traded fire.`,
+      state,
+    );
+
+    const htEntry = meta.affectedUnits.find(
+      (u) => u.instanceId === halftrack.instance_id,
+    );
+    const haulerEntry = meta.affectedUnits.find(
+      (u) => u.instanceId === hauler.instance_id,
+    );
+    const enemyEntry = meta.affectedUnits.find(
+      (u) => u.instanceId === enemy.instance_id,
+    );
+
+    expect(htEntry?.armor).toBe(6); // 4 base + 2 Reactive Plate
+    expect(haulerEntry?.armor).toBe(3); // 2 base + 1 Half-Track rear cover
+    expect(enemyEntry?.armor).toBe(1); // 3 base - 2 SHREDDED
+  });
 });

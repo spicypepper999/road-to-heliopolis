@@ -5,7 +5,11 @@ import {
   applyDamageToPlayerUnit,
   applyStatusEffect,
   createSeededRng,
+  getEffectiveUnitArmor,
+  getRosterUnitEffectiveArmor,
   initCombat,
+  ROW_FRONT,
+  ROW_REAR,
 } from '../index';
 
 describe('7-Step Damage & Cargo Pipeline', () => {
@@ -165,5 +169,52 @@ describe('7-Step Damage & Cargo Pipeline', () => {
     });
     expect(hit2.cargoLost).toBe(1);
     expect(hit2.state.resources.cargo).toBe(3);
+  });
+
+  it('computes effective armor with Reactive Plate (+2) and Half-Track cover (+1) in and out of combat', () => {
+    const run = createInitialLeagueRunState();
+    run.roster = run.roster.map((u) => {
+      if (u.unit_id === 'unit_lg_halftrack') {
+        return {
+          ...u,
+          mod_id: 'mod_reactive_plate',
+          position: { side: 'PLAYER', lane: 0, row: ROW_FRONT },
+        };
+      }
+      if (u.unit_id === 'unit_lg_hauler') {
+        return {
+          ...u,
+          position: { side: 'PLAYER', lane: 0, row: ROW_REAR },
+        };
+      }
+      return u;
+    });
+
+    const halftrackRoster = run.roster.find(
+      (u) => u.unit_id === 'unit_lg_halftrack',
+    );
+    const haulerRoster = run.roster.find((u) => u.unit_id === 'unit_lg_hauler');
+    expect(halftrackRoster).toBeDefined();
+    expect(haulerRoster).toBeDefined();
+    if (!halftrackRoster || !haulerRoster) return;
+
+    // Out of combat: Half-Track base 4 + Reactive Plate 2 = 6; Hauler behind Half-Track = base 2 + cover 1 = 3
+    expect(getRosterUnitEffectiveArmor(run.roster, halftrackRoster)).toBe(6);
+    expect(getRosterUnitEffectiveArmor(run.roster, haulerRoster)).toBe(3);
+
+    // In combat: matches effective armor helper
+    const state = initCombat(run, 'enc_s1_scouts', createSeededRng(9));
+    const halftrackCombat = state.player_units.find(
+      (u) => u.unit_id === 'unit_lg_halftrack',
+    );
+    const haulerCombat = state.player_units.find(
+      (u) => u.unit_id === 'unit_lg_hauler',
+    );
+    expect(halftrackCombat).toBeDefined();
+    expect(haulerCombat).toBeDefined();
+    if (!halftrackCombat || !haulerCombat) return;
+
+    expect(getEffectiveUnitArmor(state, halftrackCombat)).toBe(6);
+    expect(getEffectiveUnitArmor(state, haulerCombat)).toBe(3);
   });
 });
