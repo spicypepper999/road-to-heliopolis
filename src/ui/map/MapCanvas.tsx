@@ -1,9 +1,11 @@
 import { motion } from 'framer-motion';
 import {
+  useCallback,
   useEffect,
   useImperativeHandle,
   useMemo,
   useRef,
+  useState,
   type RefObject,
 } from 'react';
 import { soundManager } from '../../audio/soundManager';
@@ -55,9 +57,16 @@ const BOSS_BAND_HEIGHT = 135;
 const ROW_SPACING = 114;
 const STAGING_BAND_HEIGHT = 122;
 const BOTTOM_FOOTER_SPACE = 88;
+const CLAMP_EXTRA_HEIGHT = 48;
+const CLAMP_SIDE_OVERHANG = 10;
 const LEFT_MARGIN = 46;
 const RIGHT_MARGIN = 46;
 const PLOT_WIDTH = CHART_WIDTH - LEFT_MARGIN - RIGHT_MARGIN;
+
+const DEFAULT_ZOOM = 2.0;
+const MIN_ZOOM = 0.75;
+const MAX_ZOOM = 2.5;
+const ZOOM_STEP = 0.25;
 
 const COL_LABELS = ['A', 'B', 'C', 'D'] as const;
 
@@ -137,6 +146,9 @@ export function MapCanvas({
   onTravel,
 }: MapCanvasProps) {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const [zoom, setZoom] = useState<number>(DEFAULT_ZOOM);
+  const zoomRef = useRef<number>(DEFAULT_ZOOM);
+  zoomRef.current = zoom;
   const sectorMeta = SECTOR_INTEL_META[sectorMap.sector];
 
   const totalHeight =
@@ -183,17 +195,67 @@ export function MapCanvas({
     [sectorMap.entry_edges, sectorMap.edges],
   );
 
-  const scrollToY = (targetY: number, behavior: ScrollBehavior = 'smooth') => {
-    const container = scrollContainerRef.current;
-    if (!container) {
+  const scrollToPoint = useCallback(
+    (
+      pt: Point,
+      targetZoom: number,
+      behavior: ScrollBehavior = 'smooth',
+      verticalRatio = 0.62,
+    ) => {
+      const container = scrollContainerRef.current;
+      if (!container) {
+        return;
+      }
+      // Account for top clamping bar (~26px) and horizontal padding
+      const scaledX = (pt.x + CLAMP_SIDE_OVERHANG) * targetZoom;
+      const scaledY = (pt.y + 26) * targetZoom;
+      const desiredTop = Math.max(
+        0,
+        scaledY - container.clientHeight * verticalRatio,
+      );
+      const desiredLeft = Math.max(
+        0,
+        scaledX - container.clientWidth * 0.5,
+      );
+      container.scrollTo({ top: desiredTop, left: desiredLeft, behavior });
+    },
+    [],
+  );
+
+  const applyZoom = useCallback((rawNextZoom: number) => {
+    const nextZoom = Math.max(
+      MIN_ZOOM,
+      Math.min(MAX_ZOOM, Math.round(rawNextZoom * 100) / 100),
+    );
+    const prevZoom = zoomRef.current;
+    if (nextZoom === prevZoom) {
       return;
     }
-    const desired = Math.max(
-      0,
-      targetY - container.clientHeight * 0.62,
-    );
-    container.scrollTo({ top: desired, behavior });
-  };
+
+    const container = scrollContainerRef.current;
+    let centerChartX = (CHART_WIDTH + CLAMP_SIDE_OVERHANG * 2) * 0.5;
+    let centerChartY = 0;
+    if (container) {
+      centerChartX = (container.scrollLeft + container.clientWidth * 0.5) / prevZoom;
+      centerChartY = (container.scrollTop + container.clientHeight * 0.5) / prevZoom;
+    }
+
+    setZoom(nextZoom);
+
+    if (container) {
+      window.requestAnimationFrame(() => {
+        const targetLeft = Math.max(
+          0,
+          centerChartX * nextZoom - container.clientWidth * 0.5,
+        );
+        const targetTop = Math.max(
+          0,
+          centerChartY * nextZoom - container.clientHeight * 0.5,
+        );
+        container.scrollTo({ top: targetTop, left: targetLeft, behavior: 'auto' });
+      });
+    }
+  }, []);
 
   useImperativeHandle(
     canvasRef,
@@ -201,14 +263,19 @@ export function MapCanvas({
       scrollToCurrent: () => {
         const pt = nodePositions.get(currentNodeId);
         if (pt) {
-          scrollToY(pt.y, 'smooth');
+          scrollToPoint(pt, zoomRef.current, 'smooth', 0.62);
         }
       },
       scrollToBoss: () => {
-        scrollToY(0, 'smooth');
+        const bossPt = nodePositions.get(sectorMap.boss_node_id);
+        if (bossPt) {
+          scrollToPoint(bossPt, zoomRef.current, 'smooth', 0.35);
+        } else {
+          scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+        }
       },
     }),
-    [currentNodeId, nodePositions],
+    [currentNodeId, nodePositions, sectorMap.boss_node_id, scrollToPoint],
   );
 
   // Auto-center active frontier on load, sector change, or node movement
@@ -218,10 +285,10 @@ export function MapCanvas({
       return;
     }
     const frame = window.requestAnimationFrame(() => {
-      scrollToY(pt.y, 'smooth');
+      scrollToPoint(pt, zoomRef.current, 'smooth', 0.62);
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [currentNodeId, sectorMap.sector, sectorMap.seed, nodePositions]);
+  }, [currentNodeId, sectorMap.sector, sectorMap.seed, nodePositions, scrollToPoint]);
 
   // Row guide Y coordinates for left/right elevation tick ruler
   const rowGuideYs = useMemo(() => {
@@ -246,8 +313,65 @@ export function MapCanvas({
     y: totalHeight - 120,
   };
 
+  const scaledWrapperWidth = Math.round(
+    (CHART_WIDTH + CLAMP_SIDE_OVERHANG * 2) * zoom,
+  );
+  const scaledWrapperHeight = Math.round(
+    (totalHeight + CLAMP_EXTRA_HEIGHT) * zoom,
+  );
+
   return (
     <div className="relative flex-1 min-w-0 flex flex-col overflow-hidden rounded-lg border-2 border-stone-800/90 map-command-table shadow-2xl">
+      {/* Floating Tactical Zoom Controls */}
+      <div
+        aria-label="Map zoom controls"
+        className="panel-riveted right-4 top-3 z-30 flex items-center gap-1 rounded-md px-1.5 py-1 shadow-xl"
+        style={{ position: 'absolute' }}
+      >
+        <button
+          type="button"
+          data-testid="map-zoom-out"
+          aria-label="Zoom out"
+          disabled={zoom <= MIN_ZOOM}
+          onClick={() => {
+            soundManager.play('ui_click');
+            applyZoom(zoom - ZOOM_STEP);
+          }}
+          className="flex h-7 w-7 items-center justify-center rounded border border-amber-700/60 bg-stone-900/90 font-mono text-sm font-bold text-amber-200 transition hover:border-amber-400 hover:bg-stone-800 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+        >
+          −
+        </button>
+        <button
+          type="button"
+          data-testid="map-zoom-reset"
+          title={
+            zoom === DEFAULT_ZOOM
+              ? 'Switch to 100% overview'
+              : `Reset to ${Math.round(DEFAULT_ZOOM * 100)}% tactical zoom`
+          }
+          onClick={() => {
+            soundManager.play('ui_click');
+            applyZoom(zoom === DEFAULT_ZOOM ? 1.0 : DEFAULT_ZOOM);
+          }}
+          className="min-w-[52px] rounded border border-stone-700/80 bg-stone-950/90 px-2 py-1 font-mono text-[11px] font-bold text-amber-200 transition hover:border-amber-500 cursor-pointer"
+        >
+          {Math.round(zoom * 100)}%
+        </button>
+        <button
+          type="button"
+          data-testid="map-zoom-in"
+          aria-label="Zoom in"
+          disabled={zoom >= MAX_ZOOM}
+          onClick={() => {
+            soundManager.play('ui_click');
+            applyZoom(zoom + ZOOM_STEP);
+          }}
+          className="flex h-7 w-7 items-center justify-center rounded border border-amber-700/60 bg-stone-900/90 font-mono text-sm font-bold text-amber-200 transition hover:border-amber-400 hover:bg-stone-800 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+        >
+          +
+        </button>
+      </div>
+
       {/* Scrollable Chart Viewport */}
       <div
         ref={scrollContainerRef}
@@ -256,8 +380,17 @@ export function MapCanvas({
       >
         <div
           className="relative mx-auto"
-          style={{ width: CHART_WIDTH }}
+          style={{ width: scaledWrapperWidth, height: scaledWrapperHeight }}
         >
+          <div
+            className="relative"
+            style={{
+              width: CHART_WIDTH,
+              marginLeft: Math.round(CLAMP_SIDE_OVERHANG * zoom),
+              transform: `scale(${zoom})`,
+              transformOrigin: 'top left',
+            }}
+          >
           {/* Top Riveted Brass/Gunmetal Map-Board Clamping Bar */}
           <div className="map-board-clamp relative z-20 mx-[-10px] mb-[-6px] flex h-8 items-center justify-between rounded-sm px-10">
             <span className="map-stencil-stamp text-[10px] font-bold text-amber-200/85">
@@ -991,6 +1124,7 @@ export function MapCanvas({
             <span className="map-stencil-stamp text-[9px] font-bold text-amber-300/80">
               GRID {sectorMap.regular_rows}×4 + BLOCKADE
             </span>
+          </div>
           </div>
         </div>
       </div>
