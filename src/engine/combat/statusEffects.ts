@@ -56,7 +56,8 @@ export const STATUS_EFFECT_REGISTRY: Record<
     target: 'TILE',
     stacking: 'DURATION',
     decay: 'ROUND_END_DECREMENT',
-    description: 'Unit on this tile cannot be targeted by DIRECT fire.',
+    description:
+      'Unit on this tile cannot be targeted by DIRECT fire and cannot fire DIRECT attacks.',
   },
   FORTIFIED: {
     id: 'FORTIFIED',

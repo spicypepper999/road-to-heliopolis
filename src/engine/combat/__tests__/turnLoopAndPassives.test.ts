@@ -381,6 +381,69 @@ describe('Turn Loop, CP/Resources, Dead Weight, Escape Track, Status Decay & Lea
       status_id: 'SMOKE',
       duration: 1,
     });
+
+    // Rifle Squad at (0,0) is in SMOKE -> cannot fire DIRECT_ADJACENT_LANE Rifle Volley
+    const smokedTestState = {
+      ...state,
+      cp: 3,
+      hand: [
+        { instance_id: 'rv_smk', card_id: 'card_lg_riflevolley', upgraded: false },
+        { instance_id: 'hm_smk', card_id: 'card_lg_hemortar', upgraded: false },
+      ],
+      tile_statuses: [
+        ...state.tile_statuses,
+        // Also put Mortar (0,1) in SMOKE to confirm INDIRECT_ANY still works
+        {
+          side: 'PLAYER' as const,
+          lane: 0 as const,
+          row: ROW_REAR,
+          status_id: 'SMOKE' as const,
+          duration: 1,
+        },
+        // Put enemy Raider Technical (0,0) in SMOKE to confirm enemy DIRECT fire is also disabled
+        {
+          side: 'ENEMY' as const,
+          lane: 0 as const,
+          row: ROW_FRONT,
+          status_id: 'SMOKE' as const,
+          duration: 1,
+        },
+      ],
+    };
+
+    const directBlocked = canPlayCard(smokedTestState, 'rv_smk');
+    expect(directBlocked.valid).toBe(false);
+    expect(directBlocked.reason).toContain('SMOKE');
+    expect(canPlayCard(smokedTestState, 'hm_smk').valid).toBe(true);
+
+    // Enemy in SMOKE skips its DIRECT_SAME_LANE attack on enemy turn
+    const enemyTech = smokedTestState.enemy_units.find(
+      (e) => e.enemy_id === 'en_technical',
+    )!;
+    const onlySmokedEnemy = {
+      ...smokedTestState,
+      enemy_units: [
+        {
+          ...enemyTech,
+          current_intent: {
+            action: {
+              id: 'tech_direct',
+              targeting: 'DIRECT_SAME_LANE' as const,
+              damage: 6,
+              description: 'Direct 6 damage.',
+            },
+          },
+        },
+      ],
+    };
+    const afterEnemyTurn = endPlayerTurn(onlySmokedEnemy, createSeededRng(23));
+    expect(
+      afterEnemyTurn.log.some((l) => l.includes('obscured by SMOKE')),
+    ).toBe(true);
+    expect(
+      afterEnemyTurn.player_units.find((u) => u.unit_id === 'unit_lg_rifles')
+        ?.current_hull,
+    ).toBe(14);
   });
 
   it('Barricade (card_lg_barricade) grants +5 Shield and deals 3 retaliation damage to same/adjacent-lane attackers', () => {

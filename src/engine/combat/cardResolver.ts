@@ -17,6 +17,7 @@ import {
   getEnemyUnitAt,
   getPlayerUnitAt,
   getValidEnemyTargets,
+  hasSmokeOnTile,
   isAdjacentIncludingDiagonal,
   isOrthogonallyAdjacent,
   movePlayerUnit,
@@ -89,6 +90,17 @@ function resolveSourceUnit(
   const matching = getAlivePlayerUnits(state).filter((u) =>
     doesUnitMatchCard(u, card),
   );
+  if (
+    card.targeting === 'DIRECT_SAME_LANE' ||
+    card.targeting === 'DIRECT_ADJACENT_LANE'
+  ) {
+    const clearUnit = matching.find(
+      (u) => !hasSmokeOnTile(state, 'PLAYER', u.position.lane, u.position.row),
+    );
+    if (clearUnit) {
+      return clearUnit;
+    }
+  }
   return matching[0] ?? null;
 }
 
@@ -365,6 +377,22 @@ export function validatePlayCard(
     card.targeting === 'INDIRECT_AOE_CROSS' ||
     card.targeting === 'ENEMY_ANY'
   ) {
+    if (
+      (card.targeting === 'DIRECT_SAME_LANE' ||
+        card.targeting === 'DIRECT_ADJACENT_LANE') &&
+      sourceUnit &&
+      hasSmokeOnTile(
+        state,
+        'PLAYER',
+        sourceUnit.position.lane,
+        sourceUnit.position.row,
+      )
+    ) {
+      return {
+        valid: false,
+        reason: 'Cannot fire DIRECT attacks while in SMOKE.',
+      };
+    }
     const sourceLane: LaneIndex = sourceUnit ? sourceUnit.position.lane : 1;
     const validTargets = getValidEnemyTargets(state, card.targeting, sourceLane);
     if (validTargets.length === 0) {
@@ -1141,6 +1169,13 @@ function resolveCardEffectsOnce(
           }
           const def = UNIT_BY_ID.get(ally.unit_id);
           if (!def?.targeting) {
+            continue;
+          }
+          if (
+            (def.targeting === 'DIRECT_SAME_LANE' ||
+              def.targeting === 'DIRECT_ADJACENT_LANE') &&
+            hasSmokeOnTile(state, 'PLAYER', ally.position.lane, ally.position.row)
+          ) {
             continue;
           }
           const canHit =

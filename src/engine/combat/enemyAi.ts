@@ -17,6 +17,7 @@ import {
   getCrossTiles,
   getEnemyUnitAt,
   getPlayerUnitAt,
+  hasSmokeOnTile,
   resolveDirectLaneTarget,
   resolveDirectSameLaneTarget,
   ROW_FRONT,
@@ -499,51 +500,71 @@ function resolveEnemySingleAction(
         hitTile(tile, action.damage, isAoe);
       }
     } else if (action.targeting === 'DIRECT_SAME_LANE') {
-      // Always dynamically re-evaluate DIRECT_SAME_LANE at resolution time
-      // so moving into/out of a lane before enemy turn plugs or opens Enfilade Flank Shots.
-      const resolved = resolveDirectSameLaneTarget(state, 'PLAYER', activeLane);
-      if (resolved.targetCoord) {
-        const flankBonus = resolved.isFlanking
-          ? getRigidDoctrineFlankDamageBonus(state)
-          : 0;
-        if (resolved.isFlanking) {
-          state = {
-            ...state,
-            log: [
-              ...state.log,
-              `${enemy.enemy_id} executed an Enfilade Flank Shot${flankBonus > 0 ? ` (+${flankBonus} Rigid Doctrine)` : ''} -> (${resolved.targetCoord.lane},${resolved.targetCoord.row})!`,
-            ],
-          };
-        }
-        emitEnemyAttack(resolved.targetCoord, resolved.isFlanking);
-        hitTile(resolved.targetCoord, action.damage + flankBonus, false);
-        if (
-          action.rear_splash_damage &&
-          !resolved.isFlanking &&
-          resolved.targetCoord.row === ROW_FRONT
-        ) {
-          hitTile(
-            { lane: resolved.targetCoord.lane, row: ROW_REAR },
-            action.rear_splash_damage,
-            true,
-          );
+      if (hasSmokeOnTile(state, 'ENEMY', activeLane, enemy.position.row)) {
+        state = {
+          ...state,
+          log: [
+            ...state.log,
+            `${enemy.enemy_id} is obscured by SMOKE and cannot use Direct Fire.`,
+          ],
+        };
+      } else {
+        // Always dynamically re-evaluate DIRECT_SAME_LANE at resolution time
+        // so moving into/out of a lane before enemy turn plugs or opens Enfilade Flank Shots.
+        const resolved = resolveDirectSameLaneTarget(state, 'PLAYER', activeLane);
+        if (resolved.targetCoord) {
+          const flankBonus = resolved.isFlanking
+            ? getRigidDoctrineFlankDamageBonus(state)
+            : 0;
+          if (resolved.isFlanking) {
+            state = {
+              ...state,
+              log: [
+                ...state.log,
+                `${enemy.enemy_id} executed an Enfilade Flank Shot${flankBonus > 0 ? ` (+${flankBonus} Rigid Doctrine)` : ''} -> (${resolved.targetCoord.lane},${resolved.targetCoord.row})!`,
+              ],
+            };
+          }
+          emitEnemyAttack(resolved.targetCoord, resolved.isFlanking);
+          hitTile(resolved.targetCoord, action.damage + flankBonus, false);
+          if (
+            action.rear_splash_damage &&
+            !resolved.isFlanking &&
+            resolved.targetCoord.row === ROW_FRONT
+          ) {
+            hitTile(
+              { lane: resolved.targetCoord.lane, row: ROW_REAR },
+              action.rear_splash_damage,
+              true,
+            );
+          }
         }
       }
     } else if (action.telegraphed && lockedTarget) {
       emitEnemyAttack(lockedTarget, false);
       hitTile(lockedTarget, action.damage, false);
     } else if (action.targeting === 'DIRECT_ADJACENT_LANE') {
-      // Prioritize same lane, then adjacent lanes with a valid direct target.
-      const candidateLanes: LaneIndex[] = [
-        activeLane,
-        ...getAdjacentLanes(activeLane).filter((l) => l !== activeLane),
-      ];
-      for (const lane of candidateLanes) {
-        const targetTile = resolveDirectLaneTarget(state, 'PLAYER', lane);
-        if (targetTile) {
-          emitEnemyAttack(targetTile, false);
-          hitTile(targetTile, action.damage, false);
-          break;
+      if (hasSmokeOnTile(state, 'ENEMY', activeLane, enemy.position.row)) {
+        state = {
+          ...state,
+          log: [
+            ...state.log,
+            `${enemy.enemy_id} is obscured by SMOKE and cannot use Direct Fire.`,
+          ],
+        };
+      } else {
+        // Prioritize same lane, then adjacent lanes with a valid direct target.
+        const candidateLanes: LaneIndex[] = [
+          activeLane,
+          ...getAdjacentLanes(activeLane).filter((l) => l !== activeLane),
+        ];
+        for (const lane of candidateLanes) {
+          const targetTile = resolveDirectLaneTarget(state, 'PLAYER', lane);
+          if (targetTile) {
+            emitEnemyAttack(targetTile, false);
+            hitTile(targetTile, action.damage, false);
+            break;
+          }
         }
       }
     } else if (action.targeting === 'INDIRECT_ANY') {
