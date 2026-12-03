@@ -105,7 +105,10 @@ export function createSettlementState(
         !u.is_starter &&
         u.scrap_cost !== null,
     );
-    const picked = shuffleArray(recruitPool, rng)[0];
+    const ownedUnitIds = new Set(runState.roster.map((u) => u.unit_id));
+    const unownedPool = recruitPool.filter((u) => !ownedUnitIds.has(u.id));
+    const effectivePool = unownedPool.length > 0 ? unownedPool : recruitPool;
+    const picked = shuffleArray(effectivePool, rng)[0];
     if (picked && picked.scrap_cost !== null) {
       recruitableUnit = {
         unit_id: picked.id,

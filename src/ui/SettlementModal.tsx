@@ -167,10 +167,20 @@ export function SettlementModal() {
                       }`}
                     >
                       <div className="flex w-full items-center justify-between gap-2">
-                        <span className="font-bold text-stone-100">
-                          {card?.name ?? offer.card_id}
-                        </span>
-                        <span className="font-mono text-amber-300">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="truncate font-bold text-stone-100">
+                            {card?.name ?? offer.card_id}
+                          </span>
+                          {card && (
+                            <span
+                              data-testid={`shop-card-cp-${card.id}`}
+                              className="shrink-0 rounded bg-amber-600/30 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-200"
+                            >
+                              {card.cp_cost === null ? '—' : `${card.cp_cost} CP`}
+                            </span>
+                          )}
+                        </div>
+                        <span className="shrink-0 font-mono text-amber-300">
                           {offer.sold ? 'SOLD' : `${offer.price} Scrap`}
                         </span>
                       </div>
@@ -182,6 +192,16 @@ export function SettlementModal() {
                             >
                               {tagStyle.icon} {tagStyle.label}
                             </span>
+                            {card.resource_cost.ammo && (
+                              <span className="rounded bg-sky-950 px-1 py-0.5 text-sky-300">
+                                {card.resource_cost.ammo} Ammo
+                              </span>
+                            )}
+                            {card.resource_cost.fuel && (
+                              <span className="rounded bg-orange-950 px-1 py-0.5 text-orange-300">
+                                {card.resource_cost.fuel} Fuel
+                              </span>
+                            )}
                             <span className="text-stone-400">
                               {matching.length > 0
                                 ? `For: ${matching.join(', ')}`

@@ -51,6 +51,7 @@ export function RewardsModal() {
                 const matchingUnits = getMatchingUnitNames(
                   card.unit_tag,
                   run.roster,
+                  card.unit_id,
                 );
 
                 return (
@@ -65,8 +66,11 @@ export function RewardsModal() {
                         <span className="text-sm font-bold text-stone-100">
                           {card.name}
                         </span>
-                        <span className="shrink-0 rounded bg-amber-600/30 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-200">
-                          {card.cp_cost} CP
+                        <span
+                          data-testid={`reward-card-cp-${card.id}`}
+                          className="shrink-0 rounded bg-amber-600/30 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-200"
+                        >
+                          {card.cp_cost === null ? '—' : `${card.cp_cost} CP`}
                         </span>
                       </div>
 
