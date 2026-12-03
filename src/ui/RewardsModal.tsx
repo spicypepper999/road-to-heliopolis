@@ -80,7 +80,16 @@ export function RewardsModal() {
                         >
                           {tagStyle.icon} {tagStyle.label}
                         </span>
-                        <span className="rounded bg-stone-900 px-1 py-0.5 text-stone-400">
+                        <span
+                          data-testid={`reward-card-rarity-${card.id}`}
+                          className={`rounded border px-1.5 py-0.5 font-bold ${
+                            card.rarity === 'RARE'
+                              ? 'border-amber-500/70 bg-amber-950/60 text-amber-300'
+                              : card.rarity === 'UNCOMMON'
+                                ? 'border-sky-500/70 bg-sky-950/60 text-sky-300'
+                                : 'border-stone-700 bg-stone-900 text-stone-300'
+                          }`}
+                        >
                           {card.rarity}
                         </span>
                         {card.resource_cost.ammo && (

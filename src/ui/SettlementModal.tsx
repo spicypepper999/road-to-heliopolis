@@ -192,6 +192,18 @@ export function SettlementModal() {
                             >
                               {tagStyle.icon} {tagStyle.label}
                             </span>
+                            <span
+                              data-testid={`shop-card-rarity-${card.id}`}
+                              className={`rounded border px-1.5 py-0.5 font-bold ${
+                                card.rarity === 'RARE'
+                                  ? 'border-amber-500/70 bg-amber-950/60 text-amber-300'
+                                  : card.rarity === 'UNCOMMON'
+                                    ? 'border-sky-500/70 bg-sky-950/60 text-sky-300'
+                                    : 'border-stone-700 bg-stone-900 text-stone-300'
+                              }`}
+                            >
+                              {card.rarity}
+                            </span>
                             {card.resource_cost.ammo && (
                               <span className="rounded bg-sky-950 px-1 py-0.5 text-sky-300">
                                 {card.resource_cost.ammo} Ammo
