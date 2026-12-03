@@ -1582,9 +1582,9 @@ export function CombatScreen() {
         </section>
       </div>
 
-      {/* FLOATING COLLAPSIBLE COMBAT LOG DRAWER (Fixed on left — never shifts board or clips) */}
+      {/* FLOATING COLLAPSIBLE COMBAT LOG DRAWER (Fixed on right below Log button — never shifts board or clips) */}
       {logExpanded && (
-        <div className="fixed left-4 top-28 z-40 w-[340px] max-w-[92vw]">
+        <div className="fixed right-4 top-28 z-40 w-[340px] max-w-[92vw]">
           <section
             data-testid="combat-log-section"
             className="panel-riveted rounded-lg p-2.5 shadow-2xl"
@@ -1593,7 +1593,7 @@ export function CombatScreen() {
               <div
                 role="tooltip"
                 data-testid="combat-log-tooltip"
-                className="pointer-events-none absolute left-full top-0 z-50 ml-2 w-80 rounded-md border border-cyan-500/80 bg-stone-950/98 p-2.5 text-xs text-stone-200 shadow-2xl"
+                className="pointer-events-none absolute right-full top-0 z-50 mr-2 w-80 rounded-md border border-cyan-500/80 bg-stone-950/98 p-2.5 text-xs text-stone-200 shadow-2xl"
               >
               <div className="font-mono text-[11px] font-bold text-cyan-300">
                 {hoveredLogMeta.entry}
