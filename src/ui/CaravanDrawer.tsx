@@ -85,7 +85,7 @@ export function CaravanDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex justify-end bg-black/75 backdrop-blur-[1px]"
+      className="fixed inset-0 z-[70] flex justify-end bg-black/82"
       onClick={onClose}
       role="dialog"
       aria-modal="true"

@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { useLayoutEffect, useRef, useState, type DragEvent } from 'react';
+import { memo, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
 import type { CardDefinition } from '../types';
 import { getCardArtPath } from './assets';
 import { CARD_UNIT_TAG_STYLES, CardDescription } from './CardDescription';
@@ -44,9 +44,14 @@ const STATUS_CARD_THEMES: Record<
   },
 };
 
-function AutoFitCardDescription({ text }: { text: string }) {
+const AutoFitCardDescription = memo(function AutoFitCardDescription({
+  text,
+}: {
+  text: string;
+}) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
+  const lastFitKeyRef = useRef<string>('');
 
   useLayoutEffect(() => {
     const container = containerRef.current;
@@ -62,25 +67,47 @@ function AutoFitCardDescription({ text }: { text: string }) {
         return;
       }
 
+      const fitKey = `${text}|${boxW}x${boxH}`;
+      if (lastFitKeyRef.current === fitKey) {
+        return;
+      }
+      lastFitKeyRef.current = fitKey;
+
       const baseMax = Math.min(14, Math.max(11.5, boxW / 13.2));
       const minSize = 8.25;
-      let size =
+      const startMax =
         text.length <= 36
           ? baseMax
           : text.length <= 75
             ? baseMax - 0.75
             : baseMax - 1.5;
 
-      content.style.fontSize = `${size}px`;
-      content.style.lineHeight = size <= 10 ? '1.16' : '1.26';
-
-      let guard = 0;
-      while (size > minSize && content.scrollHeight > boxH + 0.5 && guard < 20) {
-        size = Math.max(minSize, size - 0.5);
+      const applySize = (size: number) => {
         content.style.fontSize = `${size}px`;
-        content.style.lineHeight = size <= 10 ? '1.15' : '1.22';
-        guard += 1;
+        content.style.lineHeight = size <= 10 ? '1.15' : '1.24';
+      };
+
+      // Fast path: try ideal starting size first (1 layout read)
+      applySize(startMax);
+      if (content.scrollHeight <= boxH + 0.5) {
+        return;
       }
+
+      // Binary search between minSize and startMax (at most 4 layout reads instead of 20)
+      let lo = minSize;
+      let hi = startMax;
+      let best = minSize;
+      for (let i = 0; i < 4; i++) {
+        const mid = (lo + hi) * 0.5;
+        applySize(mid);
+        if (content.scrollHeight <= boxH + 0.5) {
+          best = mid;
+          lo = mid;
+        } else {
+          hi = mid;
+        }
+      }
+      applySize(Math.round(best * 4) / 4);
     };
 
     fit();
@@ -104,9 +131,9 @@ function AutoFitCardDescription({ text }: { text: string }) {
       </div>
     </div>
   );
-}
+});
 
-export function TacticalCard({
+export const TacticalCard = memo(function TacticalCard({
   def,
   effectiveCpCost,
   effectiveAmmoCost,
@@ -155,7 +182,6 @@ export function TacticalCard({
 
   return (
     <motion.div
-      layout
       initial={{ opacity: 0, y: 36, scale: 0.9 }}
       animate={{
         opacity: isDragging ? 0.55 : disabled && !isSelected ? 0.62 : 1,
@@ -260,6 +286,7 @@ export function TacticalCard({
               src={artPath}
               alt=""
               draggable={false}
+              decoding="async"
               onError={() => setArtFailed(true)}
               className="h-full w-full object-cover object-center select-none pointer-events-none"
             />
@@ -275,13 +302,13 @@ export function TacticalCard({
 
           {/* Unit Tag Ribbon */}
           <span
-            className={`absolute bottom-0.5 left-0.5 rounded px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase leading-tight backdrop-blur-sm ${tagStyle.badgeClass}`}
+            className={`absolute bottom-0.5 left-0.5 rounded px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase leading-tight shadow-sm ${tagStyle.badgeClass}`}
           >
             {tagStyle.label}
           </span>
           {statusTheme && (
             <span className="absolute right-1 top-1">
-              <StatusEffectIcon statusId={statusTheme.badge} className="h-4 w-4 drop-shadow" />
+              <StatusEffectIcon statusId={statusTheme.badge} className="h-4 w-4" />
             </span>
           )}
         </div>
@@ -298,4 +325,4 @@ export function TacticalCard({
       </button>
     </motion.div>
   );
-}
+});

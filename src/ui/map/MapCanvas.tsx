@@ -1,5 +1,5 @@
-import { motion } from 'framer-motion';
 import {
+  memo,
   useCallback,
   useEffect,
   useImperativeHandle,
@@ -129,7 +129,7 @@ function buildQuadraticCurve(
   };
 }
 
-export function MapCanvas({
+export const MapCanvas = memo(function MapCanvas({
   canvasRef,
   sectorMap,
   currentNodeId,
@@ -195,6 +195,36 @@ export function MapCanvas({
     () => [...sectorMap.entry_edges, ...sectorMap.edges],
     [sectorMap.entry_edges, sectorMap.edges],
   );
+
+  const nodeById = useMemo(
+    () => new Map(sectorMap.nodes.map((n) => [n.id, n])),
+    [sectorMap.nodes],
+  );
+
+  // Precompute quadratic Bezier curves once per sector map instead of on every render
+  const edgeRenderData = useMemo(() => {
+    return allRenderEdges.flatMap((edge) => {
+      const fromPt = nodePositions.get(edge.from_node_id);
+      const toPt = nodePositions.get(edge.to_node_id);
+      if (!fromPt || !toPt) {
+        return [];
+      }
+      const { d, mid, angleDeg } = buildQuadraticCurve(
+        fromPt,
+        toPt,
+        edge.curve_offset ?? 0,
+      );
+      return [
+        {
+          edge,
+          d,
+          mid,
+          angleDeg,
+          targetNode: nodeById.get(edge.to_node_id),
+        },
+      ];
+    });
+  }, [allRenderEdges, nodePositions, nodeById]);
 
   // Observe scroll viewport dimensions so tactical zoom (~150%) always fits width-wise
   // and full-map overview (~75% max) fits the entire sector cleanly in view.
@@ -413,7 +443,7 @@ export function MapCanvas({
           {/* Main Weathered Tactical Military Linen Chart */}
           <div
             data-testid="tactical-map-chart"
-            className={`relative select-none overflow-hidden ${sectorMeta.chartClass}`}
+            className={`rth-contain-chart relative select-none overflow-hidden ${sectorMeta.chartClass}`}
             style={{ width: CHART_WIDTH, height: totalHeight }}
           >
             {/* Stamped Military Header Block */}
@@ -625,28 +655,13 @@ export function MapCanvas({
               })}
 
               {/* Convoy Route Vectors (Edges) */}
-              {allRenderEdges.map((edge) => {
-                const fromPt = nodePositions.get(edge.from_node_id);
-                const toPt = nodePositions.get(edge.to_node_id);
-                if (!fromPt || !toPt) {
-                  return null;
-                }
-
-                const { d, mid, angleDeg } = buildQuadraticCurve(
-                  fromPt,
-                  toPt,
-                  edge.curve_offset ?? 0,
-                );
+              {edgeRenderData.map(({ edge, d, mid, angleDeg, targetNode }) => {
                 const terrainVisual = TERRAIN_VISUAL_META[edge.terrain];
                 const isTraversed = visitedEdgeSet.has(edge.id);
                 const isAvailable = availableEdgeIds.has(edge.id);
                 const isHoveredEdge = hoveredEdgeId === edge.id;
                 const isOnHoveredSubpath = hoveredSubpath.edgeIds.has(edge.id);
                 const isReachable = reachable.edgeIds.has(edge.id);
-
-                const targetNode = sectorMap.nodes.find(
-                  (n) => n.id === edge.to_node_id,
-                );
 
                 return (
                   <g key={edge.id}>
@@ -759,16 +774,6 @@ export function MapCanvas({
                               });
                             }
                           }}
-                          onMouseMove={(evt) => {
-                            if (targetNode) {
-                              onHoverTarget({
-                                node: targetNode,
-                                edge,
-                                anchorX: evt.clientX,
-                                anchorY: evt.clientY,
-                              });
-                            }
-                          }}
                           onMouseLeave={() => {
                             onHoverEdge(null);
                             onHoverTarget(null);
@@ -852,10 +857,10 @@ export function MapCanvas({
                     aria-hidden="true"
                   />
                 )}
-                <StagingOutpostIcon className="h-11 w-11 drop-shadow-md" />
+                <StagingOutpostIcon className="h-11 w-11" />
                 {currentNodeId === startNodeId && (
                   <div className="absolute -right-3 -top-2.5">
-                    <CaravanMarkerIcon className="h-6 w-6 drop-shadow" />
+                    <CaravanMarkerIcon className="h-6 w-6" />
                   </div>
                 )}
               </div>
@@ -900,15 +905,6 @@ export function MapCanvas({
                 });
               };
 
-              const handleMove = (evt: React.MouseEvent<HTMLButtonElement>) => {
-                onHoverTarget({
-                  node,
-                  edge: availableEdge,
-                  anchorX: evt.clientX,
-                  anchorY: evt.clientY,
-                });
-              };
-
               const handleLeave = () => {
                 if (availableEdge) {
                   onHoverEdge(null);
@@ -926,20 +922,19 @@ export function MapCanvas({
 
               if (isBoss) {
                 return (
-                  <motion.button
+                  <button
                     key={node.id}
                     type="button"
                     data-testid={isAvailable ? 'route-node-NODE_BOSS' : 'map-node-boss'}
                     aria-disabled={!isAvailable}
                     tabIndex={isAvailable ? 0 : -1}
-                    whileHover={isAvailable ? { scale: 1.07 } : { scale: 1.03 }}
-                    whileTap={isAvailable ? { scale: 0.97 } : undefined}
                     onMouseEnter={handleEnter}
-                    onMouseMove={handleMove}
                     onMouseLeave={handleLeave}
                     onClick={handleClick}
-                    className={`absolute z-10 flex flex-col items-center -translate-x-1/2 -translate-y-1/2 focus:outline-none ${
-                      isAvailable ? 'cursor-pointer' : 'cursor-default'
+                    className={`absolute z-10 flex flex-col items-center -translate-x-1/2 -translate-y-1/2 transition-transform duration-150 focus:outline-none ${
+                      isAvailable
+                        ? 'cursor-pointer hover:scale-[1.07] active:scale-[0.97]'
+                        : 'cursor-default hover:scale-[1.03]'
                     }`}
                     style={{ left: pt.x, top: pt.y }}
                     aria-label={`${sectorMeta.bossTitle} (${gridRef})`}
@@ -959,7 +954,7 @@ export function MapCanvas({
                       )}
                       <BossEmblemIcon
                         sector={sectorMap.sector}
-                        className="h-24 w-24 drop-shadow-[0_6px_10px_rgba(32,20,10,0.45)]"
+                        className="h-24 w-24"
                       />
                       {isCurrent && (
                         <div className="absolute -right-2 -top-1">
@@ -970,12 +965,12 @@ export function MapCanvas({
                     <span className="mt-1 rounded border border-[#8c1d18]/80 bg-[#241914]/92 px-2.5 py-0.5 map-stencil-stamp text-[10px] font-bold text-amber-200 shadow-md">
                       {sectorMeta.bossTitle}
                     </span>
-                  </motion.button>
+                  </button>
                 );
               }
 
               return (
-                <motion.button
+                <button
                   key={node.id}
                   type="button"
                   data-testid={
@@ -985,26 +980,23 @@ export function MapCanvas({
                   }
                   aria-disabled={!isAvailable}
                   tabIndex={isAvailable ? 0 : -1}
-                  whileHover={isAvailable ? { scale: 1.16 } : { scale: 1.06 }}
-                  whileTap={isAvailable ? { scale: 0.94 } : undefined}
                   onMouseEnter={handleEnter}
-                  onMouseMove={handleMove}
                   onMouseLeave={handleLeave}
                   onClick={handleClick}
-                  className={`group absolute z-10 flex flex-col items-center -translate-x-1/2 -translate-y-1/2 focus:outline-none ${
+                  className={`group absolute z-10 flex flex-col items-center -translate-x-1/2 -translate-y-1/2 transition-transform duration-150 focus:outline-none ${
                     isAvailable
-                      ? 'cursor-pointer'
-                      : 'cursor-default'
+                      ? 'cursor-pointer hover:scale-[1.15] active:scale-[0.94]'
+                      : 'cursor-default hover:scale-[1.06]'
                   } ${
                     !isReachable && !isVisited && !isCurrent && !isLegendMatch
-                      ? 'opacity-35 grayscale-[45%]'
+                      ? 'opacity-35'
                       : ''
                   }`}
                   style={{ left: pt.x, top: pt.y }}
                   aria-label={`${meta.label} at Grid ${gridRef}`}
                 >
                   <div className="relative flex h-11 w-11 items-center justify-center">
-                    {/* Pulsing beacon for immediately reachable objectives */}
+                    {/* Reachable objective halo */}
                     {isAvailable && (
                       <span
                         className={`map-node-beacon pointer-events-none absolute -inset-1.5 rounded-full border-2 ${
@@ -1019,7 +1011,7 @@ export function MapCanvas({
                     {/* Legend spotlight brackets */}
                     {isLegendMatch && (
                       <span
-                        className="pointer-events-none absolute -inset-2 rounded-sm border-2 border-amber-500 bg-amber-400/25 shadow-[0_0_16px_rgba(245,158,11,0.65)]"
+                        className="pointer-events-none absolute -inset-2 rounded-sm border-2 border-amber-500 bg-amber-400/25 shadow-[0_0_12px_rgba(245,158,11,0.55)]"
                         aria-hidden="true"
                       />
                     )}
@@ -1052,7 +1044,7 @@ export function MapCanvas({
                       </svg>
                     )}
 
-                    {/* Current position rotating brass bearing reticle */}
+                    {/* Current position brass bearing reticle */}
                     {isCurrent && (
                       <span
                         className="map-reticle-spin pointer-events-none absolute -inset-2.5 rounded-full border-2 border-dashed border-[#8c1d18]"
@@ -1062,7 +1054,7 @@ export function MapCanvas({
 
                     <MapNodeIcon
                       type={node.type}
-                      className={`h-10 w-10 transition-transform drop-shadow-[0_3px_4px_rgba(26,18,10,0.42)] ${
+                      className={`h-10 w-10 transition-transform ${
                         isHoveredViaEdge ? 'scale-110' : ''
                       }`}
                     />
@@ -1070,7 +1062,7 @@ export function MapCanvas({
                     {/* Current Convoy Token Overlay */}
                     {isCurrent && (
                       <div className="absolute -right-2.5 -top-2.5">
-                        <CaravanMarkerIcon className="h-6 w-6 drop-shadow" />
+                        <CaravanMarkerIcon className="h-6 w-6" />
                       </div>
                     )}
 
@@ -1094,7 +1086,7 @@ export function MapCanvas({
                   >
                     {isCurrent ? 'CONVOY' : gridRef}
                   </span>
-                </motion.button>
+                </button>
               );
             })}
 
@@ -1139,4 +1131,4 @@ export function MapCanvas({
       </div>
     </div>
   );
-}
+});

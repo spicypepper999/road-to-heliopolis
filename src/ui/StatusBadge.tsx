@@ -181,7 +181,7 @@ export function UnitStatusOverlay({
       {smoked && (
         <div
           data-testid="tile-smoke-overlay"
-          className="smoke-tile-cloud absolute inset-0 bg-[radial-gradient(circle_at_30%_60%,rgba(168,162,158,0.52),transparent_58%),radial-gradient(circle_at_70%_45%,rgba(120,113,108,0.48),transparent_62%)] backdrop-blur-[1px]"
+          className="smoke-tile-cloud absolute inset-0 bg-[radial-gradient(circle_at_30%_60%,rgba(168,162,158,0.58),transparent_60%),radial-gradient(circle_at_70%_45%,rgba(120,113,108,0.54),transparent_64%)]"
         />
       )}
 
@@ -189,7 +189,7 @@ export function UnitStatusOverlay({
       {(isFortified || isBarricade) && (
         <div
           data-testid="unit-fortified-overlay"
-          className={`absolute top-2 bottom-2 w-1.5 rounded-full bg-gradient-to-b from-emerald-300 via-teal-400 to-emerald-600 shadow-[0_0_10px_rgba(16,185,129,0.9)] ${
+          className={`absolute top-2 bottom-2 w-1.5 rounded-full bg-gradient-to-b from-emerald-300 via-teal-400 to-emerald-600 shadow-[0_0_8px_rgba(16,185,129,0.75)] ${
             side === 'PLAYER' ? 'right-1' : 'left-1'
           }`}
         />
@@ -199,7 +199,7 @@ export function UnitStatusOverlay({
       {isSuppressed && (
         <div
           data-testid="unit-suppressed-overlay"
-          className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-rose-500 to-transparent shadow-[0_0_10px_rgba(244,63,94,0.95)]"
+          className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-rose-500 to-transparent shadow-[0_0_8px_rgba(244,63,94,0.8)]"
         />
       )}
 
@@ -211,12 +211,12 @@ export function UnitStatusOverlay({
         >
           <svg
             viewBox="0 0 64 64"
-            className="h-14 w-14 opacity-85 drop-shadow-[0_0_6px_rgba(251,191,36,0.9)]"
+            className="h-14 w-14 opacity-90"
             fill="none"
           >
-            <circle cx="32" cy="32" r="20" stroke="#fbbf24" strokeWidth="2" strokeDasharray="6 4" />
-            <circle cx="32" cy="32" r="6" stroke="#ef4444" strokeWidth="2" />
-            <path d="M32 6v10M32 48v10M6 32h10M48 32h10" stroke="#fde68a" strokeWidth="2.2" strokeLinecap="round" />
+            <circle cx="32" cy="32" r="20" stroke="#fbbf24" strokeWidth="2.4" strokeDasharray="6 4" />
+            <circle cx="32" cy="32" r="6" stroke="#ef4444" strokeWidth="2.2" />
+            <path d="M32 6v10M32 48v10M6 32h10M48 32h10" stroke="#fde68a" strokeWidth="2.4" strokeLinecap="round" />
           </svg>
         </div>
       )}
@@ -229,7 +229,7 @@ export function UnitStatusOverlay({
         >
           <StatusEffectIcon
             statusId="STUNNED"
-            className="h-9 w-9 animate-pulse drop-shadow-[0_0_8px_rgba(251,113,133,0.95)]"
+            className="h-9 w-9 animate-pulse"
           />
         </div>
       )}
@@ -242,7 +242,7 @@ export function UnitStatusOverlay({
         >
           <StatusEffectIcon
             statusId="SHREDDED"
-            className="h-5 w-5 drop-shadow-[0_0_6px_rgba(249,115,22,0.95)]"
+            className="h-5 w-5"
           />
         </div>
       )}

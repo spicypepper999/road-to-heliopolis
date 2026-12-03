@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { soundManager } from '../../audio/soundManager';
 import { calculateTravelUpkeep } from '../../engine/economy';
 import {
@@ -46,7 +47,7 @@ interface MapLegendPanelProps {
   onInspectBoss: () => void;
 }
 
-export function MapLegendPanel({
+export const MapLegendPanel = memo(function MapLegendPanel({
   run,
   sectorMap,
   availableEdges,
@@ -341,4 +342,4 @@ export function MapLegendPanel({
       </section>
     </aside>
   );
-}
+});

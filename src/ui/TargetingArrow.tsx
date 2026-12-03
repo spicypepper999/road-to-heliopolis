@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { GridSide, RelativeTileCoordinate } from '../types';
 
 export type TargetingArcStyle = 'direct' | 'indirect' | 'flank' | 'move';
@@ -7,7 +8,7 @@ export interface TargetingPreviewState {
   originCoord: RelativeTileCoordinate;
   targetSide?: GridSide;
   targetCoord?: RelativeTileCoordinate;
-  pointer?: { x: number; y: number } | null;
+  followPointer?: boolean;
   arcStyle: TargetingArcStyle;
 }
 
@@ -41,7 +42,11 @@ interface TargetingArrowProps {
  * from the active firing/source unit on the battlefield to the hovered target
  * or cursor.
  */
-export function TargetingArrow({ start, end, arcStyle }: TargetingArrowProps) {
+export const TargetingArrow = memo(function TargetingArrow({
+  start,
+  end,
+  arcStyle,
+}: TargetingArrowProps) {
   const dx = end.x - start.x;
   const dy = end.y - start.y;
   const dist = Math.hypot(dx, dy);
@@ -65,12 +70,12 @@ export function TargetingArrow({ start, end, arcStyle }: TargetingArrowProps) {
 
   const palette =
     arcStyle === 'move'
-      ? { fill: '#f59e0b', stroke: '#451a03', glow: 'rgba(245,158,11,0.55)' }
+      ? { fill: '#f59e0b', stroke: '#451a03' }
       : arcStyle === 'indirect'
-        ? { fill: '#ea580c', stroke: '#431407', glow: 'rgba(234,88,12,0.6)' }
+        ? { fill: '#ea580c', stroke: '#431407' }
         : arcStyle === 'flank'
-          ? { fill: '#e11d48', stroke: '#4c0519', glow: 'rgba(244,63,94,0.65)' }
-          : { fill: '#c82828', stroke: '#2b0909', glow: 'rgba(200,40,40,0.6)' };
+          ? { fill: '#e11d48', stroke: '#4c0519' }
+          : { fill: '#c82828', stroke: '#2b0909' };
 
   const segmentCount = Math.max(6, Math.min(15, Math.round(dist / 36)));
   const segments: { pt: Point; angle: number; scale: number }[] = [];
@@ -86,10 +91,7 @@ export function TargetingArrow({ start, end, arcStyle }: TargetingArrowProps) {
   const tipAngle = quadTangentAngle(start, ctrl, end, 0.98);
 
   return (
-    <g
-      data-testid="unit-targeting-arrow"
-      style={{ filter: `drop-shadow(0 3px 6px ${palette.glow})` }}
-    >
+    <g data-testid="unit-targeting-arrow">
       {/* Origin firing anchor ring on the source unit */}
       <circle
         cx={start.x}
@@ -109,7 +111,7 @@ export function TargetingArrow({ start, end, arcStyle }: TargetingArrowProps) {
           points="-9,-7 4,-7 10,0 4,7 -9,7 -4,0"
           fill={palette.fill}
           stroke={palette.stroke}
-          strokeWidth={1.6}
+          strokeWidth={2}
           strokeLinejoin="round"
           transform={`translate(${seg.pt.x.toFixed(1)}, ${seg.pt.y.toFixed(1)}) rotate(${seg.angle.toFixed(1)}) scale(${seg.scale.toFixed(2)})`}
         />
@@ -120,10 +122,10 @@ export function TargetingArrow({ start, end, arcStyle }: TargetingArrowProps) {
         points="-12,-14 16,0 -12,14 -6,0"
         fill={palette.fill}
         stroke={palette.stroke}
-        strokeWidth={2}
+        strokeWidth={2.2}
         strokeLinejoin="round"
         transform={`translate(${end.x.toFixed(1)}, ${end.y.toFixed(1)}) rotate(${tipAngle.toFixed(1)})`}
       />
     </g>
   );
-}
+});

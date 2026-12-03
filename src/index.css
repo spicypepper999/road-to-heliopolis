@@ -145,22 +145,7 @@
     0 6px 18px rgba(0, 0, 0, 0.65);
 }
 
-/* Atmospheric Desert Haze & Diesel Idle Animations */
-@keyframes desertDustDrift {
-  0% {
-    transform: translate3d(-4%, 0, 0);
-    opacity: 0.22;
-  }
-  50% {
-    transform: translate3d(4%, -1.5%, 0);
-    opacity: 0.36;
-  }
-  100% {
-    transform: translate3d(-4%, 0, 0);
-    opacity: 0.22;
-  }
-}
-
+/* Static Atmospheric Desert Haze & Diesel Idle Animations */
 @keyframes dieselIdleRumble {
   0%, 100% {
     transform: translateY(0px);
@@ -203,11 +188,12 @@
   }
 }
 
+/* Static subtle desert haze (avoids perpetual 60fps full-viewport compositor pass) */
 .desert-dust-layer {
   background:
-    radial-gradient(ellipse at 25% 55%, rgba(255, 224, 172, 0.22), transparent 55%),
-    radial-gradient(ellipse at 72% 45%, rgba(236, 189, 124, 0.2), transparent 52%);
-  animation: desertDustDrift 14s ease-in-out infinite;
+    radial-gradient(ellipse at 25% 55%, rgba(255, 224, 172, 0.2), transparent 55%),
+    radial-gradient(ellipse at 72% 45%, rgba(236, 189, 124, 0.18), transparent 52%);
+  opacity: 0.28;
 }
 
 .unit-idle-rumble {
@@ -226,9 +212,9 @@
   animation: exhaustPuff 2.2s ease-out infinite;
 }
 
-/* Unit sprite grounding drop-shadow */
+/* Grounded sprite shadow is rendered via lightweight elliptical div in UnitSprite */
 .sprite-grounded {
-  filter: drop-shadow(0 8px 6px rgba(24, 14, 6, 0.55));
+  display: block;
 }
 
 /* Crisp thin scrollbar for combat log drawer */
@@ -373,43 +359,62 @@
   text-transform: uppercase;
 }
 
-@keyframes trailMarch {
-  from {
-    stroke-dashoffset: 24;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes nodeBeaconPulse {
-  0%, 100% {
-    transform: scale(1);
-    opacity: 0.85;
-  }
-  50% {
-    transform: scale(1.16);
-    opacity: 0.35;
-  }
-}
-
-@keyframes reticleSpinSlow {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
+/* Static tactical map indicators (eliminates perpetual 60fps SVG/scaled-layer repaints) */
 .map-trail-active {
-  animation: trailMarch 1.15s linear infinite;
+  stroke-dashoffset: 0;
 }
 
 .map-node-beacon {
-  animation: nodeBeaconPulse 1.8s ease-in-out infinite;
+  opacity: 0.82;
 }
 
 .map-reticle-spin {
-  animation: reticleSpinSlow 16s linear infinite;
+  opacity: 0.9;
+}
+
+/* Containment hints for isolated painting regions */
+.rth-contain-tile {
+  contain: layout style;
+}
+
+.rth-contain-chart {
+  contain: layout style paint;
+}
+
+/* Performance Mode & Reduced Motion: disable ambient animations and simplify heavy shadows */
+.perf-low *,
+.perf-low *::before,
+.perf-low *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+
+.perf-low .panel-riveted {
+  background: linear-gradient(180deg, #2d2621 0%, #1d1916 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(242, 192, 99, 0.2),
+    0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.perf-low .tactical-card-frame {
+  background: linear-gradient(180deg, #43372a 0%, #241e18 100%);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.55);
+}
+
+.perf-low .panel-metal,
+.perf-low .plate-brass,
+.perf-low .map-board-clamp,
+.perf-low .map-tactical-chart {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .smoke-tile-cloud,
+  .status-marked-reticle,
+  .unit-idle-rumble,
+  .exhaust-puff,
+  .animate-pulse {
+    animation: none !important;
+  }
 }

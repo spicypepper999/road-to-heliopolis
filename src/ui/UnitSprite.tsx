@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { getSpriteAsset, type SilhouetteArchetype } from './assets';
 
 interface UnitSpriteProps {
@@ -108,7 +108,7 @@ function SilhouetteSvg({
 // Keep vehicle idle-rumble logic available, disabled for now so sprites stay static.
 const ENABLE_VEHICLE_IDLE_RUMBLE = false;
 
-export function UnitSprite({
+export const UnitSprite = memo(function UnitSprite({
   id,
   side,
   size = 'sm',
@@ -128,7 +128,7 @@ export function UnitSprite({
 
   const defaultImgClass =
     size === 'battle'
-      ? 'h-[clamp(44px,9.2vh,112px)] w-auto max-w-[92%] object-contain sprite-grounded select-none pointer-events-none'
+      ? 'relative z-10 h-[clamp(44px,9.2vh,112px)] w-auto max-w-[92%] object-contain select-none pointer-events-none'
       : 'h-7 w-14 object-contain select-none pointer-events-none';
 
   const activeSrc =
@@ -141,10 +141,17 @@ export function UnitSprite({
   if (activeSrc) {
     return (
       <div className={`relative inline-flex items-end justify-center ${motionClass}`}>
+        {size === 'battle' && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-1 left-1/2 h-3 w-[82%] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(24,14,6,0.58)_0%,rgba(24,14,6,0.22)_52%,transparent_76%)]"
+          />
+        )}
         <img
           src={activeSrc}
           alt={id}
           draggable={false}
+          decoding="async"
           onError={() => {
             if (stage === 0 && asset.fallbackSpritePath) {
               setStage(1);
@@ -159,8 +166,14 @@ export function UnitSprite({
   }
 
   return (
-    <span className={`inline-flex shrink-0 ${motionClass} ${facingClass}`}>
+    <span className={`relative inline-flex shrink-0 ${motionClass} ${facingClass}`}>
+      {size === 'battle' && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-1 left-1/2 h-3 w-[82%] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(24,14,6,0.52)_0%,transparent_75%)]"
+        />
+      )}
       <SilhouetteSvg archetype={asset.archetype} side={side} size={size} />
     </span>
   );
-}
+});

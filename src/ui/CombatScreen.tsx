@@ -91,22 +91,22 @@ function DieselHealthBar({
       data-testid="diesel-health-bar"
       className="relative h-4 w-full overflow-hidden rounded-sm border border-[#1a1410] bg-[#1e1713] shadow-[0_2px_4px_rgba(0,0,0,0.65)]"
     >
-      {/* Hull Fill (Left to Right) */}
+      {/* Hull Fill (Left to Right) — GPU-composited scaleX avoids layout/paint per frame */}
       <div
-        className={`absolute inset-y-0 left-0 transition-all duration-300 ${
+        className={`absolute inset-y-0 left-0 w-full origin-left transition-transform duration-300 ${
           side === 'ENEMY'
             ? 'bg-gradient-to-b from-[#d9413b] to-[#8a1e1a]'
             : hullRatio < 0.45
               ? 'bg-gradient-to-b from-[#e05638] to-[#9b2416]'
               : 'bg-gradient-to-b from-[#cf3a33] to-[#8c1d18]'
         }`}
-        style={{ width: `${hullPct}%` }}
+        style={{ transform: `scaleX(${Math.max(0, Math.min(1, hullPct / 100))})` }}
       />
       {/* Shield Segment (Always on the RIGHT side of the health fill) */}
       {shieldPct > 0 && (
         <div
           data-testid="health-bar-shield-segment"
-          className="pointer-events-none absolute inset-y-0 border-l border-sky-200 bg-gradient-to-b from-sky-300 via-sky-500 to-sky-700 transition-all duration-300"
+          className="pointer-events-none absolute inset-y-0 border-l border-sky-200 bg-gradient-to-b from-sky-300 via-sky-500 to-sky-700"
           style={{ left: `${hullPct}%`, width: `${shieldPct}%` }}
         />
       )}
@@ -118,7 +118,7 @@ function DieselHealthBar({
           style={{ left: `${previewLeftPct}%`, width: `${previewPct}%` }}
         />
       )}
-      <div className="pointer-events-none absolute inset-0 flex items-center justify-center font-mono text-[10px] font-black text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center font-mono text-[10px] font-black text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95)]">
         {current}/{max}
         {shield > 0 ? ` (+${shield})` : ''}
       </div>
@@ -186,10 +186,6 @@ export function CombatScreen() {
     useState<RelativeTileCoordinate | null>(null);
   const [hoveredPlayerTile, setHoveredPlayerTile] =
     useState<RelativeTileCoordinate | null>(null);
-  const [battlefieldPointer, setBattlefieldPointer] = useState<{
-    x: number;
-    y: number;
-  } | null>(null);
 
   const battlefieldRef = useRef<HTMLElement | null>(null);
   const playback = useCombatPlayback();
@@ -398,11 +394,11 @@ export function CombatScreen() {
           targetCoord: hoveredEnemyTile,
           arcStyle,
         };
-      } else if (isSelectedEnemyTargeting && battlefieldPointer) {
+      } else if (isSelectedEnemyTargeting) {
         targetingPreview = {
           originSide: 'PLAYER',
           originCoord: activeSourceUnit.position,
-          pointer: battlefieldPointer,
+          followPointer: true,
           arcStyle,
         };
       } else if (validEnemyTargets.length > 0) {
@@ -436,11 +432,11 @@ export function CombatScreen() {
           targetCoord: hoveredPlayerTile,
           arcStyle: 'move',
         };
-      } else if (battlefieldPointer) {
+      } else {
         targetingPreview = {
           originSide: 'PLAYER',
           originCoord: activeMover.position,
-          pointer: battlefieldPointer,
+          followPointer: true,
           arcStyle: 'move',
         };
       }
@@ -453,11 +449,11 @@ export function CombatScreen() {
           targetCoord: hoveredPlayerTile,
           arcStyle: 'indirect',
         };
-      } else if (battlefieldPointer) {
+      } else {
         targetingPreview = {
           originSide: 'PLAYER',
           originCoord: activeSourceUnit.position,
-          pointer: battlefieldPointer,
+          followPointer: true,
           arcStyle: 'indirect',
         };
       }
@@ -798,6 +794,7 @@ export function CombatScreen() {
           src={bgPath}
           alt=""
           aria-hidden="true"
+          decoding="async"
           onError={() => setBgFailed(true)}
           className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center select-none"
         />
@@ -903,10 +900,10 @@ export function CombatScreen() {
           {isCombatEnded ? (
             <div
               data-testid="combat-outcome-banner"
-              className={`flex flex-wrap items-center justify-between gap-3 rounded-md border px-3.5 py-1.5 text-xs backdrop-blur-sm shadow-lg ${
+              className={`flex flex-wrap items-center justify-between gap-3 rounded-md border px-3.5 py-1.5 text-xs shadow-lg ${
                 combat.phase === 'DEFEAT'
-                  ? 'border-rose-400/80 bg-stone-950/90 text-rose-100'
-                  : 'border-amber-400/85 bg-stone-950/90 text-amber-100'
+                  ? 'border-rose-400/80 bg-stone-950/94 text-rose-100'
+                  : 'border-amber-400/85 bg-stone-950/94 text-amber-100'
               }`}
             >
               <span>
@@ -943,7 +940,7 @@ export function CombatScreen() {
           ) : isDeployment ? (
             <div
               data-testid="deployment-banner"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-400/75 bg-stone-950/85 px-3 py-1.5 text-xs text-emerald-200 backdrop-blur-sm shadow-lg"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-400/75 bg-stone-950/92 px-3 py-1.5 text-xs text-emerald-200 shadow-lg"
             >
               <span>
                 {combat.pending_enemy_ambush && (
@@ -974,7 +971,7 @@ export function CombatScreen() {
             </div>
           ) : (
             selectedCardDef && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-400/80 bg-stone-950/88 px-3 py-1.5 text-xs text-amber-100 backdrop-blur-sm shadow-lg">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-400/80 bg-stone-950/94 px-3 py-1.5 text-xs text-amber-100 shadow-lg">
                 <span>
                   <strong className="text-amber-300">
                     {selectedCardDef.name}:
@@ -1036,18 +1033,7 @@ export function CombatScreen() {
         <section
           ref={battlefieldRef}
           data-testid="horizontal-battlefield"
-          onMouseMove={(e) => {
-            if (!battlefieldRef.current) {
-              return;
-            }
-            const rect = battlefieldRef.current.getBoundingClientRect();
-            setBattlefieldPointer({
-              x: e.clientX - rect.left,
-              y: e.clientY - rect.top,
-            });
-          }}
           onMouseLeave={() => {
-            setBattlefieldPointer(null);
             setHoveredEnemyTile(null);
             setHoveredPlayerTile(null);
           }}
@@ -1208,7 +1194,7 @@ export function CombatScreen() {
                           }
                         }}
                         onClick={() => handlePlayerTileClick(lane, row)}
-                        className={`relative flex h-full min-h-0 flex-col justify-between rounded-md p-1 sm:p-1.5 text-left transition ${
+                        className={`rth-contain-tile relative flex h-full min-h-0 flex-col justify-between rounded-md p-1 sm:p-1.5 text-left transition-colors ${
                           isDragOver
                             ? 'scale-[1.02] border-2 border-emerald-300 bg-emerald-950/55 ring-4 ring-emerald-400/90 shadow-[0_0_24px_rgba(16,185,129,0.65)]'
                             : isLogHighlighted
@@ -1347,7 +1333,7 @@ export function CombatScreen() {
                                 side="PLAYER"
                               />
                               <div className="flex items-center justify-between gap-1">
-                                <span className="truncate rounded bg-stone-950/75 px-1.5 py-0.2 text-[10px] sm:text-[11px] font-extrabold text-amber-50 drop-shadow">
+                                <span className="truncate rounded bg-stone-950/75 px-1.5 py-0.2 text-[10px] sm:text-[11px] font-extrabold text-amber-50 [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]">
                                   {def.name}
                                 </span>
                                 <div className="flex shrink-0 items-center gap-1 font-mono text-[10px]">
@@ -1422,10 +1408,10 @@ export function CombatScreen() {
                   <div
                     key={lane}
                     data-testid={`engagement-lane-${lane}`}
-                    className={`flex h-full min-h-0 w-12 sm:w-14 flex-col items-center justify-center gap-0.5 rounded-md border px-1 py-1 text-center font-mono text-[10px] backdrop-blur-[2px] ${
+                    className={`flex h-full min-h-0 w-12 sm:w-14 flex-col items-center justify-center gap-0.5 rounded-md border px-1 py-1 text-center font-mono text-[10px] ${
                       count >= 1
-                        ? 'border-amber-400/85 bg-amber-950/70 text-amber-100 shadow-[0_0_14px_rgba(251,191,36,0.3)]'
-                        : 'border-amber-100/20 bg-stone-950/35 text-amber-100/75'
+                        ? 'border-amber-400/85 bg-amber-950/82 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.28)]'
+                        : 'border-amber-100/20 bg-stone-950/65 text-amber-100/80'
                     }`}
                   >
                     <span className="font-bold tracking-wider">L{lane}</span>
@@ -1533,7 +1519,7 @@ export function CombatScreen() {
                             inputLocked
                           }
                           onClick={() => handleEnemyTileClick(lane, row)}
-                          className={`relative flex h-full min-h-0 w-full flex-col justify-between rounded-md p-1 sm:p-1.5 text-left transition ${
+                          className={`rth-contain-tile relative flex h-full min-h-0 w-full flex-col justify-between rounded-md p-1 sm:p-1.5 text-left transition-colors ${
                             isLogHighlighted
                               ? 'border-2 border-cyan-300 bg-cyan-950/35 ring-2 ring-cyan-400/70'
                               : crossEffectLink
@@ -1620,7 +1606,7 @@ export function CombatScreen() {
                                   previewDamage={previewDmg?.totalDamage ?? 0}
                                 />
                                 <div className="flex items-center justify-between gap-1">
-                                  <span className="truncate rounded bg-stone-950/75 px-1.5 py-0.2 text-[10px] sm:text-[11px] font-extrabold text-rose-100 drop-shadow">
+                                  <span className="truncate rounded bg-stone-950/75 px-1.5 py-0.2 text-[10px] sm:text-[11px] font-extrabold text-rose-100 [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]">
                                     {def.name}
                                   </span>
                                   <div className="flex shrink-0 items-center gap-1 font-mono text-[10px]">
@@ -1804,7 +1790,7 @@ export function CombatScreen() {
                 combat.cp > 0 ? 'cp-gauge-dial' : 'cp-gauge-dial-empty'
               }`}
             >
-              <span className="font-mono text-lg sm:text-2xl font-black leading-none text-amber-50 drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
+              <span className="font-mono text-lg sm:text-2xl font-black leading-none text-amber-50 [text-shadow:0_2px_4px_rgba(0,0,0,0.9)]">
                 {combat.cp}/{combat.max_cp}
               </span>
               <span className="mt-0.5 font-mono text-[9px] font-bold uppercase tracking-widest text-amber-200/80">
@@ -2043,7 +2029,7 @@ export function CombatScreen() {
         <div
           data-testid="pile-viewer-modal"
           onClick={() => setOpenPile(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}

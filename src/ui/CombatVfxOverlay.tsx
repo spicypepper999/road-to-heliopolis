@@ -1,5 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import type { RefObject } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import type { GridSide, RelativeTileCoordinate } from '../types';
 import type { ActiveVfx, FloatingPopup, PopupTone } from './playback/types';
 import { TargetingArrow, type TargetingPreviewState } from './TargetingArrow';
@@ -16,7 +23,39 @@ interface Point {
   y: number;
 }
 
-function getTileCenter(
+function tileCacheKey(side: GridSide, coord: RelativeTileCoordinate): string {
+  return `${side}:${coord.lane}:${coord.row}`;
+}
+
+function measureTileCenters(container: HTMLElement): Map<string, Point> {
+  const map = new Map<string, Point>();
+  const cRect = container.getBoundingClientRect();
+  const tiles = container.querySelectorAll<HTMLElement>(
+    '[data-testid^="player-tile-"], [data-testid^="enemy-tile-"]',
+  );
+  for (const el of tiles) {
+    const testId = el.getAttribute('data-testid');
+    if (!testId) {
+      continue;
+    }
+    const isPlayer = testId.startsWith('player-tile-');
+    const rest = isPlayer
+      ? testId.slice('player-tile-'.length)
+      : testId.slice('enemy-tile-'.length);
+    const [laneStr, rowStr] = rest.split('-');
+    if (laneStr === undefined || rowStr === undefined) {
+      continue;
+    }
+    const tRect = el.getBoundingClientRect();
+    map.set(`${isPlayer ? 'PLAYER' : 'ENEMY'}:${laneStr}:${rowStr}`, {
+      x: tRect.left - cRect.left + tRect.width / 2,
+      y: tRect.top - cRect.top + tRect.height * 0.48,
+    });
+  }
+  return map;
+}
+
+function measureSingleTileCenter(
   container: HTMLElement | null,
   side: GridSide,
   coord: RelativeTileCoordinate,
@@ -50,30 +89,146 @@ const POPUP_TONE_CLASSES: Record<PopupTone, string> = {
   destroyed: 'bg-rose-950/95 border-rose-400 text-rose-50',
 };
 
-export function CombatVfxOverlay({
+export const CombatVfxOverlay = memo(function CombatVfxOverlay({
   containerRef,
   activeVfx,
   popups,
   targetingPreview = null,
 }: CombatVfxOverlayProps) {
-  const container = containerRef.current;
+  const tileCentersRef = useRef<Map<string, Point>>(new Map());
+  const containerRectRef = useRef<DOMRect | null>(null);
+  const [pointer, setPointer] = useState<Point | null>(null);
+  const [, setLayoutVersion] = useState(0);
+
+  const refreshTileCenters = useCallback(() => {
+    const container = containerRef.current;
+    if (!container) {
+      return;
+    }
+    containerRectRef.current = container.getBoundingClientRect();
+    tileCentersRef.current = measureTileCenters(container);
+  }, [containerRef]);
+
+  // Measure tile centers once on mount and whenever container resizes
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) {
+      return;
+    }
+    refreshTileCenters();
+    setLayoutVersion((v) => v + 1);
+
+    if (typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    let rafId = 0;
+    const observer = new ResizeObserver(() => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+      }
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        refreshTileCenters();
+        setLayoutVersion((v) => v + 1);
+      });
+    });
+    observer.observe(container);
+    return () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+      }
+      observer.disconnect();
+    };
+  }, [containerRef, refreshTileCenters]);
+
+  const shouldFollowPointer = Boolean(
+    targetingPreview?.followPointer && !targetingPreview.targetCoord,
+  );
+
+  // Track pointer ONLY when actively aiming a card without a locked tile target,
+  // throttled via requestAnimationFrame and isolated inside this overlay so
+  // CombatScreen, tiles, and hand cards never re-render on mouse move.
+  useEffect(() => {
+    if (!shouldFollowPointer) {
+      setPointer(null);
+      return;
+    }
+    const container = containerRef.current;
+    if (!container) {
+      return;
+    }
+    containerRectRef.current = container.getBoundingClientRect();
+
+    let rafId = 0;
+    let latestClientX = 0;
+    let latestClientY = 0;
+
+    const handleMouseMove = (e: MouseEvent) => {
+      latestClientX = e.clientX;
+      latestClientY = e.clientY;
+      if (rafId !== 0) {
+        return;
+      }
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        const rect =
+          containerRectRef.current ?? container.getBoundingClientRect();
+        setPointer({
+          x: latestClientX - rect.left,
+          y: latestClientY - rect.top,
+        });
+      });
+    };
+
+    const handleMouseLeave = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      setPointer(null);
+    };
+
+    container.addEventListener('mousemove', handleMouseMove, { passive: true });
+    container.addEventListener('mouseleave', handleMouseLeave);
+    return () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+      }
+      container.removeEventListener('mousemove', handleMouseMove);
+      container.removeEventListener('mouseleave', handleMouseLeave);
+    };
+  }, [containerRef, shouldFollowPointer]);
+
+  const getCachedTileCenter = (
+    side: GridSide,
+    coord: RelativeTileCoordinate,
+  ): Point | null => {
+    const key = tileCacheKey(side, coord);
+    const cached = tileCentersRef.current.get(key);
+    if (cached) {
+      return cached;
+    }
+    const measured = measureSingleTileCenter(containerRef.current, side, coord);
+    if (measured) {
+      tileCentersRef.current.set(key, measured);
+    }
+    return measured;
+  };
 
   let arrowStart: Point | null = null;
   let arrowEnd: Point | null = null;
   if (targetingPreview) {
-    arrowStart = getTileCenter(
-      container,
+    arrowStart = getCachedTileCenter(
       targetingPreview.originSide,
       targetingPreview.originCoord,
     );
     if (targetingPreview.targetSide && targetingPreview.targetCoord) {
-      arrowEnd = getTileCenter(
-        container,
+      arrowEnd = getCachedTileCenter(
         targetingPreview.targetSide,
         targetingPreview.targetCoord,
       );
-    } else if (targetingPreview.pointer) {
-      arrowEnd = targetingPreview.pointer;
+    } else if (shouldFollowPointer && pointer) {
+      arrowEnd = pointer;
     }
   }
 
@@ -85,16 +240,6 @@ export function CombatVfxOverlay({
     >
       {/* SVG Targeting Arrow, Tracers, Flank Arcs, Mortar Parabolas & AoE Blast Rings */}
       <svg className="h-full w-full overflow-visible">
-        <defs>
-          <filter id="vfx-glow">
-            <feGaussianBlur stdDeviation="2.5" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
-
         {/* Live Unit-Origin Targeting Arrow */}
         {targetingPreview && arrowStart && arrowEnd && (
           <TargetingArrow
@@ -107,8 +252,8 @@ export function CombatVfxOverlay({
         {activeVfx.map((fx) => {
           const targetSide: GridSide =
             fx.attackerSide === 'PLAYER' ? 'ENEMY' : 'PLAYER';
-          const start = getTileCenter(container, fx.attackerSide, fx.from);
-          const end = getTileCenter(container, targetSide, fx.to);
+          const start = getCachedTileCenter(fx.attackerSide, fx.from);
+          const end = getCachedTileCenter(targetSide, fx.to);
           if (!start || !end) {
             return null;
           }
@@ -116,14 +261,27 @@ export function CombatVfxOverlay({
           if (fx.kind === 'tracer') {
             const color = fx.attackerSide === 'PLAYER' ? '#fbbf24' : '#fb7185';
             return (
-              <g key={fx.id} filter="url(#vfx-glow)">
+              <g key={fx.id}>
                 <motion.line
                   x1={start.x}
                   y1={start.y}
                   x2={end.x}
                   y2={end.y}
                   stroke={color}
-                  strokeWidth={4}
+                  strokeOpacity={0.32}
+                  strokeWidth={9}
+                  strokeLinecap="round"
+                  initial={{ pathLength: 0, opacity: 1 }}
+                  animate={{ pathLength: 1, opacity: [1, 1, 0] }}
+                  transition={{ duration: 0.32, ease: 'easeOut' }}
+                />
+                <motion.line
+                  x1={start.x}
+                  y1={start.y}
+                  x2={end.x}
+                  y2={end.y}
+                  stroke={color}
+                  strokeWidth={3.5}
                   strokeLinecap="round"
                   initial={{ pathLength: 0, opacity: 1 }}
                   animate={{ pathLength: 1, opacity: [1, 1, 0] }}
@@ -152,12 +310,23 @@ export function CombatVfxOverlay({
                 : Math.max(start.y, end.y) + 60;
             const d = `M ${start.x} ${start.y} Q ${ctrlX} ${ctrlY} ${end.x} ${end.y}`;
             return (
-              <g key={fx.id} filter="url(#vfx-glow)">
+              <g key={fx.id}>
                 <motion.path
                   d={d}
                   fill="none"
                   stroke="#f43f5e"
-                  strokeWidth={3.8}
+                  strokeOpacity={0.3}
+                  strokeWidth={8.5}
+                  strokeDasharray="8 5"
+                  initial={{ pathLength: 0, opacity: 1 }}
+                  animate={{ pathLength: 1, opacity: [1, 1, 0] }}
+                  transition={{ duration: 0.45, ease: 'easeInOut' }}
+                />
+                <motion.path
+                  d={d}
+                  fill="none"
+                  stroke="#f43f5e"
+                  strokeWidth={3.6}
                   strokeDasharray="8 5"
                   initial={{ pathLength: 0, opacity: 1 }}
                   animate={{ pathLength: 1, opacity: [1, 1, 0] }}
@@ -184,12 +353,23 @@ export function CombatVfxOverlay({
           const blastPoints =
             fx.kind === 'aoe_cross' && fx.aoeTiles
               ? fx.aoeTiles
-                  .map((tile) => getTileCenter(container, targetSide, tile))
+                  .map((tile) => getCachedTileCenter(targetSide, tile))
                   .filter((p): p is Point => p !== null)
               : [end];
 
           return (
-            <g key={fx.id} filter="url(#vfx-glow)">
+            <g key={fx.id}>
+              <motion.path
+                d={d}
+                fill="none"
+                stroke="#f59e0b"
+                strokeOpacity={0.28}
+                strokeWidth={7.5}
+                strokeDasharray="6 4"
+                initial={{ pathLength: 0, opacity: 1 }}
+                animate={{ pathLength: 1, opacity: [1, 0.9, 0] }}
+                transition={{ duration: 0.42, ease: 'easeInOut' }}
+              />
               <motion.path
                 d={d}
                 fill="none"
@@ -222,7 +402,7 @@ export function CombatVfxOverlay({
       {/* Floating Combat Popups */}
       <AnimatePresence>
         {popups.map((popup) => {
-          const pt = getTileCenter(container, popup.side, popup.coord);
+          const pt = getCachedTileCenter(popup.side, popup.coord);
           if (!pt) {
             return null;
           }
@@ -244,4 +424,4 @@ export function CombatVfxOverlay({
       </AnimatePresence>
     </div>
   );
-}
+});

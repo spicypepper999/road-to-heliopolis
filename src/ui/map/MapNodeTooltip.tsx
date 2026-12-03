@@ -1,3 +1,4 @@
+import { memo, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { calculateTravelUpkeep } from '../../engine/economy';
 import {
@@ -32,7 +33,23 @@ interface MapNodeTooltipProps {
   availableEdge?: MapEdge;
 }
 
-export function MapNodeTooltip({
+const TOOLTIP_WIDTH = 280;
+
+function computeClampedTooltipCoords(
+  anchorX: number,
+  anchorY: number,
+): { left: number; top: number } {
+  const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1280;
+  const viewportH = typeof window !== 'undefined' ? window.innerHeight : 800;
+  const placeLeft = anchorX + 24 + TOOLTIP_WIDTH > viewportW - 12;
+  const left = placeLeft
+    ? Math.max(12, anchorX - TOOLTIP_WIDTH - 18)
+    : Math.min(viewportW - TOOLTIP_WIDTH - 12, anchorX + 20);
+  const top = Math.max(14, Math.min(viewportH - 230, anchorY - 40));
+  return { left, top };
+}
+
+export const MapNodeTooltip = memo(function MapNodeTooltip({
   target,
   run,
   isCurrent,
@@ -40,6 +57,46 @@ export function MapNodeTooltip({
   isReachable,
   availableEdge,
 }: MapNodeTooltipProps) {
+  const tooltipRef = useRef<HTMLDivElement | null>(null);
+  const isOpen = target !== null;
+
+  // Update tooltip position smoothly on pointer movement directly via DOM transform
+  // without triggering any React state updates or MapScreen/MapCanvas re-renders.
+  useEffect(() => {
+    if (!isOpen || typeof window === 'undefined') {
+      return;
+    }
+
+    let rafId = 0;
+    let latestX = 0;
+    let latestY = 0;
+
+    const handleMove = (e: MouseEvent) => {
+      latestX = e.clientX;
+      latestY = e.clientY;
+      if (rafId !== 0) {
+        return;
+      }
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        const el = tooltipRef.current;
+        if (!el) {
+          return;
+        }
+        const { left, top } = computeClampedTooltipCoords(latestX, latestY);
+        el.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
+      });
+    };
+
+    window.addEventListener('mousemove', handleMove, { passive: true });
+    return () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+      }
+      window.removeEventListener('mousemove', handleMove);
+    };
+  }, [isOpen]);
+
   if (!target || typeof document === 'undefined') {
     return null;
   }
@@ -71,21 +128,19 @@ export function MapNodeTooltip({
       ? calculateBountyAmbushChance(run.resources.bounty, edge)
       : 0;
 
-  // Clamp tooltip inside viewport
-  const tooltipWidth = 280;
-  const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1280;
-  const viewportH = typeof window !== 'undefined' ? window.innerHeight : 800;
-  const placeLeft = anchorX + 24 + tooltipWidth > viewportW - 12;
-  const left = placeLeft
-    ? Math.max(12, anchorX - tooltipWidth - 18)
-    : Math.min(viewportW - tooltipWidth - 12, anchorX + 20);
-  const top = Math.max(14, Math.min(viewportH - 230, anchorY - 40));
+  const { left, top } = computeClampedTooltipCoords(anchorX, anchorY);
 
   return createPortal(
     <div
+      ref={tooltipRef}
       role="tooltip"
       className="pointer-events-none z-50 w-[280px] rounded-md panel-riveted p-3 text-xs text-stone-100 shadow-2xl"
-      style={{ position: 'fixed', left, top }}
+      style={{
+        position: 'fixed',
+        left: 0,
+        top: 0,
+        transform: `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`,
+      }}
     >
       <div className="flex items-start justify-between gap-2 border-b border-stone-700/80 pb-2">
         <div className="flex items-center gap-2">
@@ -172,4 +227,4 @@ export function MapNodeTooltip({
     </div>,
     document.body,
   );
-}
+});

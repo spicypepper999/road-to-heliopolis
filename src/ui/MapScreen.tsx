@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   getForwardSubpathsToNode,
   getReachableGraph,
@@ -26,7 +26,12 @@ export function MapScreen() {
   const [highlightedLegendType, setHighlightedLegendType] =
     useState<NodeType | null>(null);
 
-  const availableEdges = getAvailableEdges();
+  const availableEdges = useMemo(
+    () => getAvailableEdges(),
+    // Recompute only when sectorMap or current node changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sectorMap, run.current_node_id, run.sector],
+  );
   const availableEdgeByTarget = useMemo(
     () => new Map(availableEdges.map((edge) => [edge.to_node_id, edge])),
     [availableEdges],
@@ -42,16 +47,25 @@ export function MapScreen() {
     [sectorMap, run.current_node_id],
   );
 
+  const hoveredNodeId = hoveredTarget?.node.id ?? null;
   const hoveredSubpath = useMemo(() => {
-    if (!hoveredTarget) {
+    if (!hoveredNodeId) {
       return { nodeIds: new Set<string>(), edgeIds: new Set<string>() };
     }
     return getForwardSubpathsToNode(
       sectorMap,
       run.current_node_id,
-      hoveredTarget.node.id,
+      hoveredNodeId,
     );
-  }, [sectorMap, run.current_node_id, hoveredTarget]);
+  }, [sectorMap, run.current_node_id, hoveredNodeId]);
+
+  const handleCenterConvoy = useCallback(() => {
+    canvasRef.current?.scrollToCurrent();
+  }, []);
+
+  const handleInspectBoss = useCallback(() => {
+    canvasRef.current?.scrollToBoss();
+  }, []);
 
   return (
     <main className="mx-auto flex max-w-[1520px] flex-col gap-3.5 px-3 py-3 sm:px-4 lg:flex-row lg:items-start">
@@ -81,8 +95,8 @@ export function MapScreen() {
         onHoverLegendType={setHighlightedLegendType}
         onHoverEdge={setHoveredEdgeId}
         onTravel={travelToNode}
-        onCenterConvoy={() => canvasRef.current?.scrollToCurrent()}
-        onInspectBoss={() => canvasRef.current?.scrollToBoss()}
+        onCenterConvoy={handleCenterConvoy}
+        onInspectBoss={handleInspectBoss}
       />
 
       <MapNodeTooltip

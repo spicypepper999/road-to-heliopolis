@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react';
 import { MODS, UNIT_BY_ID } from '../data';
 import { formatStatusDecay, STATUS_EFFECT_REGISTRY } from '../engine/combat';
 import type { CardTag, UnitInstance } from '../types';
@@ -220,8 +221,11 @@ interface CardDescriptionProps {
  * Renders card or mod description text with consistent Title Case labels and
  * semantic colors matching StatusBadge across all status effects, mods, and keywords.
  */
-export function CardDescription({ text, className }: CardDescriptionProps) {
-  const parts = text.split(TOKEN_PATTERN);
+export const CardDescription = memo(function CardDescription({
+  text,
+  className,
+}: CardDescriptionProps) {
+  const parts = useMemo(() => text.split(TOKEN_PATTERN), [text]);
 
   return (
     <p className={className ?? 'text-[11px] leading-snug text-stone-300'}>
@@ -258,4 +262,4 @@ export function CardDescription({ text, className }: CardDescriptionProps) {
       })}
     </p>
   );
-}
+});

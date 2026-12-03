@@ -40,33 +40,27 @@ export const UNIT_SPRITE_MANIFEST: Record<string, SpriteAssetEntry> = {
     archetype: 'hauler',
   },
   unit_lg_landship: {
-    spritePath: './assets/sprites/units/unit_lg_landship.png',
-    fallbackSpritePath: './assets/sprites/units/unit_lg_halftrack.png',
+    spritePath: './assets/sprites/units/unit_lg_halftrack.png',
     archetype: 'landship',
   },
   unit_lg_howitzer: {
-    spritePath: './assets/sprites/units/unit_lg_howitzer.png',
-    fallbackSpritePath: './assets/sprites/units/unit_lg_mortar.png',
+    spritePath: './assets/sprites/units/unit_lg_mortar.png',
     archetype: 'howitzer',
   },
   unit_lg_flaktruck: {
-    spritePath: './assets/sprites/units/unit_lg_flaktruck.png',
-    fallbackSpritePath: './assets/sprites/units/unit_lg_halftrack.png',
+    spritePath: './assets/sprites/units/unit_lg_halftrack.png',
     archetype: 'flak',
   },
   unit_lg_engineers: {
-    spritePath: './assets/sprites/units/unit_lg_engineers.png',
-    fallbackSpritePath: './assets/sprites/units/unit_lg_rifles.png',
+    spritePath: './assets/sprites/units/unit_lg_rifles.png',
     archetype: 'infantry',
   },
   unit_lg_command: {
-    spritePath: './assets/sprites/units/unit_lg_command.png',
-    fallbackSpritePath: './assets/sprites/units/unit_lg_halftrack.png',
+    spritePath: './assets/sprites/units/unit_lg_halftrack.png',
     archetype: 'command',
   },
   unit_lg_armored_hauler: {
-    spritePath: './assets/sprites/units/unit_lg_armored_hauler.png',
-    fallbackSpritePath: './assets/sprites/units/unit_lg_hauler.png',
+    spritePath: './assets/sprites/units/unit_lg_hauler.png',
     archetype: 'hauler',
   },
 };
@@ -89,53 +83,43 @@ export const ENEMY_SPRITE_MANIFEST: Record<string, SpriteAssetEntry> = {
     archetype: 'mortar',
   },
   en_rammer: {
-    spritePath: './assets/sprites/enemies/en_rammer.png',
-    fallbackSpritePath: './assets/sprites/enemies/en_guntruck.png',
+    spritePath: './assets/sprites/enemies/en_guntruck.png',
     archetype: 'rammer',
   },
   en_sniper: {
-    spritePath: './assets/sprites/enemies/en_sniper.png',
-    fallbackSpritePath: './assets/sprites/enemies/en_raider_inf.png',
+    spritePath: './assets/sprites/enemies/en_raider_inf.png',
     archetype: 'sniper',
   },
   en_flamer: {
-    spritePath: './assets/sprites/enemies/en_flamer.png',
-    fallbackSpritePath: './assets/sprites/enemies/en_guntruck.png',
+    spritePath: './assets/sprites/enemies/en_guntruck.png',
     archetype: 'flamer',
   },
   en_heavy_art: {
-    spritePath: './assets/sprites/enemies/en_heavy_art.png',
-    fallbackSpritePath: './assets/sprites/enemies/en_raider_mtr.png',
+    spritePath: './assets/sprites/enemies/en_raider_mtr.png',
     archetype: 'howitzer',
   },
   en_turret: {
-    spritePath: './assets/sprites/enemies/en_turret.png',
-    fallbackSpritePath: './assets/sprites/enemies/en_raider_mtr.png',
+    spritePath: './assets/sprites/enemies/en_raider_mtr.png',
     archetype: 'turret',
   },
   en_bounty_rig: {
-    spritePath: './assets/sprites/enemies/en_bounty_rig.png',
-    fallbackSpritePath: './assets/sprites/enemies/en_guntruck.png',
+    spritePath: './assets/sprites/enemies/en_guntruck.png',
     archetype: 'flak',
   },
   en_boss_gate_bastion: {
-    spritePath: './assets/sprites/enemies/en_boss_gate_bastion.png',
-    fallbackSpritePath: './assets/sprites/enemies/en_guntruck.png',
+    spritePath: './assets/sprites/enemies/en_guntruck.png',
     archetype: 'turret',
   },
   en_boss_ash_dreadnought: {
-    spritePath: './assets/sprites/enemies/en_boss_ash_dreadnought.png',
-    fallbackSpritePath: './assets/sprites/enemies/en_guntruck.png',
+    spritePath: './assets/sprites/enemies/en_guntruck.png',
     archetype: 'dreadnought',
   },
   en_boss_heavy_landship: {
-    spritePath: './assets/sprites/enemies/en_boss_heavy_landship.png',
-    fallbackSpritePath: './assets/sprites/enemies/en_guntruck.png',
+    spritePath: './assets/sprites/enemies/en_guntruck.png',
     archetype: 'landship',
   },
   en_boss_cmd_dreadnought: {
-    spritePath: './assets/sprites/enemies/en_boss_cmd_dreadnought.png',
-    fallbackSpritePath: './assets/sprites/enemies/en_guntruck.png',
+    spritePath: './assets/sprites/enemies/en_guntruck.png',
     archetype: 'dreadnought',
   },
 };

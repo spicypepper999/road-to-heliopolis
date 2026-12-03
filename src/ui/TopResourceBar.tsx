@@ -1,6 +1,7 @@
 import { RELIC_BY_ID } from '../data';
 import { useGameStore } from '../store/useGameStore';
 import { AudioControls } from './AudioControls';
+import { GraphicsControls } from './GraphicsControls';
 import type { InspectorTab } from './CaravanDrawer';
 import { FactionBadge } from './FactionBadge';
 import {
@@ -160,6 +161,7 @@ export function TopResourceBar({ onOpenInspector }: TopResourceBarProps) {
             <RelicCompassIcon className="h-3.5 w-3.5" />
             <span>{run.relics.length}</span>
           </button>
+          <GraphicsControls />
           <AudioControls />
           <button
             type="button"

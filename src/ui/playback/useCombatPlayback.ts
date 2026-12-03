@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { soundManager } from '../../audio/soundManager';
 import type { CombatEvent } from '../../engine/combat';
 import type { ActiveVfx, FloatingPopup, PlaybackSpeed } from './types';
@@ -273,14 +273,26 @@ export function useCombatPlayback(): CombatPlaybackController {
     [triggerEventVisuals],
   );
 
-  return {
-    isPlaying,
-    speed,
-    setSpeed,
-    activeVfx,
-    popups,
-    hitUnitIds,
-    enqueueEvents,
-    clear,
-  };
+  return useMemo(
+    () => ({
+      isPlaying,
+      speed,
+      setSpeed,
+      activeVfx,
+      popups,
+      hitUnitIds,
+      enqueueEvents,
+      clear,
+    }),
+    [
+      isPlaying,
+      speed,
+      setSpeed,
+      activeVfx,
+      popups,
+      hitUnitIds,
+      enqueueEvents,
+      clear,
+    ],
+  );
 }
