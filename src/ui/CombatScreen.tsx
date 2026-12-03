@@ -5,9 +5,9 @@ import { CARD_BY_ID, ENCOUNTER_BY_ID, ENEMY_BY_ID, UNIT_BY_ID } from '../data';
 import {
   canPlayCard,
   doesUnitMatchCard,
+  getEnemyIntentDamagePreview,
   getEnemyUnitAt,
   getPlayerUnitAt,
-  getRigidDoctrineFlankDamageBonus,
   getUnitCrossEffects,
   getValidEnemyTargets,
   hasSmokeOnTile,
@@ -676,24 +676,39 @@ export function CombatScreen() {
 
   function renderEnemyIntentBadge(enemy: CombatEnemyState) {
     const intent = enemy.current_intent;
-    if (!intent) {
+    if (!intent || !combat) {
       return null;
     }
-    const flankBonus =
-      combat && intent.isFlanking ? getRigidDoctrineFlankDamageBonus(combat) : 0;
-    const totalDmg = intent.action.damage
-      ? intent.action.damage + flankBonus
-      : 0;
+    const preview = getEnemyIntentDamagePreview(combat, enemy);
+    const totalDmg = preview.effectiveDamage;
+    const isReduced =
+      preview.baseDamage > 0 && preview.effectiveDamage < preview.baseDamage;
+    const isBoosted =
+      preview.baseDamage > 0 && preview.effectiveDamage > preview.baseDamage;
     const isArtillery =
       intent.action.targeting === 'INDIRECT_ANY' ||
       intent.action.targeting === 'INDIRECT_AOE_CROSS';
 
+    const titleNotes: string[] = [intent.action.description];
+    if (preview.isStunned) {
+      titleNotes.push('Stunned: skips turn (0 damage).');
+    } else if (preview.isSmokedOut) {
+      titleNotes.push('Obscured by Smoke: cannot use Direct Fire (0 damage).');
+    } else if (preview.isSuppressed && preview.baseDamage > 0) {
+      titleNotes.push(
+        `Suppressed: outgoing damage reduced to ${preview.effectiveDamage} (50% floor).`,
+      );
+    }
+
     return (
       <div
-        title={intent.action.description}
+        data-testid={`enemy-intent-${enemy.instance_id}`}
+        title={titleNotes.join(' ')}
         className="inline-flex items-center gap-1 rounded-full border border-rose-500/80 bg-stone-950/92 px-2 py-0.5 font-mono text-[11px] font-black text-rose-100 shadow-[0_2px_8px_rgba(0,0,0,0.85)]"
       >
-        {intent.lane_weapons && intent.lane_weapons.length > 0 ? (
+        {preview.isStunned ? (
+          <span className="text-[10px] font-bold text-stone-400">STUNNED</span>
+        ) : intent.lane_weapons && intent.lane_weapons.length > 0 ? (
           <>
             <IntentAttackIcon className="h-3.5 w-3.5" />
             <span>×{intent.lane_weapons.length}</span>
@@ -704,11 +719,21 @@ export function CombatScreen() {
               <IntentFlankIcon className="h-3.5 w-3.5" />
             ) : isArtillery ? (
               <IntentArtilleryIcon className="h-3.5 w-3.5" />
-            ) : totalDmg > 0 ? (
+            ) : preview.baseDamage > 0 ? (
               <IntentAttackIcon className="h-3.5 w-3.5" />
             ) : null}
-            {totalDmg > 0 && (
-              <span className={flankBonus > 0 ? 'text-amber-300' : 'text-rose-100'}>
+            {preview.baseDamage > 0 && (
+              <span
+                className={
+                  preview.isSmokedOut
+                    ? 'text-stone-400'
+                    : isReduced
+                      ? 'text-sky-300'
+                      : isBoosted
+                        ? 'text-amber-300'
+                        : 'text-rose-100'
+                }
+              >
                 {totalDmg}
               </span>
             )}

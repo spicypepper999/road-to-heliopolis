@@ -6,6 +6,7 @@ import {
   canPlayCard,
   createSeededRng,
   endPlayerTurn,
+  getEnemyIntentDamagePreview,
   getStatusStacks,
   initCombat,
   playCard,
@@ -444,6 +445,45 @@ describe('Turn Loop, CP/Resources, Dead Weight, Escape Track, Status Decay & Lea
       afterEnemyTurn.player_units.find((u) => u.unit_id === 'unit_lg_rifles')
         ?.current_hull,
     ).toBe(14);
+
+    // Enemy intent damage preview reflects SMOKE (0), SUPPRESSED (50% floor), and STUNNED (0)
+    expect(
+      getEnemyIntentDamagePreview(onlySmokedEnemy, onlySmokedEnemy.enemy_units[0]!)
+        .effectiveDamage,
+    ).toBe(0);
+
+    const suppressedEnemyState = {
+      ...onlySmokedEnemy,
+      tile_statuses: [],
+      enemy_units: [
+        {
+          ...onlySmokedEnemy.enemy_units[0]!,
+          status_effects: [{ id: 'SUPPRESSED' as const, stacks: 1 }],
+        },
+      ],
+    };
+    const supPreview = getEnemyIntentDamagePreview(
+      suppressedEnemyState,
+      suppressedEnemyState.enemy_units[0]!,
+    );
+    expect(supPreview.isSuppressed).toBe(true);
+    expect(supPreview.effectiveDamage).toBe(3);
+
+    const stunnedEnemyState = {
+      ...suppressedEnemyState,
+      enemy_units: [
+        {
+          ...suppressedEnemyState.enemy_units[0]!,
+          status_effects: [{ id: 'STUNNED' as const, stacks: 1 }],
+        },
+      ],
+    };
+    expect(
+      getEnemyIntentDamagePreview(
+        stunnedEnemyState,
+        stunnedEnemyState.enemy_units[0]!,
+      ).effectiveDamage,
+    ).toBe(0);
   });
 
   it('Barricade (card_lg_barricade) grants +5 Shield and deals 3 retaliation damage to same/adjacent-lane attackers', () => {

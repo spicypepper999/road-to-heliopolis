@@ -302,6 +302,69 @@ function getEnemyAllyDamageBuff(state: CombatState): number {
   }, 0);
 }
 
+export interface EnemyIntentDamagePreview {
+  baseDamage: number;
+  effectiveDamage: number;
+  isSuppressed: boolean;
+  isStunned: boolean;
+  isSmokedOut: boolean;
+  flankBonus: number;
+  allyDamageBuff: number;
+}
+
+/**
+ * Computes the live outgoing damage preview for an enemy's current intent,
+ * applying status reductions (SUPPRESSED x0.5 floor, STUNNED -> 0, SMOKE -> 0
+ * for DIRECT fire) and bonuses (Rigid Doctrine flank bonus, Command Dreadnought aura).
+ */
+export function getEnemyIntentDamagePreview(
+  state: CombatState,
+  enemy: CombatEnemyState,
+): EnemyIntentDamagePreview {
+  const intent = enemy.current_intent;
+  const rawBase = intent?.action.damage ?? 0;
+  const flankBonus =
+    intent?.isFlanking && rawBase > 0
+      ? getRigidDoctrineFlankDamageBonus(state)
+      : 0;
+  const allyDamageBuff = rawBase > 0 ? getEnemyAllyDamageBuff(state) : 0;
+  const isStunned = hasStatus(enemy, 'STUNNED');
+  const isSuppressed = hasStatus(enemy, 'SUPPRESSED');
+  const isDirect =
+    intent?.action.targeting === 'DIRECT_SAME_LANE' ||
+    intent?.action.targeting === 'DIRECT_ADJACENT_LANE';
+  const isSmokedOut =
+    isDirect &&
+    hasSmokeOnTile(state, 'ENEMY', enemy.position.lane, enemy.position.row);
+
+  if (rawBase <= 0 || isStunned || isSmokedOut) {
+    return {
+      baseDamage: rawBase,
+      effectiveDamage: 0,
+      isSuppressed,
+      isStunned,
+      isSmokedOut,
+      flankBonus,
+      allyDamageBuff,
+    };
+  }
+
+  let effective = rawBase + flankBonus + allyDamageBuff;
+  if (isSuppressed) {
+    effective = Math.floor(effective * 0.5);
+  }
+
+  return {
+    baseDamage: rawBase,
+    effectiveDamage: effective,
+    isSuppressed,
+    isStunned,
+    isSmokedOut,
+    flankBonus,
+    allyDamageBuff,
+  };
+}
+
 function resolveEnemySingleAction(
   initialState: CombatState,
   enemy: CombatEnemyState,
