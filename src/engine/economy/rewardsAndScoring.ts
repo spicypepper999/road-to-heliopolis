@@ -11,6 +11,7 @@ import { TERRAIN_CONFIGS } from '../map/types';
 
 export const CARD_DRAFT_SKIP_SCRAP = 10;
 export const INFANTRY_POST_COMBAT_HEAL_RATIO = 0.2;
+export const COMBAT_REWARD_RESOURCE_MULTIPLIER = 2;
 
 /**
  * Applies post-encounter unit passives to surviving roster units:
@@ -223,6 +224,12 @@ export function calculateCombatRewards(
   ) {
     ammo += 1;
   }
+
+  // Apply global reward resource multiplier (2x)
+  scrap *= COMBAT_REWARD_RESOURCE_MULTIPLIER;
+  fuel *= COMBAT_REWARD_RESOURCE_MULTIPLIER;
+  supplies *= COMBAT_REWARD_RESOURCE_MULTIPLIER;
+  ammo *= COMBAT_REWARD_RESOURCE_MULTIPLIER;
 
   // Card Draft
   const cardDraftIds = encounter.rewards.card_draft

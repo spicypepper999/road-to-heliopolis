@@ -52,12 +52,12 @@ describe('Travel Upkeep & Zero-Resource Deficit Penalties', () => {
       terrain: 'SALT_FLATS',
     };
 
-    // Normal travel: 10 -> 6 fuel, 10 -> 8 supplies, 0 damage
+    // Normal travel: 20 -> 16 fuel, 20 -> 18 supplies, 0 damage
     const normal = travelAlongEdge(run, edge);
     expect(normal.fuel_deficit_triggered).toBe(false);
     expect(normal.supply_deficit_triggered).toBe(false);
-    expect(normal.runState.resources.fuel).toBe(6);
-    expect(normal.runState.resources.supplies).toBe(8);
+    expect(normal.runState.resources.fuel).toBe(16);
+    expect(normal.runState.resources.supplies).toBe(18);
     expect(normal.damaged_unit_ids).toHaveLength(0);
 
     // Zero Fuel & Zero Supplies travel:
@@ -106,7 +106,7 @@ describe('Settlement Trade & Loot State Machine', () => {
     // Buy 2 Fuel (24 Scrap: 60 -> 36)
     run = buySettlementSupply(run, settlement, 'fuel', 2);
     expect(run.resources.scrap).toBe(36);
-    expect(run.resources.fuel).toBe(12);
+    expect(run.resources.fuel).toBe(22);
 
     // Repair Half-Track 2 steps (+4 Hull for 10 Scrap: 36 -> 26)
     const halftrack = run.roster.find((u) => u.unit_id === 'unit_lg_halftrack')!;
@@ -140,9 +140,9 @@ describe('Settlement Trade & Loot State Machine', () => {
     expect(ambush.encounter_id).toBe('enc_el_militia');
     expect(ambush.runState.resources.bounty).toBe(1);
     expect(ambush.runState.resources.scrap).toBe(120);
-    expect(ambush.runState.resources.fuel).toBe(15);
-    expect(ambush.runState.resources.supplies).toBe(15);
-    expect(ambush.runState.resources.ammo).toBe(12);
+    expect(ambush.runState.resources.fuel).toBe(25);
+    expect(ambush.runState.resources.supplies).toBe(25);
+    expect(ambush.runState.resources.ammo).toBe(20);
 
     // Roll 0.75 (>= 0.60) -> No immediate fight, bounty += 2
     const getaway = raidSettlement(run, settlement, { next: () => 0.75 });
@@ -159,8 +159,8 @@ describe('Events, Bivouac, Combat Salvage & Final Score', () => {
 
     // Option A: Spend 1 Supply -> +4 Fuel, +20 Scrap
     const siphon = resolveEventChoice(run, tanker, 'siphon', createSeededRng(1));
-    expect(siphon.runState.resources.supplies).toBe(9);
-    expect(siphon.runState.resources.fuel).toBe(14);
+    expect(siphon.runState.resources.supplies).toBe(19);
+    expect(siphon.runState.resources.fuel).toBe(24);
     expect(siphon.runState.resources.scrap).toBe(80);
 
     // Option B (Strip Plating): Roll 0.8 -> 40% branch triggers enc_s1_scouts + grants mod_reactive_plate
@@ -180,7 +180,7 @@ describe('Events, Bivouac, Combat Salvage & Final Score', () => {
       createSeededRng(2),
     );
     expect(clearPath.grant_card_draft).toBe('STANDARD');
-    expect(clearPath.runState.resources.ammo).toBe(7);
+    expect(clearPath.runState.resources.ammo).toBe(15);
     expect(clearPath.runState.resources.scrap).toBe(95);
     const draftIds = rollEventCardDraft(
       'faction_league',
@@ -257,8 +257,9 @@ describe('Events, Bivouac, Combat Salvage & Final Score', () => {
       createSeededRng(10),
       { incomingTerrain: 'RAIDER_PASS' },
     );
-    expect(elimRewards.fuel).toBe(1);
-    expect(elimRewards.supplies).toBe(1);
+    // Rewards are doubled: 1 non-incendiary vehicle -> 2 fuel, 1 infantry -> 2 supplies
+    expect(elimRewards.fuel).toBe(2);
+    expect(elimRewards.supplies).toBe(2);
     expect(elimRewards.card_draft_ids).toHaveLength(3);
 
     // Skipping card draft grants +10 Scrap

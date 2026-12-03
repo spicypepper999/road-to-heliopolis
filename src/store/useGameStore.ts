@@ -115,9 +115,9 @@ export function createInitialLeagueRunState(): RunState {
     max_cp: 3,
     resources: {
       scrap: 60,
-      fuel: 10,
-      supplies: 10,
-      ammo: 8,
+      fuel: 20,
+      supplies: 20,
+      ammo: 16,
       cargo: 4,
       max_cargo: 4,
       bounty: 0,

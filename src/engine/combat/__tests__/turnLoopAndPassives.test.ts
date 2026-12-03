@@ -213,7 +213,7 @@ describe('Turn Loop, CP/Resources, Dead Weight, Escape Track, Status Decay & Lea
     // Full Steam Ahead (+2 escape, costs 2 CP, 2 Fuel)
     state = playCard(state, 'push_1', { sourceUnitId: hauler.instance_id });
     expect(state.escape_progress).toBe(2);
-    expect(state.resources.fuel).toBe(8);
+    expect(state.resources.fuel).toBe(18);
     expect(state.phase).toBe('PLAYER_TURN');
 
     // Verify Zero Fuel Lock blocks Emergency Throttle when fuel == 0

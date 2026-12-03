@@ -4,7 +4,7 @@
 * **Faction ID:** `faction_league`
 * **Theme:** Industrialized, heavily mechanized desert federation. Relies on overwhelming linear firepower, heavy armor, and rigid logistics.
 * **Thematic Cargo:** **Bullion Crates** (Stamped gold bars bound for Heliopolis banking syndicates).
-* **Starting Resources:** `Scrap: 60`, `Fuel: 10`, `Supplies: 10`, `Ammo: 8`, `Cargo: 4 / 4`.
+* **Starting Resources:** `Scrap: 60`, `Fuel: 20`, `Supplies: 20`, `Ammo: 16`, `Cargo: 4 / 4`.
 * **Max CP:** `3`
 
 ### 1.1 Faction Passives
