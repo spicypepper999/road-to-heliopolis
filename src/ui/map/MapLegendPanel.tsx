@@ -44,7 +44,6 @@ interface MapLegendPanelProps {
   onTravel: (edge: MapEdge) => void;
   onCenterConvoy: () => void;
   onInspectBoss: () => void;
-  onRerollSeed?: () => void;
 }
 
 export function MapLegendPanel({
@@ -59,7 +58,6 @@ export function MapLegendPanel({
   onTravel,
   onCenterConvoy,
   onInspectBoss,
-  onRerollSeed,
 }: MapLegendPanelProps) {
   const sectorMeta = SECTOR_INTEL_META[sectorMap.sector];
   const currentNode = sectorMap.nodes.find((n) => n.id === run.current_node_id);
@@ -68,10 +66,6 @@ export function MapLegendPanel({
     100,
     Math.round((currentRow / sectorMap.boss_row) * 100),
   );
-  const canReroll =
-    run.current_node_id === `s${sectorMap.sector}_start` &&
-    sectorMap.sector === 1 &&
-    Boolean(onRerollSeed);
 
   return (
     <aside
@@ -138,19 +132,6 @@ export function MapLegendPanel({
           >
             View Blockade
           </button>
-          {canReroll && onRerollSeed && (
-            <button
-              type="button"
-              data-testid="reroll-map-seed-btn"
-              onClick={() => {
-                soundManager.play('ui_click');
-                onRerollSeed();
-              }}
-              className="w-full rounded border border-stone-700 bg-stone-950/80 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-stone-300 transition hover:border-amber-500 hover:text-amber-200 cursor-pointer"
-            >
-              Generate New Chart Seed
-            </button>
-          )}
         </div>
       </section>
 

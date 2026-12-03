@@ -17,7 +17,6 @@ export function MapScreen() {
   const visitedEdgeIds = useGameStore((s) => s.visitedEdgeIds);
   const getAvailableEdges = useGameStore((s) => s.getAvailableEdges);
   const travelToNode = useGameStore((s) => s.travelToNode);
-  const resetRun = useGameStore((s) => s.resetRun);
 
   const canvasRef = useRef<MapCanvasHandle | null>(null);
   const [hoveredTarget, setHoveredTarget] = useState<HoveredMapTarget | null>(
@@ -54,12 +53,6 @@ export function MapScreen() {
     );
   }, [sectorMap, run.current_node_id, hoveredTarget]);
 
-  const handleRerollSeed = () => {
-    setHoveredTarget(null);
-    setHoveredEdgeId(null);
-    resetRun();
-  };
-
   return (
     <main className="mx-auto flex max-w-[1520px] flex-col gap-3.5 px-3 py-3 sm:px-4 lg:flex-row lg:items-start">
       <MapCanvas
@@ -90,7 +83,6 @@ export function MapScreen() {
         onTravel={travelToNode}
         onCenterConvoy={() => canvasRef.current?.scrollToCurrent()}
         onInspectBoss={() => canvasRef.current?.scrollToBoss()}
-        onRerollSeed={handleRerollSeed}
       />
 
       <MapNodeTooltip
