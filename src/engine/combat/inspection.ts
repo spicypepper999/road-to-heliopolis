@@ -236,9 +236,23 @@ export function getUnitCrossEffects(
       }
     }
 
-    // Outgoing: BARRICADE retaliates against same/adjacent-lane enemies firing upon this unit
+    // Outgoing: BARRICADE retaliates against same/adjacent-lane enemies firing upon any unit in this lane
     const barricadeStacks = getStatusStacks(unit, 'BARRICADE');
     if (barricadeStacks > 0) {
+      for (const ally of aliveAllies) {
+        if (
+          ally.instance_id !== unit.instance_id &&
+          ally.position.lane === unit.position.lane
+        ) {
+          links.push({
+            targetSide: 'PLAYER',
+            targetInstanceId: ally.instance_id,
+            targetCoord: ally.position,
+            label: `Barricade Cover (${barricadeStacks} dmg)`,
+            direction: 'OUTGOING',
+          });
+        }
+      }
       for (const enemy of getAliveEnemyUnits(state)) {
         if (Math.abs(enemy.position.lane - unit.position.lane) <= 1) {
           links.push({

@@ -441,6 +441,7 @@ function resolveEnemySingleAction(
   // 3. Determine targets and apply damage/status
   const suppressed = hasStatus(enemy, 'SUPPRESSED');
   const allyBuff = getEnemyAllyDamageBuff(state);
+  const retaliatedBarricadeIds = new Set<string>();
 
   const hitTile = (
     tile: RelativeTileCoordinate,
@@ -469,35 +470,53 @@ function resolveEnemySingleAction(
     });
     state = dmgResult.state;
 
-    // BARRICADE retaliation: deals stack damage to same- or adjacent-lane enemies firing upon this unit
-    const barricadeDmg = getStatusStacks(defender, 'BARRICADE');
-    if (
-      barricadeDmg > 0 &&
-      Math.abs(activeLane - defender.position.lane) <= 1
-    ) {
-      state = {
-        ...state,
-        last_events: [
-          ...state.last_events,
-          {
-            type: 'ATTACK_FIRED',
-            attackerSide: 'PLAYER',
-            attackerInstanceId: defender.instance_id,
-            from: { lane: defender.position.lane, row: defender.position.row },
-            to: { lane: activeLane, row: enemy.position.row },
-            targeting: 'DIRECT_ADJACENT_LANE',
-            isFlanking: false,
-          },
-        ],
-        log: [
-          ...state.log,
-          `${defender.unit_id} Barricade retaliated against ${enemy.enemy_id} for ${barricadeDmg} dmg!`,
-        ],
-      };
-      const retalRes = applyDamageToEnemyUnit(state, enemy.instance_id, {
-        baseDamage: barricadeDmg,
-      });
-      state = retalRes.state;
+    // BARRICADE retaliation: applies to the entire lane — any barricaded unit in the attacked lane
+    // (including the defender itself or an ally in front/behind it) retaliates against same- or adjacent-lane attackers.
+    if (Math.abs(activeLane - tile.lane) <= 1) {
+      const laneBarricaders = [
+        defender,
+        ...getAlivePlayerUnits(state).filter(
+          (u) =>
+            u.instance_id !== defender.instance_id &&
+            u.position.lane === tile.lane,
+        ),
+      ];
+      for (const barricader of laneBarricaders) {
+        if (retaliatedBarricadeIds.has(barricader.instance_id)) {
+          continue;
+        }
+        const barricadeDmg = getStatusStacks(barricader, 'BARRICADE');
+        if (barricadeDmg <= 0) {
+          continue;
+        }
+        retaliatedBarricadeIds.add(barricader.instance_id);
+        state = {
+          ...state,
+          last_events: [
+            ...state.last_events,
+            {
+              type: 'ATTACK_FIRED',
+              attackerSide: 'PLAYER',
+              attackerInstanceId: barricader.instance_id,
+              from: {
+                lane: barricader.position.lane,
+                row: barricader.position.row,
+              },
+              to: { lane: activeLane, row: enemy.position.row },
+              targeting: 'DIRECT_ADJACENT_LANE',
+              isFlanking: false,
+            },
+          ],
+          log: [
+            ...state.log,
+            `${barricader.unit_id} Barricade retaliated against ${enemy.enemy_id} for ${barricadeDmg} dmg!`,
+          ],
+        };
+        const retalRes = applyDamageToEnemyUnit(state, enemy.instance_id, {
+          baseDamage: barricadeDmg,
+        });
+        state = retalRes.state;
+      }
     }
 
     if (action.status_id && (action.status_stacks ?? 1) > 0) {

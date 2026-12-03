@@ -76,7 +76,7 @@
     "resource_cost": {},
     "targeting": "SELF",
     "keywords": [],
-    "description": "Gain 5 SHIELD and BARRICADE (3): deals 3 damage to same/adjacent lane enemies that fire upon this unit this turn.",
+    "description": "Gain 5 SHIELD and BARRICADE (3): deals 3 damage to same/adjacent lane enemies that fire upon any unit in this lane this turn.",
     "effects": [
       { "type": "SHIELD", "value": 5 },
       { "type": "APPLY_STATUS", "status_id": "BARRICADE", "value": 3 }

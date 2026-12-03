@@ -74,7 +74,7 @@ export const STATUS_EFFECT_REGISTRY: Record<
     stacking: 'ADDITIVE',
     decay: 'OWNER_TURN_START_CLEAR',
     description:
-      'When an enemy in the same or adjacent lane fires upon this unit, deal stack count retaliation damage back to that attacker.',
+      'When an enemy in the same or adjacent lane fires upon any unit in this lane, deal stack count retaliation damage back to that attacker.',
   },
   OVERHEAT: {
     id: 'OVERHEAT',

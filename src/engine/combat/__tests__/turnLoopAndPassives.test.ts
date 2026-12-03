@@ -533,5 +533,32 @@ describe('Turn Loop, CP/Resources, Dead Weight, Escape Track, Status Decay & Lea
         'BARRICADE',
       ),
     ).toBe(0);
+
+    // Lane-wide retaliation: when an enemy in lane 1 fires INDIRECT at Mortar (0,1) behind barricaded Rifles (0,0),
+    // barricaded Rifles still retaliates for 3 dmg!
+    const laneCoverState = {
+      ...state,
+      enemy_units: [
+        {
+          ...tech,
+          position: { side: 'ENEMY' as const, lane: 1 as const, row: ROW_FRONT },
+          current_intent: {
+            action: {
+              id: 'lob_rear',
+              targeting: 'INDIRECT_ANY' as const,
+              damage: 4,
+              telegraphed: true,
+              description: 'Lob 4 damage at rear unit.',
+            },
+            locked_target: { lane: 0 as const, row: ROW_REAR },
+          },
+        },
+      ],
+    };
+    const afterRearAttack = endPlayerTurn(laneCoverState, createSeededRng(24));
+    expect(
+      afterRearAttack.enemy_units.find((e) => e.instance_id === tech.instance_id)
+        ?.current_hull,
+    ).toBe(9);
   });
 });
