@@ -188,9 +188,16 @@ export interface GameStoreState {
   chooseBivouacAction: (action: BivouacAction) => void;
 }
 
-const DEFAULT_SEED = 2026;
+export function generateRandomRunSeed(): number {
+  if (typeof globalThis.crypto?.getRandomValues === 'function') {
+    const buf = new Uint32Array(1);
+    globalThis.crypto.getRandomValues(buf);
+    return ((buf[0] ?? 1) % 900_000_000) + 100_000_000;
+  }
+  return Math.floor(Math.random() * 900_000_000) + 100_000_000;
+}
 
-function createInitialStoreSlice(seed = DEFAULT_SEED) {
+function createInitialStoreSlice(seed = generateRandomRunSeed()) {
   const run = createInitialLeagueRunState();
   const sectorMap = generateSectorMap(1, seed);
   return {
@@ -319,10 +326,10 @@ function syncCombatOutcomeToRun(
 }
 
 export const useGameStore = create<GameStoreState>((set, get) => ({
-  ...createInitialStoreSlice(DEFAULT_SEED),
+  ...createInitialStoreSlice(),
 
-  resetRun: (seed = DEFAULT_SEED) => {
-    set(createInitialStoreSlice(seed));
+  resetRun: (seed?: number) => {
+    set(createInitialStoreSlice(seed ?? generateRandomRunSeed()));
   },
 
   getAvailableEdges: () => {

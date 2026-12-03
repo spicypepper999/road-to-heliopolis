@@ -55,10 +55,9 @@ export function MapScreen() {
   }, [sectorMap, run.current_node_id, hoveredTarget]);
 
   const handleRerollSeed = () => {
-    const nextSeed = ((sectorMap.seed * 1103515245 + 12345) >>> 0) % 90000 + 1000;
     setHoveredTarget(null);
     setHoveredEdgeId(null);
-    resetRun(nextSeed);
+    resetRun();
   };
 
   return (
