@@ -171,6 +171,7 @@ export interface GameStoreState {
   selectCard: (cardInstanceId: string | null) => void;
   playSelectedCard: (options?: PlayCardOptions) => void;
   endCombatTurn: () => void;
+  finalizeCombatOutcome: () => void;
   claimCombatRewards: (selectedCardId: string | 'SKIP') => void;
 
   buySupply: (resource: 'fuel' | 'supplies' | 'ammo', qty?: number) => void;
@@ -501,6 +502,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     if (!state.combat || state.combat.phase !== 'DEPLOYMENT') {
       return;
     }
+    const wasAmbush = Boolean(state.combat.pending_enemy_ambush);
     const nextRngStep = state.rngStep + 1;
     const nextCombat = confirmDeployment(
       state.combat,
@@ -514,11 +516,26 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       return deployed ? { ...unit, position: { ...deployed.position } } : unit;
     });
 
+    const isTerminal =
+      nextCombat.phase === 'VICTORY_ELIMINATION' ||
+      nextCombat.phase === 'VICTORY_ESCAPED' ||
+      nextCombat.phase === 'DEFEAT';
+
     set({
       combat: nextCombat,
+      combatEventBatchId:
+        nextCombat.last_events.length > 0
+          ? state.combatEventBatchId + 1
+          : state.combatEventBatchId,
       run: { ...state.run, roster: updatedRoster },
       rngStep: nextRngStep,
-      statusBanner: 'Formation confirmed — Turn 1 started.',
+      statusBanner: isTerminal
+        ? nextCombat.phase === 'DEFEAT'
+          ? 'Ambush overwhelmed the caravan...'
+          : 'Hostiles eliminated!'
+        : wasAmbush
+          ? 'Raider ambush struck first — Turn 1 started.'
+          : 'Formation confirmed — Turn 1 started.',
     });
   },
 
@@ -556,23 +573,17 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       nextCombat.phase === 'VICTORY_ESCAPED' ||
       nextCombat.phase === 'DEFEAT'
     ) {
-      const synced = syncCombatOutcomeToRun(
-        state.run,
-        nextCombat,
-        state.stats,
-        state.lastEdge,
-        state.pendingDoubleScrapAndFuel,
-        state.seed + nextRngStep * 41,
-      );
       set({
         combat: nextCombat,
+        combatEventBatchId: state.combatEventBatchId + 1,
         selectedCardInstanceId: null,
         rngStep: nextRngStep,
-        run: synced.run,
-        stats: synced.stats,
-        pendingRewards: synced.pendingRewards,
-        pendingDoubleScrapAndFuel: false,
-        statusBanner: synced.statusBanner,
+        statusBanner:
+          nextCombat.phase === 'DEFEAT'
+            ? 'Caravan destroyed...'
+            : nextCombat.phase === 'VICTORY_ESCAPED'
+              ? 'Convoy escaped!'
+              : 'All hostiles eliminated!',
       });
       return;
     }
@@ -600,23 +611,17 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       nextCombat.phase === 'VICTORY_ESCAPED' ||
       nextCombat.phase === 'DEFEAT'
     ) {
-      const synced = syncCombatOutcomeToRun(
-        state.run,
-        nextCombat,
-        state.stats,
-        state.lastEdge,
-        state.pendingDoubleScrapAndFuel,
-        state.seed + nextRngStep * 41,
-      );
       set({
         combat: nextCombat,
+        combatEventBatchId: state.combatEventBatchId + 1,
         selectedCardInstanceId: null,
         rngStep: nextRngStep,
-        run: synced.run,
-        stats: synced.stats,
-        pendingRewards: synced.pendingRewards,
-        pendingDoubleScrapAndFuel: false,
-        statusBanner: synced.statusBanner,
+        statusBanner:
+          nextCombat.phase === 'DEFEAT'
+            ? 'Caravan destroyed...'
+            : nextCombat.phase === 'VICTORY_ESCAPED'
+              ? 'Convoy escaped!'
+              : 'All hostiles eliminated!',
       });
       return;
     }
@@ -627,6 +632,36 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       selectedCardInstanceId: null,
       rngStep: nextRngStep,
       statusBanner: `Turn ${nextCombat.turn} started.`,
+    });
+  },
+
+  finalizeCombatOutcome: () => {
+    const state = get();
+    if (!state.combat || state.run.phase !== 'COMBAT_STATE') {
+      return;
+    }
+    if (
+      state.combat.phase !== 'VICTORY_ELIMINATION' &&
+      state.combat.phase !== 'VICTORY_ESCAPED' &&
+      state.combat.phase !== 'DEFEAT'
+    ) {
+      return;
+    }
+    const synced = syncCombatOutcomeToRun(
+      state.run,
+      state.combat,
+      state.stats,
+      state.lastEdge,
+      state.pendingDoubleScrapAndFuel,
+      state.seed + state.rngStep * 41,
+    );
+    set({
+      selectedCardInstanceId: null,
+      run: synced.run,
+      stats: synced.stats,
+      pendingRewards: synced.pendingRewards,
+      pendingDoubleScrapAndFuel: false,
+      statusBanner: synced.statusBanner,
     });
   },
 
@@ -889,7 +924,10 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
           ambushRunState,
           res.triggered_encounter_id,
           createSeededRng(state.seed + nextRngStep * 89),
-          { startInDeployment: true },
+          {
+            startInDeployment: true,
+            enemyActsFirst: res.enemy_acts_first,
+          },
         );
         set({
           run: ambushRunState,

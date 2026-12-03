@@ -152,6 +152,7 @@ export function CombatScreen() {
   const selectCard = useGameStore((s) => s.selectCard);
   const playSelectedCard = useGameStore((s) => s.playSelectedCard);
   const endCombatTurn = useGameStore((s) => s.endCombatTurn);
+  const finalizeCombatOutcome = useGameStore((s) => s.finalizeCombatOutcome);
   const repositionUnitInDeployment = useGameStore(
     (s) => s.repositionUnitInDeployment,
   );
@@ -199,6 +200,29 @@ export function CombatScreen() {
     }
   }, [combat, combatEventBatchId, playback]);
 
+  const isCombatEnded =
+    combat !== null &&
+    (combat.phase === 'VICTORY_ELIMINATION' ||
+      combat.phase === 'VICTORY_ESCAPED' ||
+      combat.phase === 'DEFEAT');
+
+  // Hold the battlefield briefly after final-turn VFX complete so players can see unit Health/statuses and self-destructs
+  useEffect(() => {
+    if (!isCombatEnded || playback.isPlaying) {
+      return;
+    }
+    const delayMs =
+      playback.speed === 'INSTANT'
+        ? 600
+        : playback.speed === '2x'
+          ? 900
+          : 1400;
+    const timer = window.setTimeout(() => {
+      finalizeCombatOutcome();
+    }, delayMs);
+    return () => window.clearTimeout(timer);
+  }, [isCombatEnded, playback.isPlaying, playback.speed, finalizeCombatOutcome]);
+
   // Switch combat/boss music cleanly when encounter opens
   useEffect(() => {
     if (!combat) {
@@ -215,7 +239,7 @@ export function CombatScreen() {
   }
 
   const isDeployment = combat.phase === 'DEPLOYMENT';
-  const inputLocked = playback.isPlaying;
+  const inputLocked = playback.isPlaying || isCombatEnded;
   const encounter = ENCOUNTER_BY_ID.get(combat.encounter_id);
   const bgPath = getBiomeBackgroundPath(sector);
 
@@ -872,16 +896,61 @@ export function CombatScreen() {
         </div>
       </div>
 
-      {/* Floating Contextual Deployment / Targeting Pill (Zero vertical layout shift!) */}
-      {(isDeployment || selectedCardDef) && (
+      {/* Floating Contextual Deployment / Outcome / Targeting Pill (Zero vertical layout shift!) */}
+      {(isCombatEnded || isDeployment || selectedCardDef) && (
         <div className="pointer-events-none absolute inset-x-0 top-1.5 z-30 flex justify-center px-4">
           <div className="pointer-events-auto max-w-[90vw] sm:max-w-[56vw]">
-          {isDeployment ? (
+          {isCombatEnded ? (
+            <div
+              data-testid="combat-outcome-banner"
+              className={`flex flex-wrap items-center justify-between gap-3 rounded-md border px-3.5 py-1.5 text-xs backdrop-blur-sm shadow-lg ${
+                combat.phase === 'DEFEAT'
+                  ? 'border-rose-400/80 bg-stone-950/90 text-rose-100'
+                  : 'border-amber-400/85 bg-stone-950/90 text-amber-100'
+              }`}
+            >
+              <span>
+                <strong
+                  className={
+                    combat.phase === 'DEFEAT'
+                      ? 'text-rose-300'
+                      : 'text-amber-300'
+                  }
+                >
+                  {combat.phase === 'DEFEAT'
+                    ? 'Caravan Lost'
+                    : combat.phase === 'VICTORY_ESCAPED'
+                      ? 'Convoy Escaped!'
+                      : 'Hostiles Eliminated!'}
+                </strong>{' '}
+                {playback.isPlaying
+                  ? 'Resolving final turn actions...'
+                  : 'Inspect unit status or continue.'}
+              </span>
+              <button
+                type="button"
+                data-testid="combat-outcome-continue-btn"
+                onClick={() => finalizeCombatOutcome()}
+                className="rounded border border-amber-400 bg-amber-500 px-2.5 py-0.5 text-[11px] font-black text-stone-950 hover:bg-amber-400 cursor-pointer"
+              >
+                {combat.phase === 'DEFEAT'
+                  ? 'View Summary'
+                  : combat.phase === 'VICTORY_ESCAPED'
+                    ? 'Return to Map'
+                    : 'Continue to Rewards'}
+              </button>
+            </div>
+          ) : isDeployment ? (
             <div
               data-testid="deployment-banner"
               className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-400/75 bg-stone-950/85 px-3 py-1.5 text-xs text-emerald-200 backdrop-blur-sm shadow-lg"
             >
               <span>
+                {combat.pending_enemy_ambush && (
+                  <strong className="mr-1.5 text-rose-300">
+                    AMBUSH (Enemies act first):
+                  </strong>
+                )}
                 <strong>Formation Deployment:</strong>{' '}
                 {selectedDeployUnitId
                   ? `Click any Player tile to place or swap ${

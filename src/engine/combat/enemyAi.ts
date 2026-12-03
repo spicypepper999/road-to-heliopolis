@@ -398,9 +398,48 @@ function resolveEnemySingleAction(
     };
   }
 
-  // 2. Optional move to empty lane before attack
+  // 2. Optional move to empty lane before attack (or Bounty Hunter lane intercept)
   let activeLane: LaneIndex = firingLane;
-  if (action.moves_before_attack) {
+  if (enemy.enemy_id === 'en_bounty_rig') {
+    const supplyUnit = getAlivePlayerUnits(state).find((u) =>
+      UNIT_BY_ID.get(u.unit_id)?.tags.includes('SUPPLY'),
+    );
+    if (
+      supplyUnit &&
+      supplyUnit.position.lane !== enemy.position.lane &&
+      getEnemyUnitAt(state, supplyUnit.position.lane, enemy.position.row) === null
+    ) {
+      const prevLane = enemy.position.lane;
+      const targetLane = supplyUnit.position.lane;
+      activeLane = targetLane;
+      state = {
+        ...state,
+        enemy_units: state.enemy_units.map((e) =>
+          e.instance_id === enemy.instance_id
+            ? {
+                ...e,
+                position: { ...e.position, lane: targetLane },
+              }
+            : e,
+        ),
+        last_events: [
+          ...state.last_events,
+          {
+            type: 'UNIT_MOVED',
+            side: 'ENEMY',
+            unitInstanceId: enemy.instance_id,
+            unitId: enemy.enemy_id,
+            from: { lane: prevLane, row: enemy.position.row },
+            to: { lane: targetLane, row: enemy.position.row },
+          },
+        ],
+        log: [
+          ...state.log,
+          `${enemy.enemy_id} shifted to Lane ${targetLane} to intercept Supply Truck.`,
+        ],
+      };
+    }
+  } else if (action.moves_before_attack) {
     const emptyLanes = ([0, 1, 2] as const).filter(
       (lane) =>
         lane !== enemy.position.lane &&
@@ -650,14 +689,7 @@ function resolveEnemySingleAction(
         }
       }
     } else if (action.targeting === 'INDIRECT_ANY') {
-      // Bounty Hunter prioritizes Supply Truck; others target lowest-armor or any alive unit.
-      const supplyUnit = getAlivePlayerUnits(state).find((u) =>
-        UNIT_BY_ID.get(u.unit_id)?.tags.includes('SUPPLY'),
-      );
-      const chosenTile =
-        enemy.enemy_id === 'en_bounty_rig' && supplyUnit
-          ? { lane: supplyUnit.position.lane, row: supplyUnit.position.row }
-          : pickLowestArmorPlayerTile(state);
+      const chosenTile = pickLowestArmorPlayerTile(state);
       if (chosenTile) {
         emitEnemyAttack(chosenTile, false);
         hitTile(chosenTile, action.damage, false);

@@ -6,20 +6,31 @@ import type {
   UnitInstance,
 } from '../../types';
 import type { EnemyKillRecord } from '../combat/types';
+import { isOrthogonallyAdjacent } from '../combat/grid';
 import { pickWeighted, shuffleArray, type Rng } from '../combat/rng';
 import { TERRAIN_CONFIGS } from '../map/types';
 
 export const CARD_DRAFT_SKIP_SCRAP = 10;
 export const INFANTRY_POST_COMBAT_HEAL_RATIO = 0.2;
+export const ENGINEER_POST_COMBAT_REPAIR = 2;
 export const COMBAT_REWARD_RESOURCE_MULTIPLIER = 2;
 
 /**
  * Applies post-encounter unit passives to surviving roster units:
  * - INFANTRY units heal 20% of their max Hull (rounded up, capped at max_hull) after every encounter.
+ * - PASSIVE_POST_COMBAT_REPAIR (Combat Engineers) repairs +2 Hull on all orthogonally adjacent VEHICLE units.
  */
 export function applyPostCombatUnitPassives(
   roster: readonly UnitInstance[],
 ): UnitInstance[] {
+  const repairEngineers = roster.filter((unit) => {
+    if (unit.current_hull <= 0) {
+      return false;
+    }
+    const def = UNIT_BY_ID.get(unit.unit_id);
+    return def?.passive_id === 'PASSIVE_POST_COMBAT_REPAIR';
+  });
+
   return roster.map((unit) => {
     if (unit.current_hull <= 0) {
       return unit;
@@ -28,15 +39,29 @@ export function applyPostCombatUnitPassives(
     if (!def) {
       return unit;
     }
+
+    let healTotal = 0;
+
     if (def.tags.includes('INFANTRY')) {
-      const healAmount = Math.ceil(
-        unit.max_hull * INFANTRY_POST_COMBAT_HEAL_RATIO,
-      );
+      healTotal += Math.ceil(unit.max_hull * INFANTRY_POST_COMBAT_HEAL_RATIO);
+    }
+
+    if (def.tags.includes('VEHICLE') && repairEngineers.length > 0) {
+      const adjacentEngineerCount = repairEngineers.filter(
+        (eng) =>
+          eng.instance_id !== unit.instance_id &&
+          isOrthogonallyAdjacent(eng.position, unit.position),
+      ).length;
+      healTotal += adjacentEngineerCount * ENGINEER_POST_COMBAT_REPAIR;
+    }
+
+    if (healTotal > 0) {
       return {
         ...unit,
-        current_hull: Math.min(unit.max_hull, unit.current_hull + healAmount),
+        current_hull: Math.min(unit.max_hull, unit.current_hull + healTotal),
       };
     }
+
     return unit;
   });
 }

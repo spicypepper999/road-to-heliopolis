@@ -3,6 +3,7 @@ import type {
   DamageType,
   FactionId,
   ResourceCost,
+  RowIndex,
   TargetingMode,
 } from './common';
 import type { StatusEffectId } from './statusEffect';
@@ -44,6 +45,7 @@ export interface CardEffect {
   duration?: number;
   card_id?: string;
   resource?: 'ammo' | 'fuel' | 'supplies';
+  requires_row?: RowIndex;
   notes?: string;
 }
 

@@ -153,6 +153,35 @@ function startPlayerTurn(initialState: CombatState, rng: Rng): CombatState {
 export interface InitCombatOptions {
   /** When true, pauses in DEPLOYMENT phase so the player can adjust formation before Turn 1 starts. */
   startInDeployment?: boolean;
+  /** When true (e.g. evt_signal_flare ambush), enemies execute an opening turn before Player Turn 1. */
+  enemyActsFirst?: boolean;
+}
+
+function runEnemyAmbushTurn(initialState: CombatState, rng: Rng): CombatState {
+  let state: CombatState = {
+    ...initialState,
+    phase: 'ENEMY_TURN',
+    pending_enemy_ambush: false,
+    last_events: [],
+    log: [...initialState.log, 'Ambush! Enemies act before Player Turn 1!'],
+  };
+
+  state = executeEnemyTurn(state, rng);
+  state = checkCombatOutcome(state);
+  if (
+    state.phase === 'DEFEAT' ||
+    state.phase === 'VICTORY_ELIMINATION' ||
+    state.phase === 'VICTORY_ESCAPED'
+  ) {
+    return state;
+  }
+
+  state = {
+    ...state,
+    tile_statuses: decayRoundEndTileStatuses(state.tile_statuses),
+  };
+  state = rollAllEnemyIntents(state, rng);
+  return startPlayerTurn(state, rng);
 }
 
 /**
@@ -249,11 +278,14 @@ export function initCombat(
     next_artillery_discount: null,
     war_economy_triggered_this_turn: false,
     diesel_injector_used_this_turn: false,
+    pending_enemy_ambush: Boolean(options.enemyActsFirst),
     enemy_kill_log: [],
     last_events: [],
     log: [
       options.startInDeployment
-        ? `Deployment phase: ${encounter.name} (${encounter.id}). Position caravan units before Turn 1.`
+        ? options.enemyActsFirst
+          ? `Ambush deployment: ${encounter.name} (${encounter.id}). Enemies act first once battle begins!`
+          : `Deployment phase: ${encounter.name} (${encounter.id}). Position caravan units before Turn 1.`
         : `Combat started: ${encounter.name} (${encounter.id}).`,
     ],
   };
@@ -261,6 +293,9 @@ export function initCombat(
   state = rollAllEnemyIntents(state, rng);
   if (options.startInDeployment) {
     return state;
+  }
+  if (options.enemyActsFirst) {
+    return runEnemyAmbushTurn(state, rng);
   }
   state = startPlayerTurn(state, rng);
   return state;
@@ -362,6 +397,9 @@ export function confirmDeployment(
     ...state,
     log: [...state.log, 'Formation locked. Turn 1 begins!'],
   });
+  if (refreshed.pending_enemy_ambush) {
+    return runEnemyAmbushTurn(refreshed, rng);
+  }
   return startPlayerTurn(refreshed, rng);
 }
 

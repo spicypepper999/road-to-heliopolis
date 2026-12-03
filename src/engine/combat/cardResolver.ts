@@ -502,6 +502,47 @@ function getStaticUnitDamageBonus(
   return bonus;
 }
 
+function applySiegeProtocolShred(
+  state: CombatState,
+  card: CardDefinition,
+  enemyInstanceId: string,
+): CombatState {
+  if (
+    card.unit_tag !== 'ARTILLERY' ||
+    !state.active_powers.includes('card_lg_siege_protocol')
+  ) {
+    return state;
+  }
+  const target = state.enemy_units.find(
+    (e) => e.instance_id === enemyInstanceId && e.current_hull > 0,
+  );
+  if (!target) {
+    return state;
+  }
+  return {
+    ...state,
+    enemy_units: state.enemy_units.map((e) =>
+      e.instance_id === enemyInstanceId && e.current_hull > 0
+        ? {
+            ...e,
+            status_effects: applyStatusEffect(e, 'SHREDDED', 1),
+          }
+        : e,
+    ),
+    last_events: [
+      ...state.last_events,
+      {
+        type: 'STATUS_APPLIED',
+        targetSide: 'ENEMY',
+        targetInstanceId: target.instance_id,
+        coord: { lane: target.position.lane, row: target.position.row },
+        statusId: 'SHREDDED',
+        stacks: 1,
+      },
+    ],
+  };
+}
+
 function resolveCardEffectsOnce(
   initialState: CombatState,
   card: CardDefinition,
@@ -552,7 +593,7 @@ function resolveCardEffectsOnce(
               damageType: effect.damage_type,
               isAoe: true,
             });
-            state = res.state;
+            state = applySiegeProtocolShred(res.state, card, enemy.instance_id);
           }
           break;
         }
@@ -577,12 +618,12 @@ function resolveCardEffectsOnce(
               damageType: effect.damage_type,
               isAoe: true,
             });
-            state = res.state;
+            state = applySiegeProtocolShred(res.state, card, enemy.instance_id);
           }
           break;
         }
 
-        // Special case: INDIRECT_AOE_CROSS (White Phosphorus)
+        // Special case: INDIRECT_AOE_CROSS (White Phosphorus / Siege Shell)
         if (card.targeting === 'INDIRECT_AOE_CROSS' && resolvedEnemyTile) {
           const tiles = getCrossTiles(resolvedEnemyTile);
           state = {
@@ -623,7 +664,7 @@ function resolveCardEffectsOnce(
               damageType: effect.damage_type,
               isAoe: true,
             });
-            state = res.state;
+            state = applySiegeProtocolShred(res.state, card, enemy.instance_id);
           }
           break;
         }
@@ -697,22 +738,7 @@ function resolveCardEffectsOnce(
           state = res.state;
 
           // Siege Protocol applies 1 SHREDDED on every ARTILLERY attack
-          if (
-            card.unit_tag === 'ARTILLERY' &&
-            state.active_powers.includes('card_lg_siege_protocol')
-          ) {
-            state = {
-              ...state,
-              enemy_units: state.enemy_units.map((e) =>
-                e.instance_id === enemy.instance_id && e.current_hull > 0
-                  ? {
-                      ...e,
-                      status_effects: applyStatusEffect(e, 'SHREDDED', 1),
-                    }
-                  : e,
-              ),
-            };
-          }
+          state = applySiegeProtocolShred(state, card, enemy.instance_id);
         }
         break;
       }
@@ -728,14 +754,27 @@ function resolveCardEffectsOnce(
                 : u,
             ),
           };
-        } else if (card.id === 'card_lg_convoy_push') {
+        } else if (
+          card.id === 'card_lg_convoy_push' ||
+          card.targeting === 'ALLY_ALL'
+        ) {
+          const shieldedEvents: CombatState['last_events'] = [];
           state = {
             ...state,
-            player_units: state.player_units.map((u) =>
-              u.current_hull > 0
-                ? { ...u, shield: u.shield + shieldAmount }
-                : u,
-            ),
+            player_units: state.player_units.map((u) => {
+              if (u.current_hull <= 0) {
+                return u;
+              }
+              shieldedEvents.push({
+                type: 'SHIELD_GAINED',
+                targetSide: 'PLAYER',
+                targetInstanceId: u.instance_id,
+                coord: { lane: u.position.lane, row: u.position.row },
+                amount: shieldAmount,
+              });
+              return { ...u, shield: u.shield + shieldAmount };
+            }),
+            last_events: [...state.last_events, ...shieldedEvents],
           };
         } else if (card.id === 'card_lg_bayonet_screen' && sourceUnit && options.destinationTile) {
           const swappedPartner = getPlayerUnitAt(
@@ -936,18 +975,40 @@ function resolveCardEffectsOnce(
                   : u,
               ),
             };
-          } else if (sourceUnit) {
-            state = {
-              ...state,
-              player_units: state.player_units.map((u) =>
-                u.instance_id === sourceUnit.instance_id
-                  ? {
-                      ...u,
-                      status_effects: applyStatusEffect(u, 'FORTIFIED', amount),
-                    }
-                  : u,
-              ),
-            };
+          } else {
+            const targetId = options.targetUnitId ?? sourceUnit?.instance_id;
+            const targetUnit = targetId
+              ? state.player_units.find(
+                  (u) => u.instance_id === targetId && u.current_hull > 0,
+                )
+              : undefined;
+            if (targetUnit) {
+              state = {
+                ...state,
+                player_units: state.player_units.map((u) =>
+                  u.instance_id === targetUnit.instance_id
+                    ? {
+                        ...u,
+                        status_effects: applyStatusEffect(u, 'FORTIFIED', amount),
+                      }
+                    : u,
+                ),
+                last_events: [
+                  ...state.last_events,
+                  {
+                    type: 'STATUS_APPLIED',
+                    targetSide: 'PLAYER',
+                    targetInstanceId: targetUnit.instance_id,
+                    coord: {
+                      lane: targetUnit.position.lane,
+                      row: targetUnit.position.row,
+                    },
+                    statusId: 'FORTIFIED',
+                    stacks: amount,
+                  },
+                ],
+              };
+            }
           }
         } else if (resolvedEnemyTile) {
           const targetTiles =
@@ -1087,7 +1148,11 @@ function resolveCardEffectsOnce(
       }
 
       case 'GAIN_ARMOR_TEMP': {
-        if (sourceUnit && sourceUnit.position.row === ROW_FRONT) {
+        if (
+          sourceUnit &&
+          (effect.requires_row === undefined ||
+            sourceUnit.position.row === effect.requires_row)
+        ) {
           state = {
             ...state,
             player_units: state.player_units.map((u) =>

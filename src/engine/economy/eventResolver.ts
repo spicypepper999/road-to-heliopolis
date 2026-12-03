@@ -165,6 +165,16 @@ export function resolveEventChoice(
         cargo_assigned: 0,
         cargo_threshold_triggered: false,
       });
+      const maxCargoBonus = unitDef.max_cargo_bonus ?? 0;
+      if (maxCargoBonus > 0) {
+        state.resources.max_cargo += maxCargoBonus;
+      }
+      const recruitedCards = unitDef.default_cards.map((cardId, idx) => ({
+        instance_id: `${cardId}_evt_${state.deck.length + idx + 1}`,
+        card_id: cardId,
+        upgraded: false,
+      }));
+      state.deck.push(...recruitedCards);
       grantedUnitId = unitDef.id;
       applyFallbackScrap = false;
     }

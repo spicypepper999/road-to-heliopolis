@@ -39,7 +39,7 @@
     "faction_id": "faction_league",
     "name": "Rifle Volley",
     "rarity": "STARTER",
-    "starter_qty": 2,
+    "starter_qty": 1,
     "unit_tag": "INFANTRY",
     "unit_id": "unit_lg_rifles",
     "cp_cost": 1,
@@ -201,7 +201,7 @@
     "description": "Gain 6 Shield. If in ROW_FRONT, gain +2 Armor this turn.",
     "effects": [
       { "type": "SHIELD", "value": 6 },
-      { "type": "GAIN_ARMOR_TEMP", "value": 2, "notes": "Conditional: only if in ROW_FRONT." }
+      { "type": "GAIN_ARMOR_TEMP", "value": 2, "requires_row": 0, "notes": "Conditional: only if in ROW_FRONT." }
     ]
   },
   {

@@ -409,4 +409,80 @@ describe('Events, Bivouac, Combat Salvage & Final Score', () => {
       )?.current_hull,
     ).toBe(0);
   });
+
+  it('applies PASSIVE_POST_COMBAT_REPAIR (+2 Health to orthogonally adjacent VEHICLE units) for Combat Engineers', () => {
+    const run = createInitialLeagueRunState();
+    // Place Combat Engineers at (0, 0) orthogonally adjacent to Half-Track at (1, 0) and Mortar at (0, 1);
+    // Bullion Hauler at (1, 1) is diagonal (NOT orthogonally adjacent).
+    const roster = run.roster.map((u) => {
+      if (u.unit_id === 'unit_lg_rifles') {
+        return {
+          ...u,
+          instance_id: 'unit_lg_engineers_1',
+          unit_id: 'unit_lg_engineers',
+          current_hull: 6,
+          max_hull: 14,
+          position: { side: 'PLAYER' as const, lane: 0 as const, row: 0 as const },
+        };
+      }
+      if (u.unit_id === 'unit_lg_halftrack') {
+        return {
+          ...u,
+          current_hull: 18,
+          position: { side: 'PLAYER' as const, lane: 1 as const, row: 0 as const },
+        };
+      }
+      if (u.unit_id === 'unit_lg_mortar') {
+        return {
+          ...u,
+          current_hull: 5,
+          position: { side: 'PLAYER' as const, lane: 0 as const, row: 1 as const },
+        };
+      }
+      if (u.unit_id === 'unit_lg_hauler') {
+        return {
+          ...u,
+          current_hull: 10,
+          position: { side: 'PLAYER' as const, lane: 1 as const, row: 1 as const },
+        };
+      }
+      return u;
+    });
+
+    const healed = applyPostCombatUnitPassives(roster);
+    // Engineers (INFANTRY): 6 + ceil(14 * 0.2) = 9
+    expect(
+      healed.find((u) => u.unit_id === 'unit_lg_engineers')?.current_hull,
+    ).toBe(9);
+    // Half-Track (orthogonally adjacent VEHICLE): 18 + 2 = 20
+    expect(
+      healed.find((u) => u.unit_id === 'unit_lg_halftrack')?.current_hull,
+    ).toBe(20);
+    // Mortar (orthogonally adjacent, NOT a VEHICLE): unchanged at 5
+    expect(
+      healed.find((u) => u.unit_id === 'unit_lg_mortar')?.current_hull,
+    ).toBe(5);
+    // Bullion Hauler (diagonal VEHICLE): unchanged at 10
+    expect(
+      healed.find((u) => u.unit_id === 'unit_lg_hauler')?.current_hull,
+    ).toBe(10);
+  });
+
+  it('adds default_cards to RunState.deck when evt_signal_flare rescues unit_lg_rifles', () => {
+    const run = createInitialLeagueRunState();
+    const flare = EVENT_BY_ID.get('evt_signal_flare')!;
+    // Low RNG (0.0) picks first 50% outcome: rescue unit_lg_rifles
+    const res = resolveEventChoice(run, flare, 'investigate', { next: () => 0.0 });
+    expect(res.granted_unit_id).toBe('unit_lg_rifles');
+    expect(res.runState.roster).toHaveLength(run.roster.length + 1);
+    expect(res.runState.deck).toHaveLength(run.deck.length + 3);
+    const addedCardIds = res.runState.deck
+      .slice(run.deck.length)
+      .map((c) => c.card_id);
+    expect(addedCardIds).toEqual([
+      'card_lg_riflevolley',
+      'card_lg_suppress',
+      'card_lg_barricade',
+    ]);
+  });
 });

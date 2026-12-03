@@ -207,6 +207,8 @@ export interface CombatState {
   next_artillery_discount: { cp: number; ammo: number } | null;
   war_economy_triggered_this_turn: boolean;
   diesel_injector_used_this_turn: boolean;
+  /** When true (e.g. evt_signal_flare ambush), enemies execute an opening turn before Player Turn 1. */
+  pending_enemy_ambush?: boolean;
   enemy_kill_log: EnemyKillRecord[];
   last_events: CombatEvent[];
   log: string[];
