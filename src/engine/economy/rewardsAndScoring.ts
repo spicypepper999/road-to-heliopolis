@@ -1,4 +1,4 @@
-import { CARDS, MODS, RELICS, UNIT_BY_ID } from '../../data';
+import { CARDS, MODS, MOD_BY_ID, RELICS, UNIT_BY_ID } from '../../data';
 import type {
   EncounterDefinition,
   RunState,
@@ -140,6 +140,59 @@ export function rollEventCardDraft(
   return shuffleArray(pool, rng)
     .slice(0, 3)
     .map((c) => c.id);
+}
+
+/**
+ * Rolls up to 3 distinct unit mods for event mod drafts (e.g., Desert Arms Dealer),
+ * preferring mods compatible with at least one alive unit in the player's roster.
+ */
+export function rollEventModDraft(
+  roster: readonly UnitInstance[],
+  rng: Rng,
+): string[] {
+  const aliveRoster = roster.filter((u) => u.current_hull > 0);
+  const compatible = MODS.filter((mod) =>
+    aliveRoster.some((u) => {
+      const def = UNIT_BY_ID.get(u.unit_id);
+      return def?.tags.some((t) => mod.allowed_tags.includes(t)) ?? false;
+    }),
+  );
+  const pool = compatible.length > 0 ? compatible : MODS;
+  return shuffleArray(pool, rng)
+    .slice(0, 3)
+    .map((m) => m.id);
+}
+
+/**
+ * Installs a unit mod onto a specific alive compatible unit in the run roster.
+ */
+export function installModOnUnit(
+  runState: RunState,
+  modId: string,
+  targetUnitInstanceId: string,
+): RunState {
+  const modDef = MOD_BY_ID.get(modId);
+  if (!modDef) {
+    throw new Error(`Unknown mod: ${modId}`);
+  }
+  const unit = runState.roster.find(
+    (u) => u.instance_id === targetUnitInstanceId && u.current_hull > 0,
+  );
+  if (!unit) {
+    throw new Error(`Alive unit not found: ${targetUnitInstanceId}`);
+  }
+  const unitDef = UNIT_BY_ID.get(unit.unit_id);
+  if (!unitDef || !unitDef.tags.some((t) => modDef.allowed_tags.includes(t))) {
+    throw new Error(
+      `Mod ${modDef.name} is not compatible with ${unitDef?.name ?? unit.unit_id}.`,
+    );
+  }
+  return {
+    ...runState,
+    roster: runState.roster.map((u) =>
+      u.instance_id === targetUnitInstanceId ? { ...u, mod_id: modId } : u,
+    ),
+  };
 }
 
 /**

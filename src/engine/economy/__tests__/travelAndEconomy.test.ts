@@ -12,10 +12,12 @@ import {
   calculateFinalScore,
   calculateTravelUpkeep,
   createSettlementState,
+  installModOnUnit,
   raidSettlement,
   repairUnitAtSettlement,
   resolveEventChoice,
   rollEventCardDraft,
+  rollEventModDraft,
   sellCargoEmergency,
   travelAlongEdge,
 } from '../index';
@@ -189,6 +191,49 @@ describe('Events, Bivouac, Combat Salvage & Final Score', () => {
     );
     expect(draftIds).toHaveLength(3);
     expect(new Set(draftIds).size).toBe(3);
+
+    // Desert Arms Dealer -> Commission Mod grants mod draft; rollEventModDraft & installModOnUnit work end-to-end
+    const gunsmith = EVENT_BY_ID.get('evt_gunsmith')!;
+    const commissioned = resolveEventChoice(
+      run,
+      gunsmith,
+      'commission_mod',
+      createSeededRng(4),
+    );
+    expect(commissioned.grant_mod_draft).toBe(true);
+    expect(commissioned.runState.resources.scrap).toBe(10);
+
+    const modDraftIds = rollEventModDraft(
+      commissioned.runState.roster,
+      createSeededRng(5),
+    );
+    expect(modDraftIds).toHaveLength(3);
+    expect(new Set(modDraftIds).size).toBe(3);
+
+    const halftrack = commissioned.runState.roster.find(
+      (u) => u.unit_id === 'unit_lg_halftrack',
+    )!;
+    const rifles = commissioned.runState.roster.find(
+      (u) => u.unit_id === 'unit_lg_rifles',
+    )!;
+    const moddedRun = installModOnUnit(
+      commissioned.runState,
+      'mod_reactive_plate',
+      halftrack.instance_id,
+    );
+    expect(
+      moddedRun.roster.find((u) => u.instance_id === halftrack.instance_id)
+        ?.mod_id,
+    ).toBe('mod_reactive_plate');
+
+    // Installing a VEHICLE-only mod onto an INFANTRY unit must throw
+    expect(() =>
+      installModOnUnit(
+        commissioned.runState,
+        'mod_reactive_plate',
+        rifles.instance_id,
+      ),
+    ).toThrow(/not compatible/i);
   });
 
   it('applies Bivouac rest, repair, upgrade, and card removal actions', () => {

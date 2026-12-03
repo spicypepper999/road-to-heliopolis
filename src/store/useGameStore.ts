@@ -22,10 +22,12 @@ import {
   calculateCombatRewards,
   createSettlementState,
   hireSettlementUnit,
+  installModOnUnit,
   raidSettlement,
   repairUnitAtSettlement,
   resolveEventChoice,
   rollEventCardDraft,
+  rollEventModDraft,
   sellCargoEmergency,
   travelAlongEdge,
   type BivouacAction,
@@ -152,6 +154,7 @@ export interface GameStoreState {
   settlement: SettlementState | null;
   activeEventId: string | null;
   lastEventSummary: string | null;
+  pendingModDraftIds: string[] | null;
   pendingRewards: CombatRewardBundle | null;
   pendingDoubleScrapAndFuel: boolean;
   stats: CampaignStats;
@@ -183,6 +186,8 @@ export interface GameStoreState {
     choiceId: string,
     options?: EventResolutionOptions,
   ) => void;
+  claimEventMod: (modId: string, targetUnitInstanceId: string) => void;
+  skipEventMod: () => void;
   dismissEventSummary: () => void;
 
   chooseBivouacAction: (action: BivouacAction) => void;
@@ -215,6 +220,7 @@ function createInitialStoreSlice(seed = generateRandomRunSeed()) {
     settlement: null as SettlementState | null,
     activeEventId: null as string | null,
     lastEventSummary: null as string | null,
+    pendingModDraftIds: null as string[] | null,
     pendingRewards: null as CombatRewardBundle | null,
     pendingDoubleScrapAndFuel: false,
     stats: {
@@ -860,16 +866,36 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       };
 
       if (res.triggered_encounter_id) {
+        let ambushRunState = res.runState;
+        if (res.granted_mod_id) {
+          const compat = ambushRunState.roster.find((u) => {
+            if (u.current_hull <= 0) return false;
+            try {
+              installModOnUnit(ambushRunState, res.granted_mod_id!, u.instance_id);
+              return true;
+            } catch {
+              return false;
+            }
+          });
+          if (compat) {
+            ambushRunState = installModOnUnit(
+              ambushRunState,
+              res.granted_mod_id,
+              compat.instance_id,
+            );
+          }
+        }
         const combat = initCombat(
-          res.runState,
+          ambushRunState,
           res.triggered_encounter_id,
           createSeededRng(state.seed + nextRngStep * 89),
           { startInDeployment: true },
         );
         set({
-          run: res.runState,
+          run: ambushRunState,
           activeEventId: null,
           lastEventSummary: null,
+          pendingModDraftIds: null,
           combat,
           pendingDoubleScrapAndFuel: res.double_scrap_and_fuel ?? false,
           rngStep: nextRngStep,
@@ -898,10 +924,21 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         };
       }
 
+      let eventModDraftIds: string[] | null = null;
+      if (res.grant_mod_draft) {
+        eventModDraftIds = rollEventModDraft(
+          res.runState.roster,
+          createSeededRng(state.seed + nextRngStep * 97),
+        );
+      } else if (res.granted_mod_id) {
+        eventModDraftIds = [res.granted_mod_id];
+      }
+
       set({
         run: res.runState,
         rngStep: nextRngStep,
         lastEventSummary: res.outcome.description,
+        pendingModDraftIds: eventModDraftIds,
         pendingRewards: eventRewards,
         statusBanner: res.outcome.description,
       });
@@ -910,11 +947,51 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     }
   },
 
+  claimEventMod: (modId, targetUnitInstanceId) => {
+    const state = get();
+    try {
+      const updatedRun = installModOnUnit(
+        state.run,
+        modId,
+        targetUnitInstanceId,
+      );
+      set({
+        run:
+          state.pendingRewards && updatedRun.phase !== 'GAME_OVER'
+            ? { ...updatedRun, phase: 'POST_NODE_REWARDS' }
+            : updatedRun,
+        activeEventId: null,
+        lastEventSummary: null,
+        pendingModDraftIds: null,
+        statusBanner: `Installed ${modId} on unit.`,
+      });
+    } catch (err) {
+      set({
+        statusBanner:
+          err instanceof Error ? err.message : 'Unable to install mod.',
+      });
+    }
+  },
+
+  skipEventMod: () => {
+    const state = get();
+    set({
+      activeEventId: null,
+      lastEventSummary: null,
+      pendingModDraftIds: null,
+      run:
+        state.pendingRewards && state.run.phase !== 'GAME_OVER'
+          ? { ...state.run, phase: 'POST_NODE_REWARDS' }
+          : state.run,
+    });
+  },
+
   dismissEventSummary: () => {
     const state = get();
     set({
       activeEventId: null,
       lastEventSummary: null,
+      pendingModDraftIds: null,
       run:
         state.pendingRewards && state.run.phase !== 'GAME_OVER'
           ? { ...state.run, phase: 'POST_NODE_REWARDS' }
