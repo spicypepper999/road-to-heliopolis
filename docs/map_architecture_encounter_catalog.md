@@ -78,7 +78,7 @@ Player chooses **Raid Settlement**:
 | `en_flamer` | Oil-Cult Flamer | `VEHICLE`, `ARMORED` | 24 | 3 | 100%: Direct 7 `INCENDIARY` dmg to `ROW_FRONT` AND 4 `INCENDIARY` dmg to `ROW_REAR` behind it. |
 | `en_heavy_art` | Siege Catapult | `ARTILLERY`, `VEHICLE` | 22 | 2 | Cyclic — Turn 1: Lock `INDIRECT_AOE_CROSS` on Center. Turn 2: Fire 9 dmg on locked cross. |
 | `en_turret` | Militia Turret | `ARMORED` | 18 | 4 | Stationary. 100%: Direct 7 dmg every turn. |
-| `en_bounty_rig` | Hunter Interceptor | `VEHICLE`, `ARMORED` | 28 | 3 | 100%: Direct 9 dmg (`armor_pierce: 2`). *(AI note: prioritizes Supply Truck lane.)* |
+| `en_bounty_rig` | Hunter Interceptor | `VEHICLE`, `ARMORED` | 28 | 3 | 100%: Shifts into the Supply Truck's lane (at its current row, if empty) before firing Direct 9 dmg (`armor_pierce: 2`). |
 
 ### 4.2 Boss Enemies (4 Units)
 | Enemy ID | Name | Tags | Health | Armor | AI Intent Pattern |
@@ -152,7 +152,7 @@ Each event presents 2–4 choices (mostly deterministic, with probabilistic roll
    * *Option A (`commission_mod` — Commission Mod):* Spend `50 Scrap`. Roll 3 roster-compatible Unit Mods, choose 1, and install it on a compatible unit.
    * *Option B (`remove_dead_weight` — Remove Dead Weight):* Spend `35 Scrap`. Permanently remove 1 card from your deck.
 10. **`evt_signal_flare` — Distress Flare** *(Sectors 1–3)*
-    * *Option A (`investigate` — Investigate):* `50%` chance: Rescued League crew joins (`unit_lg_rifles`, or `+45 Scrap` if roster is full); `50%` chance: Raider trap (`enc_s1_infantry`, tagged `enemy_acts_first: true`).
+    * *Option A (`investigate` — Investigate):* `50%` chance: Rescued League crew joins (`unit_lg_rifles` + its 3 `default_cards`, or `+45 Scrap` if roster is full); `50%` chance: Raider trap (`enc_s1_infantry`, `enemy_acts_first: true` — enemies execute an opening ambush turn upon **Start Battle** before Player Turn 1).
     * *Option B (`ignore` — Ignore):* Move on safely.
 
 ---

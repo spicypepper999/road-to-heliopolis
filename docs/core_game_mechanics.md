@@ -59,7 +59,7 @@ interface RunState {
 * **`UnitInstance`:** Tracks `instance_id`, `unit_id`, `current_hull`, `max_hull`, `armor`, `shield`, `position: { lane, row }`, `mod_id`, `status_effects`, `cargo_assigned`, and `cargo_threshold_triggered`.
 * **`CardInstance`:** Tracks `{ instance_id, card_id, upgraded }`.
 * **`ScoreEntry`:** Tracks `{ source, points, sector }`.
-* **`CombatState`:** Encapsulates transient combat state: `phase` (`CombatPhase`), `turn`, `cp`, `max_cp`, `temp_ammo` (combat-only ammo spent before `resources.ammo`, cleared at combat end), `lane_fire_count`, `escape_progress` / `escape_target`, `player_units` (`CombatUnitState` adding `starting_hull`, `damaged_this_combat`, `temp_armor`, `has_fired_this_combat`), `enemies`, `tile_statuses`, `hand` / `draw_pile` / `discard_pile` / `exhaust_pile`, `active_powers`, `repeat_next_armored_or_artillery`, `next_artillery_discount`, `war_economy_triggered_this_turn`, `diesel_injector_used_this_turn`, `enemy_kill_log`, `last_events` (`CombatEvent[]`), and `log`.
+* **`CombatState`:** Encapsulates transient combat state: `phase` (`CombatPhase`), `turn`, `cp`, `max_cp`, `temp_ammo` (combat-only ammo spent before `resources.ammo`, cleared at combat end), `lane_fire_count`, `escape_progress` / `escape_target`, `player_units` (`CombatUnitState` adding `starting_hull`, `damaged_this_combat`, `temp_armor`, `has_fired_this_combat`), `enemies`, `tile_statuses`, `hand` / `draw_pile` / `discard_pile` / `exhaust_pile`, `active_powers`, `repeat_next_armored_or_artillery`, `next_artillery_discount`, `war_economy_triggered_this_turn`, `diesel_injector_used_this_turn`, `pending_enemy_ambush`, `enemy_kill_log`, `last_events` (`CombatEvent[]`), and `log`.
 
 ---
 
@@ -121,6 +121,7 @@ All 11 `TargetingMode` values defined in `/src/types/common.ts`:
 3. Set `escape_progress = 0` and `escape_target = encounter.escape_target` (`null` for Boss encounters).
 4. Roll and display Turn 1 Enemy Intents.
 5. **Interactive Deployment Phase (`phase = 'DEPLOYMENT'`):** Before Turn 1 begins, the player may freely move or swap any alive friendly unit to **any** tile on the 3x2 player grid (`repositionDeploymentUnit`), with enemy `DIRECT_SAME_LANE` / Enfilade telegraphs updating live. Clicking **Start Battle** (`confirmDeployment`) locks the formation, persists the new coordinates back to `RunState.roster`, and starts Turn 1 (`PLAYER_TURN`).
+   * **Ambush Encounters (`enemy_acts_first: true`):** Encounters flagged with `enemyActsFirst` (such as `evt_signal_flare`'s Raider trap) set `pending_enemy_ambush: true` during `DEPLOYMENT` (displaying an ambush warning) and execute an opening Enemy Turn immediately upon **Start Battle** before Player Turn 1 begins (or immediately inside `initCombat` when `startInDeployment` is `false`).
 
 ### 4.2 Turn Sequence
 1. **Start of Player Turn:**
@@ -223,8 +224,9 @@ Triggered every time the player moves from Node A to Node B along a path with a 
   * **Relic / Mod Drops:** Elites roll 50/50 for an unowned faction Relic vs. a random Unit Mod; Bosses grant a guaranteed unowned Relic.
 * **Escape Victory:**
   * `0` Scrap, `0` Salvage, `0` Card Draft. Preserves current Health, Ammo, and Cargo.
-* **Post-Combat Infantry Recovery (`PASSIVE_INFANTRY_RECOVERY`):**
-  * After every non-defeat combat (both Elimination and Escape), every surviving friendly `INFANTRY` unit heals `ceil(max_hull * 0.2)` (20% of max Health, capped at `max_hull`).
+* **Post-Combat Unit Passives (All Non-Defeat Combats — Elimination & Escape):**
+  * **Infantry Recovery (`PASSIVE_INFANTRY_RECOVERY`):** Every surviving friendly `INFANTRY` unit heals `ceil(max_hull * 0.2)` (20% of max Health, capped at `max_hull`).
+  * **Combat Engineers Repair (`PASSIVE_POST_COMBAT_REPAIR`):** Each surviving unit with `PASSIVE_POST_COMBAT_REPAIR` repairs `+2` Health (capped at `max_hull`, stackable) on all orthogonally adjacent surviving `VEHICLE` units.
 
 ---
 
@@ -258,6 +260,7 @@ Total Score = max(0, floor(Raw_Score * Difficulty_Multiplier))
 * **Combat Events & VFX Playback (`/src/ui/playback/`, `/src/ui/CombatVfxOverlay.tsx`, `/src/ui/TargetingArrow.tsx`):**
   * Engine emits 12 typed `CombatEvent` variants (`last_events`) consumed by `useCombatPlayback` with `localStorage`-persisted speed (`1x`, `2x`, `INSTANT`).
   * Renders SVG projectile tracers, parabolic mortar arcs, AoE cross blast rings, floating popups, hit-shake flashes, and curved **unit-origin targeting arrows** from the active friendly unit's tile center.
+  * **Post-Combat Resolution Delay:** When combat reaches `VICTORY_ELIMINATION`, `VICTORY_ESCAPED`, or `DEFEAT`, `CombatScreen` remains mounted while the final turn's `CombatEvent`s play out (including enemy self-destruction such as Spike Rammer), followed by a brief readable pause (`1400ms` at `1x`, `900ms` at `2x`, `600ms` at `INSTANT`, with a manual **Continue** button in the outcome pill) before `finalizeCombatOutcome()` transitions to `POST_NODE_REWARDS`, `MAP_NAVIGATION`, or `GAME_OVER`.
 * **UI & Responsive Layout (`/src/ui/`):**
   * Built on **React 19 + Tailwind CSS v4 + Framer Motion + SVG overlay** with a **zero-scroll `100vh` combat viewport** scaling across both **16:9** and **21:9** aspect ratios.
   * Health bars right-align sky-blue Shield segments, pulsing amber incoming damage previews, and status badge rows; tooltips render via `document.body` React Portals (`PortalTooltip.tsx`, `z-[9999]`) so card frames never clip them.
