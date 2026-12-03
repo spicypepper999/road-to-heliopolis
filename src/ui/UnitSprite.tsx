@@ -105,6 +105,9 @@ function SilhouetteSvg({
   }
 }
 
+// Keep vehicle idle-rumble logic available, disabled for now so sprites stay static.
+const ENABLE_VEHICLE_IDLE_RUMBLE = false;
+
 export function UnitSprite({
   id,
   side,
@@ -116,7 +119,8 @@ export function UnitSprite({
   // 0 = primary sprite, 1 = archetype fallback sprite, 2 = SVG silhouette
   const [stage, setStage] = useState<0 | 1 | 2>(0);
   const facingClass = side === 'ENEMY' ? '-scale-x-100' : '';
-  const motionClass = isVehicle ? 'unit-idle-rumble' : '';
+  const motionClass =
+    ENABLE_VEHICLE_IDLE_RUMBLE && isVehicle ? 'unit-idle-rumble' : '';
 
   const defaultImgClass =
     size === 'battle'
