@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getSpriteAsset, type SilhouetteArchetype } from './assets';
 
 interface UnitSpriteProps {
@@ -118,6 +118,10 @@ export function UnitSprite({
   const asset = getSpriteAsset(id, side);
   // 0 = primary sprite, 1 = archetype fallback sprite, 2 = SVG silhouette
   const [stage, setStage] = useState<0 | 1 | 2>(0);
+
+  useEffect(() => {
+    setStage(0);
+  }, [id, side]);
   const facingClass = side === 'ENEMY' ? '-scale-x-100' : '';
   const motionClass =
     ENABLE_VEHICLE_IDLE_RUMBLE && isVehicle ? 'unit-idle-rumble' : '';
