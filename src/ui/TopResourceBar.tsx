@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { RELIC_BY_ID } from '../data';
-import { useGameStore } from '../store/useGameStore';
+import { parseRunSeed, useGameStore } from '../store/useGameStore';
 import { AudioControls } from './AudioControls';
 import { GraphicsControls } from './GraphicsControls';
 import type { InspectorTab } from './CaravanDrawer';
@@ -25,6 +26,11 @@ export function TopResourceBar({ onOpenInspector }: TopResourceBarProps) {
   const sectorMap = useGameStore((s) => s.sectorMap);
   const statusBanner = useGameStore((s) => s.statusBanner);
   const resetRun = useGameStore((s) => s.resetRun);
+  const [seedInput, setSeedInput] = useState('');
+
+  const handleStartNewRun = () => {
+    resetRun(parseRunSeed(seedInput));
+  };
 
   const activeResources =
     run.phase === 'COMBAT_STATE' && combat ? combat.resources : run.resources;
@@ -167,13 +173,49 @@ export function TopResourceBar({ onOpenInspector }: TopResourceBarProps) {
           </button>
           <GraphicsControls />
           <AudioControls />
-          <button
-            type="button"
-            onClick={() => resetRun()}
-            className="rounded border border-stone-600 bg-stone-900 px-2 py-1 text-xs font-medium text-stone-200 hover:border-amber-500 hover:text-amber-300 cursor-pointer"
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleStartNewRun();
+            }}
+            className="flex items-center gap-1"
           >
-            New Run
-          </button>
+            <div className="relative flex items-center">
+              <input
+                type="text"
+                data-testid="custom-seed-input"
+                value={seedInput}
+                onChange={(e) => setSeedInput(e.target.value)}
+                placeholder="Random seed"
+                aria-label="Custom run seed (leave blank for random)"
+                title="Optional custom seed (number or text). Leave blank for a random seed."
+                className={`w-24 sm:w-28 rounded border bg-stone-950/90 py-1 pl-2 font-mono text-xs placeholder:text-stone-500 focus:border-amber-500 focus:outline-none ${
+                  seedInput.trim().length > 0
+                    ? 'border-amber-600/80 pr-5 text-amber-200'
+                    : 'border-stone-700 pr-2 text-stone-200'
+                }`}
+              />
+              {seedInput.length > 0 && (
+                <button
+                  type="button"
+                  data-testid="clear-seed-btn"
+                  aria-label="Clear custom seed"
+                  title="Clear custom seed (use random)"
+                  onClick={() => setSeedInput('')}
+                  className="absolute right-1.5 text-[10px] text-stone-400 hover:text-amber-300 cursor-pointer"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+            <button
+              type="submit"
+              data-testid="new-run-btn"
+              className="rounded border border-stone-600 bg-stone-900 px-2 py-1 text-xs font-medium text-stone-200 hover:border-amber-500 hover:text-amber-300 cursor-pointer"
+            >
+              New Run
+            </button>
+          </form>
         </div>
       </div>
 

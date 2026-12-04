@@ -215,6 +215,35 @@ export function generateRandomRunSeed(): number {
   return Math.floor(Math.random() * 900_000_000) + 100_000_000;
 }
 
+/**
+ * Parses a user-entered custom seed string into a deterministic 32-bit unsigned
+ * integer, or returns undefined when blank so the store falls back to a random seed.
+ * Numeric strings (with optional leading `#`) preserve their exact uint32 value;
+ * non-numeric strings are hashed deterministically via FNV-1a.
+ */
+export function parseRunSeed(raw: string): number | undefined {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return undefined;
+  }
+
+  const withoutHash = trimmed.startsWith('#') ? trimmed.slice(1).trim() : trimmed;
+  if (/^\d+$/.test(withoutHash)) {
+    const parsed = Number(withoutHash);
+    if (Number.isSafeInteger(parsed)) {
+      return parsed >>> 0;
+    }
+  }
+
+  // Deterministic 32-bit FNV-1a hash for alphanumeric or oversized seeds
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < trimmed.length; i += 1) {
+    hash ^= trimmed.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
 function createInitialStoreSlice(seed = generateRandomRunSeed()) {
   const run = createInitialLeagueRunState();
   const sectorMap = generateSectorMap(1, seed);

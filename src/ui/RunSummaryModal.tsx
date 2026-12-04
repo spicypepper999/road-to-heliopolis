@@ -1,10 +1,13 @@
+import { useState } from 'react';
 import { calculateFinalScore } from '../engine/economy';
-import { useGameStore } from '../store/useGameStore';
+import { parseRunSeed, useGameStore } from '../store/useGameStore';
 
 export function RunSummaryModal() {
   const run = useGameStore((s) => s.run);
+  const seed = useGameStore((s) => s.seed);
   const stats = useGameStore((s) => s.stats);
   const resetRun = useGameStore((s) => s.resetRun);
+  const [seedInput, setSeedInput] = useState('');
 
   if (run.phase !== 'GAME_OVER' && run.phase !== 'VICTORY_SCORE') {
     return null;
@@ -42,14 +45,33 @@ export function RunSummaryModal() {
             {stats.skirmishes_won} · Elites: {stats.elites_won} · Bosses:{' '}
             {stats.bosses_won}
           </div>
+          <div className="text-[11px] text-stone-500">Seed #{seed}</div>
         </div>
-        <button
-          type="button"
-          onClick={() => resetRun()}
-          className="w-full rounded bg-amber-600 py-2 text-sm font-bold text-stone-950 hover:bg-amber-500 cursor-pointer"
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            resetRun(parseRunSeed(seedInput));
+          }}
+          className="flex items-center gap-2"
         >
-          Start New Run
-        </button>
+          <input
+            type="text"
+            data-testid="summary-seed-input"
+            value={seedInput}
+            onChange={(e) => setSeedInput(e.target.value)}
+            placeholder="Random seed"
+            aria-label="Custom run seed (leave blank for random)"
+            title="Optional custom seed (number or text). Leave blank for a random seed."
+            className="w-36 rounded border border-stone-700 bg-stone-950 px-2.5 py-2 font-mono text-xs text-amber-100 placeholder:text-stone-500 focus:border-amber-500 focus:outline-none"
+          />
+          <button
+            type="submit"
+            data-testid="summary-new-run-btn"
+            className="flex-1 rounded bg-amber-600 py-2 text-sm font-bold text-stone-950 hover:bg-amber-500 cursor-pointer"
+          >
+            Start New Run
+          </button>
+        </form>
       </div>
     </div>
   );
