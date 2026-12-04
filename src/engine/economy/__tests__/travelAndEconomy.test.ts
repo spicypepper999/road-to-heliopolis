@@ -106,15 +106,15 @@ describe('Settlement Trade & Loot State Machine', () => {
     expect(settlement.mods).toHaveLength(2);
     expect(settlement.recruitable_unit).not.toBeNull();
 
-    // Buy 2 Fuel (24 Scrap: 60 -> 36)
+    // Buy 2 Fuel (12 Scrap: 60 -> 48)
     run = buySettlementSupply(run, settlement, 'fuel', 2);
-    expect(run.resources.scrap).toBe(36);
+    expect(run.resources.scrap).toBe(48);
     expect(run.resources.fuel).toBe(22);
 
-    // Repair Half-Track 2 steps (+4 Hull for 10 Scrap: 36 -> 26)
+    // Repair Half-Track 2 steps (+4 Hull for 10 Scrap: 48 -> 38)
     const halftrack = run.roster.find((u) => u.unit_id === 'unit_lg_halftrack')!;
     run = repairUnitAtSettlement(run, settlement, halftrack.instance_id, 2);
-    expect(run.resources.scrap).toBe(26);
+    expect(run.resources.scrap).toBe(38);
     expect(
       run.roster.find((u) => u.unit_id === 'unit_lg_halftrack')?.current_hull,
     ).toBe(24);
@@ -122,7 +122,7 @@ describe('Settlement Trade & Loot State Machine', () => {
     // Emergency Cargo Sale (-1 Cargo, +80 Scrap)
     run = sellCargoEmergency(run, settlement);
     expect(run.resources.cargo).toBe(3);
-    expect(run.resources.scrap).toBe(106);
+    expect(run.resources.scrap).toBe(118);
 
     // Bounty >= 2 locks Trade Menu
     const wantedRun = { ...run, resources: { ...run.resources, bounty: 2 } };

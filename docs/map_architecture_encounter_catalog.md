@@ -49,7 +49,7 @@ Every edge connecting Node A to Node B is assigned a visible terrain tag (rolled
 ## 3. Settlement Mechanics (Trade vs. Loot)
 
 ### 3.1 Trade Menu (Locked if `bounty >= 2`)
-* **Buy Supplies:** 1 Fuel = `12` Scrap | 1 Supply = `10` Scrap | 1 Ammo = `10` Scrap.
+* **Buy Supplies:** 1 Fuel = `6` Scrap | 1 Supply = `5` Scrap | 1 Ammo = `5` Scrap.
 * **Field Repairs:** `5` Scrap per `2` Health repaired on any alive damaged unit.
 * **Buy Cards / Mods:** 3 random roster-eligible faction cards (priced by rarity: Common `35`, Uncommon `55`, Rare `80` Scrap; `unit_id`/`unit_tag` cards only appear if a matching unit is alive in the roster) and 2 random Unit Mods (`45–65` Scrap).
 * **Hire Unit:** 1 random recruitable faction unit (`80–140` Scrap, prioritizing unowned non-starter units) if alive `roster.length < 6`. Hiring automatically adds the unit's 3 `default_cards` to `RunState.deck` and applies any `max_cargo_bonus`.

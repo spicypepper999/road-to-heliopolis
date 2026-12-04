@@ -10,9 +10,9 @@ import { shuffleArray, type Rng } from '../combat/rng';
 import { decrementAssignedSupplyCargo } from './travelUpkeep';
 
 export const SETTLEMENT_SUPPLY_PRICES = {
-  fuel: 12,
-  supplies: 10,
-  ammo: 10,
+  fuel: 6,
+  supplies: 5,
+  ammo: 5,
 } as const;
 
 export const SETTLEMENT_REPAIR_SCRAP_PER_2_HULL = 5;
