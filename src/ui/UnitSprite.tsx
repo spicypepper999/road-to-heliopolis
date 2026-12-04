@@ -128,7 +128,7 @@ export const UnitSprite = memo(function UnitSprite({
 
   const defaultImgClass =
     size === 'battle'
-      ? 'relative z-10 h-[clamp(44px,9.2vh,112px)] w-auto max-w-[92%] object-contain select-none pointer-events-none'
+      ? 'relative z-10 h-full max-h-[clamp(48px,9.5vh,104px)] w-auto max-w-[92%] object-contain select-none pointer-events-none'
       : 'h-7 w-14 object-contain select-none pointer-events-none';
 
   const activeSrc =
@@ -140,7 +140,7 @@ export const UnitSprite = memo(function UnitSprite({
 
   if (activeSrc) {
     return (
-      <div className={`relative inline-flex items-end justify-center ${motionClass}`}>
+      <div className={`relative inline-flex h-full max-h-full items-end justify-center ${motionClass}`}>
         {size === 'battle' && (
           <span
             aria-hidden="true"

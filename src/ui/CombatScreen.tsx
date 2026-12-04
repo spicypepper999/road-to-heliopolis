@@ -1117,8 +1117,8 @@ export function CombatScreen() {
         </div>
       )}
 
-      {/* CENTER STAGE: Grounded 3x2 Desert Battlefield (Centered for 16:9 and 21:9, Zero-Scroll 100vh Fit) */}
-      <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-[1680px] flex-1 items-stretch px-3 py-1.5 sm:px-6">
+      {/* CENTER STAGE: Grounded 3x2 Desert Battlefield (Condensed cells seated below horizon for 16:9 and 21:9) */}
+      <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-[1460px] flex-1 items-center justify-center px-3 pt-[clamp(24px,8vh,115px)] pb-1 sm:px-6">
         <section
           ref={battlefieldRef}
           data-testid="horizontal-battlefield"
@@ -1126,7 +1126,7 @@ export function CombatScreen() {
             setHoveredEnemyTile(null);
             setHoveredPlayerTile(null);
           }}
-          className="relative grid h-full min-h-0 w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-2 sm:gap-4 xl:gap-6"
+          className="relative grid h-[clamp(330px,54vh,480px)] max-h-full min-h-0 w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-2 sm:gap-4 xl:gap-6"
           aria-label="Horizontally Aligned 3x2 Battlefield"
         >
           <CombatVfxOverlay
@@ -1317,12 +1317,12 @@ export function CombatScreen() {
                           smoked={smoked}
                         />
 
-                        {/* Top Tactical Corner Badges */}
-                        <div className="relative z-10 flex items-center justify-between gap-1">
-                          <span className="rounded bg-stone-950/60 px-1 py-0.2 font-mono text-[9px] font-bold text-amber-100/80">
+                        {/* Top Tactical Corner Badges (floating overlay so unit sprites fill full cell height) */}
+                        <div className="pointer-events-none absolute inset-x-1.5 top-1 z-20 flex items-start justify-between gap-1">
+                          <span className="rounded bg-stone-950/65 px-1 py-0.2 font-mono text-[9px] font-bold text-amber-100/85">
                             L{lane}·{row === ROW_FRONT ? 'F' : 'R'}
                           </span>
-                          <div className="flex flex-wrap items-center justify-end gap-1">
+                          <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-1">
                             {isDragOver ? (
                               <span
                                 data-testid="drop-target-badge"
@@ -1643,12 +1643,12 @@ export function CombatScreen() {
                             statuses={enemy?.status_effects ?? []}
                           />
 
-                          {/* Top Row: Floating Enemy Intent + Damage Preview */}
-                          <div className="relative z-10 flex items-center justify-between gap-1">
-                            <div className="flex items-center gap-1">
+                          {/* Top Row: Floating Enemy Intent + Statuses + Damage Preview */}
+                          <div className="pointer-events-none absolute inset-x-1.5 top-1 z-20 flex items-start justify-between gap-1">
+                            <div className="pointer-events-auto flex items-center gap-1">
                               {enemy && renderEnemyIntentBadge(enemy)}
                             </div>
-                            <div className="flex items-center gap-1">
+                            <div className="pointer-events-auto flex items-center gap-1">
                               {isLogHighlighted && (
                                 <span
                                   data-testid="log-highlight-badge"
