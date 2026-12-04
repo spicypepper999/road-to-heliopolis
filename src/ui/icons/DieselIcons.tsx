@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import type { StatusEffectId } from '../../types';
+import { getRelicIconPath, getStatusIconPath } from '../assets';
 
 interface IconProps {
   className?: string;
@@ -168,12 +170,43 @@ export function RelicCompassIcon({ className = 'h-4 w-4' }: IconProps) {
   );
 }
 
-export function StatusEffectIcon({
+export function RelicIcon({
+  relicId,
+  className = 'h-5 w-5 shrink-0',
+}: {
+  relicId: string;
+  className?: string;
+}) {
+  const src = getRelicIconPath(relicId);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [relicId]);
+
+  if (src && !failed) {
+    return (
+      <img
+        src={src}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        decoding="async"
+        onError={() => setFailed(true)}
+        className={`${className} object-contain select-none pointer-events-none`}
+      />
+    );
+  }
+
+  return <RelicCompassIcon className={className} />;
+}
+
+function StatusEffectFallbackSvg({
   statusId,
-  className = 'h-3.5 w-3.5 shrink-0',
+  className,
 }: {
   statusId: StatusEffectId;
-  className?: string;
+  className: string;
 }) {
   switch (statusId) {
     case 'SHIELD':
@@ -273,4 +306,35 @@ export function StatusEffectIcon({
         </svg>
       );
   }
+}
+
+export function StatusEffectIcon({
+  statusId,
+  className = 'h-3.5 w-3.5 shrink-0',
+}: {
+  statusId: StatusEffectId;
+  className?: string;
+}) {
+  const src = getStatusIconPath(statusId);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [statusId]);
+
+  if (src && !failed) {
+    return (
+      <img
+        src={src}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        decoding="async"
+        onError={() => setFailed(true)}
+        className={`${className} object-contain select-none pointer-events-none`}
+      />
+    );
+  }
+
+  return <StatusEffectFallbackSvg statusId={statusId} className={className} />;
 }

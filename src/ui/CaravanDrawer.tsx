@@ -18,7 +18,9 @@ import {
   CardDescription,
   getMatchingUnitNames,
 } from './CardDescription';
+import { getCardArtPath } from './assets';
 import { formatRelicTrigger, formatTargetingMode } from './formatters';
+import { RelicIcon } from './icons/DieselIcons';
 import { StatusBadge } from './StatusBadge';
 
 export type InspectorTab = 'UNITS' | 'DECK' | 'RELICS' | 'FACTION';
@@ -385,11 +387,22 @@ export function CaravanDrawer({
                       displayUnits,
                       def.unit_id,
                     );
+                    const artPath = getCardArtPath(def.id, def.unit_tag);
                     return (
                       <div
                         key={cardInst.instance_id}
                         className={`rounded-lg border border-stone-800 bg-stone-900/80 p-2.5 space-y-1.5 ${tagStyle.accentBorderClass}`}
                       >
+                        {artPath && (
+                          <div className="h-20 w-full overflow-hidden rounded border border-stone-800 bg-stone-950">
+                            <img
+                              src={artPath}
+                              alt=""
+                              aria-hidden="true"
+                              className="h-full w-full object-cover object-center select-none"
+                            />
+                          </div>
+                        )}
                         <div className="flex items-start justify-between gap-1">
                           <span className="text-xs font-bold text-stone-100">
                             {def.name}
@@ -461,8 +474,9 @@ export function CaravanDrawer({
                         className="rounded-lg border border-purple-800/60 bg-stone-900/80 p-3 space-y-1.5"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-bold text-purple-200">
-                            ✦ {relic.name}
+                          <span className="flex items-center gap-2 text-sm font-bold text-purple-200">
+                            <RelicIcon relicId={relic.id} className="h-7 w-7 shrink-0" />
+                            <span>{relic.name}</span>
                           </span>
                           <span className="rounded bg-purple-950/80 px-2 py-0.5 font-mono text-[10px] text-purple-300">
                             {relic.is_starter ? 'STARTER RELIC' : 'RELIC'}

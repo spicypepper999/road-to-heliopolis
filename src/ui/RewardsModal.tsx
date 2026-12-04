@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react';
 import { CARD_BY_ID, MOD_BY_ID, RELIC_BY_ID, UNIT_BY_ID } from '../data';
 import { CARD_DRAFT_SKIP_SCRAP } from '../engine/economy';
 import { useGameStore } from '../store/useGameStore';
+import { getCardArtPath } from './assets';
 import {
   CARD_UNIT_TAG_STYLES,
   CardDescription,
   getMatchingUnitNames,
 } from './CardDescription';
 import { formatTargetingMode } from './formatters';
+import { RelicIcon } from './icons/DieselIcons';
 
 export function RewardsModal() {
   const run = useGameStore((s) => s.run);
@@ -54,13 +56,16 @@ export function RewardsModal() {
             {pendingRewards.supplies} Supplies · +{pendingRewards.ammo} Ammo
           </p>
           {pendingRewards.relic_id && (
-            <p className="mt-1 text-xs text-amber-200">
-              Relic Acquired:{' '}
-              <strong>
-                {RELIC_BY_ID.get(pendingRewards.relic_id)?.name ??
-                  pendingRewards.relic_id}
-              </strong>
-            </p>
+            <div className="mt-1.5 flex items-center gap-2 rounded border border-amber-700/60 bg-amber-950/30 px-2.5 py-1.5 text-xs text-amber-200">
+              <RelicIcon relicId={pendingRewards.relic_id} className="h-7 w-7 shrink-0" />
+              <span>
+                Relic Acquired:{' '}
+                <strong>
+                  {RELIC_BY_ID.get(pendingRewards.relic_id)?.name ??
+                    pendingRewards.relic_id}
+                </strong>
+              </span>
+            </div>
           )}
           {rewardMod && (
             <div className="mt-2 flex flex-wrap items-center gap-2 rounded border border-emerald-700/60 bg-emerald-950/30 px-2.5 py-2 text-xs text-emerald-200">
@@ -114,6 +119,8 @@ export function RewardsModal() {
                   card.unit_id,
                 );
 
+                const artPath = getCardArtPath(card.id, card.unit_tag);
+
                 return (
                   <button
                     key={cardId}
@@ -127,6 +134,16 @@ export function RewardsModal() {
                     className={`flex flex-col justify-between rounded-lg border border-stone-700 bg-stone-950 p-3 text-left transition hover:border-amber-400 cursor-pointer ${tagStyle.accentBorderClass}`}
                   >
                     <div className="space-y-1.5">
+                      {artPath && (
+                        <div className="h-24 w-full overflow-hidden rounded border border-stone-800 bg-stone-900">
+                          <img
+                            src={artPath}
+                            alt=""
+                            aria-hidden="true"
+                            className="h-full w-full object-cover object-center select-none"
+                          />
+                        </div>
+                      )}
                       <div className="flex items-start justify-between gap-1">
                         <span className="text-sm font-bold text-stone-100">
                           {card.name}

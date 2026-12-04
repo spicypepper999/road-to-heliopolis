@@ -79,6 +79,7 @@ interface StatusBadgeProps {
   value?: number;
   labelOverride?: string;
   compact?: boolean;
+  size?: 'sm' | 'unit';
   className?: string;
   tooltipAlign?: 'left' | 'right';
 }
@@ -88,6 +89,7 @@ export function StatusBadge({
   value,
   labelOverride,
   compact = false,
+  size = 'sm',
   className,
 }: StatusBadgeProps) {
   const def = STATUS_EFFECT_REGISTRY[statusId];
@@ -95,32 +97,48 @@ export function StatusBadge({
   const decayText = formatStatusDecay(def.decay);
   const titleText = `${def.name}: ${def.description} (${decayText})`;
 
+  const isUnitSize = size === 'unit';
   const displayLabel =
     labelOverride ??
-    (compact
+    (isUnitSize
       ? value !== undefined
-        ? `${value}`
+        ? `${visual.shortCode} ${value}`
         : visual.shortCode
-      : value !== undefined
-        ? `${def.name} (${value})`
-        : def.name);
+      : compact
+        ? value !== undefined
+          ? `${value}`
+          : visual.shortCode
+        : value !== undefined
+          ? `${def.name} (${value})`
+          : def.name);
 
   return (
     <PortalTooltip
       triggerTestId={`status-badge-${statusId}`}
       tooltipTestId={`status-tooltip-${statusId}`}
       title={titleText}
-      triggerClassName={`relative inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none cursor-help ${className ?? visual.badgeClass}`}
+      triggerClassName={
+        isUnitSize
+          ? `relative inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10px] sm:text-[11px] font-extrabold leading-none shadow-[0_2px_8px_rgba(0,0,0,0.85)] ring-1 ring-black/60 cursor-help ${className ?? visual.badgeClass}`
+          : `relative inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none cursor-help ${className ?? visual.badgeClass}`
+      }
       trigger={
         <>
-          <StatusEffectIcon statusId={statusId} className="h-3 w-3 shrink-0" />
+          <StatusEffectIcon
+            statusId={statusId}
+            className={
+              isUnitSize
+                ? 'h-4 w-4 sm:h-5 sm:w-5 shrink-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]'
+                : 'h-3.5 w-3.5 shrink-0'
+            }
+          />
           <span>{displayLabel}</span>
         </>
       }
       content={
         <>
           <span className={`flex items-center gap-1.5 font-bold ${visual.textClass}`}>
-            <StatusEffectIcon statusId={statusId} className="h-3.5 w-3.5 shrink-0" />
+            <StatusEffectIcon statusId={statusId} className="h-4 w-4 shrink-0" />
             <span>
               {def.name}
               {value !== undefined ? ` (${value})` : ''}

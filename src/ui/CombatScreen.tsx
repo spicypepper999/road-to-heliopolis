@@ -29,7 +29,7 @@ import {
 } from '../engine/combat';
 import { useGameStore } from '../store/useGameStore';
 import type { LaneIndex, RelativeTileCoordinate, RowIndex } from '../types';
-import { getBiomeBackgroundPath } from './assets';
+import { getCombatBackgroundPath } from './assets';
 import {
   CARD_UNIT_TAG_STYLES,
   CardDescription,
@@ -258,7 +258,13 @@ export function CombatScreen() {
   const isDeployment = combat.phase === 'DEPLOYMENT';
   const inputLocked = playback.isPlaying || isCombatEnded;
   const encounter = ENCOUNTER_BY_ID.get(combat.encounter_id);
-  const bgPath = getBiomeBackgroundPath(sector);
+  const isBossCombat =
+    combat.escape_target === null || encounter?.node_type === 'NODE_BOSS';
+  const bgPath = getCombatBackgroundPath(
+    sector,
+    combat.encounter_id,
+    isBossCombat,
+  );
 
   const activeCardInstanceId = selectedCardInstanceId ?? hoveredCardInstanceId;
   const activeCardInst = activeCardInstanceId
@@ -1376,7 +1382,27 @@ export function CombatScreen() {
                                 {crossEffectLink.label}
                               </span>
                             )}
-                            {smoked && <StatusBadge statusId="SMOKE" compact />}
+                            {unit && (unit.status_effects.length > 0 || smoked) && (
+                              <div
+                                data-testid={`unit-status-bar-${unit.instance_id}`}
+                                className="flex flex-wrap items-center justify-end gap-1"
+                              >
+                                {smoked && (
+                                  <StatusBadge statusId="SMOKE" size="unit" />
+                                )}
+                                {unit.status_effects.map((st) => (
+                                  <StatusBadge
+                                    key={st.id}
+                                    statusId={st.id}
+                                    value={st.stacks}
+                                    size="unit"
+                                  />
+                                ))}
+                              </div>
+                            )}
+                            {smoked && !unit && (
+                              <StatusBadge statusId="SMOKE" size="unit" />
+                            )}
                           </div>
                         </div>
 
@@ -1410,7 +1436,7 @@ export function CombatScreen() {
                               />
                             </div>
 
-                            {/* Riveted Health Bar + Name + Compact Stats/Statuses */}
+                            {/* Riveted Health Bar + Name + Compact Stats */}
                             <div className="w-full space-y-0.5">
                               <DieselHealthBar
                                 current={unit.current_hull}
@@ -1460,18 +1486,6 @@ export function CombatScreen() {
                                   )}
                                 </div>
                               </div>
-                              {unit.status_effects.length > 0 && (
-                                <div className="flex flex-wrap justify-end gap-1 pt-0.5">
-                                  {unit.status_effects.map((st) => (
-                                    <StatusBadge
-                                      key={st.id}
-                                      statusId={st.id}
-                                      value={st.stacks}
-                                      compact
-                                    />
-                                  ))}
-                                </div>
-                              )}
                             </div>
                           </motion.div>
                         ) : (
@@ -1651,6 +1665,22 @@ export function CombatScreen() {
                                   {crossEffectLink.label}
                                 </span>
                               )}
+                              {enemy && enemy.status_effects.length > 0 && (
+                                <div
+                                  data-testid={`unit-status-bar-${enemy.instance_id}`}
+                                  className="flex flex-wrap items-center justify-end gap-1"
+                                >
+                                  {enemy.status_effects.map((st) => (
+                                    <StatusBadge
+                                      key={st.id}
+                                      statusId={st.id}
+                                      value={st.stacks}
+                                      size="unit"
+                                      tooltipAlign={tooltipAlign}
+                                    />
+                                  ))}
+                                </div>
+                              )}
                               {isTargetable && (
                                 <span
                                   data-testid={`target-preview-${lane}-${row}`}
@@ -1688,7 +1718,7 @@ export function CombatScreen() {
                                 />
                               </div>
 
-                              {/* Riveted Health Bar + Name + Armor/Shield/Statuses */}
+                              {/* Riveted Health Bar + Name + Armor/Shield */}
                               <div className="w-full space-y-0.5">
                                 <DieselHealthBar
                                   current={enemy.current_hull}
@@ -1735,19 +1765,6 @@ export function CombatScreen() {
                                     )}
                                   </div>
                                 </div>
-                                {enemy.status_effects.length > 0 && (
-                                  <div className="flex flex-wrap justify-end gap-1 pt-0.5">
-                                    {enemy.status_effects.map((st) => (
-                                      <StatusBadge
-                                        key={st.id}
-                                        statusId={st.id}
-                                        value={st.stacks}
-                                        compact
-                                        tooltipAlign={tooltipAlign}
-                                      />
-                                    ))}
-                                  </div>
-                                )}
                               </div>
                             </motion.div>
                           ) : (

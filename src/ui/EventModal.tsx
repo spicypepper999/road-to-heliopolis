@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { CARD_BY_ID, EVENT_BY_ID, MOD_BY_ID, UNIT_BY_ID } from '../data';
 import { canSelectEventChoice } from '../engine/economy';
 import { useGameStore } from '../store/useGameStore';
+import { getEventBackgroundPath } from './assets';
 import { CardDescription } from './CardDescription';
+import { UnitSprite } from './UnitSprite';
 
 export function EventModal() {
   const run = useGameStore((s) => s.run);
@@ -36,6 +38,8 @@ export function EventModal() {
     return null;
   }
 
+  const eventBgPath = getEventBackgroundPath(event.id);
+
   const selectedMod = selectedModId ? MOD_BY_ID.get(selectedModId) ?? null : null;
   const compatibleUnits = selectedMod
     ? run.roster.filter((u) => {
@@ -50,14 +54,50 @@ export function EventModal() {
     : [];
 
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/80 px-4 pt-36 pb-6">
-      <div className="w-full max-w-xl max-h-[calc(100vh-10.5rem)] overflow-y-auto rounded-lg border border-purple-700/70 bg-stone-900 p-5 shadow-2xl space-y-4">
+    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto px-4 pt-36 pb-6">
+      {/* Full-bleed atmospheric Event background */}
+      {eventBgPath && (
+        <img
+          src={eventBgPath}
+          alt=""
+          aria-hidden="true"
+          data-testid={`event-bg-backdrop-${event.id}`}
+          className="pointer-events-none fixed inset-0 h-full w-full object-cover object-center opacity-45 blur-[1.5px] select-none"
+        />
+      )}
+      <div className="pointer-events-none fixed inset-0 bg-gradient-to-b from-stone-950/80 via-stone-950/65 to-stone-950/90" />
+
+      <div className="relative z-10 w-full max-w-xl max-h-[calc(100vh-10.5rem)] overflow-y-auto rounded-lg border border-purple-700/75 bg-stone-900/95 p-5 shadow-2xl space-y-4 backdrop-blur-sm">
+        {eventBgPath && (
+          <div className="relative -mx-5 -mt-5 h-44 sm:h-52 overflow-hidden rounded-t-lg border-b border-purple-700/50">
+            <img
+              src={eventBgPath}
+              alt={event.name}
+              data-testid={`event-bg-banner-${event.id}`}
+              className="h-full w-full object-cover object-center select-none"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-stone-950 via-stone-950/35 to-transparent" />
+            <div className="absolute inset-x-0 bottom-0 px-5 pb-3">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-purple-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+                Unknown Sector Event
+              </p>
+              <h2 className="text-xl font-extrabold text-stone-100 drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
+                {event.name}
+              </h2>
+            </div>
+          </div>
+        )}
+
         <header className="border-b border-stone-800 pb-3">
-          <p className="font-mono text-[11px] uppercase text-purple-300">
-            Unknown Sector Event
-          </p>
-          <h2 className="text-lg font-bold text-stone-100">{event.name}</h2>
-          <p className="mt-1 text-sm text-stone-300">{event.description}</p>
+          {!eventBgPath && (
+            <>
+              <p className="font-mono text-[11px] uppercase text-purple-300">
+                Unknown Sector Event
+              </p>
+              <h2 className="text-lg font-bold text-stone-100">{event.name}</h2>
+            </>
+          )}
+          <p className="text-sm text-stone-200">{event.description}</p>
         </header>
 
         {pendingModDraftIds && pendingModDraftIds.length > 0 ? (
@@ -143,15 +183,18 @@ export function EventModal() {
                           onClick={() =>
                             claimEventMod(selectedMod.id, unit.instance_id)
                           }
-                          className="flex flex-col items-start gap-0.5 rounded border border-emerald-700/70 bg-stone-950 p-2.5 text-left transition hover:border-emerald-400 hover:bg-emerald-950/30 cursor-pointer"
+                          className="flex items-center gap-2.5 rounded border border-emerald-700/70 bg-stone-950 p-2.5 text-left transition hover:border-emerald-400 hover:bg-emerald-950/30 cursor-pointer"
                         >
-                          <span className="text-xs font-bold text-stone-100">
-                            {def?.name ?? unit.unit_id}
-                          </span>
-                          <span className="font-mono text-[10px] text-stone-400">
-                            HP {unit.current_hull}/{unit.max_hull}
-                            {currentMod ? ` · Replaces ${currentMod.name}` : ' · Empty Mod Slot'}
-                          </span>
+                          <UnitSprite id={unit.unit_id} side="PLAYER" size="sm" />
+                          <div className="flex min-w-0 flex-col items-start gap-0.5">
+                            <span className="truncate text-xs font-bold text-stone-100">
+                              {def?.name ?? unit.unit_id}
+                            </span>
+                            <span className="font-mono text-[10px] text-stone-400">
+                              HP {unit.current_hull}/{unit.max_hull}
+                              {currentMod ? ` · Replaces ${currentMod.name}` : ' · Empty Mod Slot'}
+                            </span>
+                          </div>
                         </button>
                       );
                     })}

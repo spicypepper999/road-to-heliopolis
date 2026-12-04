@@ -6,11 +6,13 @@ import {
   SETTLEMENT_SUPPLY_PRICES,
 } from '../engine/economy';
 import { useGameStore } from '../store/useGameStore';
+import { getCardArtPath, SETTLEMENT_BACKGROUND_PATH } from './assets';
 import {
   CARD_UNIT_TAG_STYLES,
   CardDescription,
   getMatchingUnitNames,
 } from './CardDescription';
+import { UnitSprite } from './UnitSprite';
 
 export function SettlementModal() {
   const run = useGameStore((s) => s.run);
@@ -59,26 +61,46 @@ export function SettlementModal() {
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/80 px-4 pt-36 pb-6">
-      <div className="max-h-[calc(100vh-10.5rem)] w-full max-w-3xl overflow-y-auto rounded-lg border border-amber-700/70 bg-stone-900 p-4 shadow-2xl space-y-3">
-        <header className="sticky -top-4 z-10 -mx-4 flex items-center justify-between border-b border-stone-800 bg-stone-900/95 px-4 pt-3 pb-2.5 backdrop-blur">
-          <div>
-            <h2 className="text-lg font-bold text-amber-300">
-              Desert Settlement
-            </h2>
-            <p className="text-xs text-stone-400">
-              Trade scrap for supplies, repairs, and upgrades — or raid the town
-              at the risk of Bounty.
-            </p>
+    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto px-4 pt-36 pb-6">
+      {/* Full-bleed atmospheric Settlement background */}
+      <img
+        src={SETTLEMENT_BACKGROUND_PATH}
+        alt=""
+        aria-hidden="true"
+        data-testid="settlement-bg-backdrop"
+        className="pointer-events-none fixed inset-0 h-full w-full object-cover object-center opacity-45 blur-[1.5px] select-none"
+      />
+      <div className="pointer-events-none fixed inset-0 bg-gradient-to-b from-stone-950/80 via-stone-950/60 to-stone-950/90" />
+
+      <div className="relative z-10 max-h-[calc(100vh-10.5rem)] w-full max-w-3xl overflow-y-auto rounded-lg border border-amber-700/80 bg-stone-900/95 p-4 shadow-2xl space-y-3 backdrop-blur-sm">
+        {/* Panoramic Settlement Header Art Banner */}
+        <div className="relative -mx-4 -mt-4 h-36 sm:h-44 overflow-hidden rounded-t-lg border-b border-amber-700/50">
+          <img
+            src={SETTLEMENT_BACKGROUND_PATH}
+            alt="Desert Settlement Outpost"
+            data-testid="settlement-bg-banner"
+            className="h-full w-full object-cover object-center select-none"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-stone-950 via-stone-950/45 to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-4 pb-3">
+            <div>
+              <h2 className="text-xl font-extrabold text-amber-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
+                Desert Settlement
+              </h2>
+              <p className="text-xs text-stone-200 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+                Trade scrap for supplies, repairs, and upgrades — or raid the town
+                at the risk of Bounty.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => leaveSettlement()}
+              className="shrink-0 rounded border border-amber-600/80 bg-stone-950/85 px-3 py-1.5 text-xs font-semibold text-amber-100 hover:border-amber-400 hover:bg-stone-900 cursor-pointer"
+            >
+              Depart
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => leaveSettlement()}
-            className="rounded border border-stone-700 px-3 py-1 text-xs font-semibold text-stone-200 hover:border-amber-500 cursor-pointer"
-          >
-            Depart
-          </button>
-        </header>
+        </div>
 
         {settlement.trade_locked ? (
           <div className="rounded border border-red-700 bg-red-950/50 p-3 text-xs text-red-200">
@@ -135,10 +157,13 @@ export function SettlementModal() {
                       type="button"
                       disabled={!needsRepair}
                       onClick={() => repairUnit(unit.instance_id, 1)}
-                      className="flex items-center justify-between rounded border border-stone-800 bg-stone-950 px-3 py-1.5 text-xs disabled:opacity-40 hover:border-emerald-500"
+                      className="flex items-center justify-between gap-2 rounded border border-stone-800 bg-stone-950 px-3 py-1.5 text-xs disabled:opacity-40 hover:border-emerald-500"
                     >
-                      <span>{def?.name ?? unit.unit_id}</span>
-                      <span className="font-mono text-stone-300">
+                      <span className="flex items-center gap-2 min-w-0">
+                        <UnitSprite id={unit.unit_id} side="PLAYER" size="sm" />
+                        <span className="truncate">{def?.name ?? unit.unit_id}</span>
+                      </span>
+                      <span className="shrink-0 font-mono text-stone-300">
                         {unit.current_hull}/{unit.max_hull} Health (+2)
                       </span>
                     </button>
@@ -165,33 +190,46 @@ export function SettlementModal() {
                         card.unit_id,
                       )
                     : [];
+                  const artPath = card
+                    ? getCardArtPath(card.id, card.unit_tag)
+                    : null;
                   return (
                     <button
                       key={offer.card_id}
                       type="button"
                       disabled={offer.sold || run.resources.scrap < offer.price}
                       onClick={() => buyCard(offer.card_id)}
-                      className={`flex w-full flex-col gap-1 rounded border border-stone-800 bg-stone-950 px-3 py-2 text-left text-xs disabled:opacity-40 hover:border-amber-500 ${
+                      className={`flex w-full flex-col gap-1.5 rounded border border-stone-800 bg-stone-950 p-2.5 text-left text-xs disabled:opacity-40 hover:border-amber-500 ${
                         tagStyle?.accentBorderClass ?? ''
                       }`}
                     >
-                      <div className="flex w-full items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="truncate font-bold text-stone-100">
-                            {card?.name ?? offer.card_id}
-                          </span>
-                          {card && (
-                            <span
-                              data-testid={`shop-card-cp-${card.id}`}
-                              className="shrink-0 rounded bg-amber-600/30 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-200"
-                            >
-                              {card.cp_cost === null ? '—' : `${card.cp_cost} CP`}
+                      <div className="flex w-full items-center gap-2.5">
+                        {artPath && (
+                          <img
+                            src={artPath}
+                            alt=""
+                            aria-hidden="true"
+                            className="h-11 w-16 shrink-0 rounded border border-stone-700/80 object-cover select-none"
+                          />
+                        )}
+                        <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="truncate font-bold text-stone-100">
+                              {card?.name ?? offer.card_id}
                             </span>
-                          )}
+                            {card && (
+                              <span
+                                data-testid={`shop-card-cp-${card.id}`}
+                                className="shrink-0 rounded bg-amber-600/30 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-200"
+                              >
+                                {card.cp_cost === null ? '—' : `${card.cp_cost} CP`}
+                              </span>
+                            )}
+                          </div>
+                          <span className="shrink-0 font-mono text-amber-300">
+                            {offer.sold ? 'SOLD' : `${offer.price} Scrap`}
+                          </span>
                         </div>
-                        <span className="shrink-0 font-mono text-amber-300">
-                          {offer.sold ? 'SOLD' : `${offer.price} Scrap`}
-                        </span>
                       </div>
                       {card && tagStyle && (
                         <>
@@ -333,7 +371,16 @@ export function SettlementModal() {
               const recruitDef = UNIT_BY_ID.get(settlement.recruitable_unit.unit_id);
               return (
                 <div className="flex items-center justify-between gap-3 rounded border border-stone-800 bg-stone-950 p-3 text-xs">
-                  <div className="space-y-1">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="shrink-0 rounded border border-stone-800 bg-stone-900/80 p-1.5">
+                      <UnitSprite
+                        id={settlement.recruitable_unit.unit_id}
+                        side="PLAYER"
+                        size="sm"
+                        className="h-11 w-20 object-contain select-none pointer-events-none"
+                      />
+                    </div>
+                    <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-bold text-stone-100">
                         Recruit: {recruitDef?.name ?? settlement.recruitable_unit.unit_id}
@@ -365,6 +412,7 @@ export function SettlementModal() {
                     <p className="text-stone-400">
                       {recruitDef?.passive_description}
                     </p>
+                  </div>
                   </div>
                   <button
                     type="button"

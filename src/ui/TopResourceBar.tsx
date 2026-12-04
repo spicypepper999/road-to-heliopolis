@@ -12,6 +12,7 @@ import {
   DeckStackIcon,
   FuelIcon,
   RelicCompassIcon,
+  RelicIcon,
   ScrapIcon,
   SuppliesIcon,
 } from './icons/DieselIcons';
@@ -242,7 +243,7 @@ export function TopResourceBar({ onOpenInspector }: TopResourceBarProps) {
                   onClick={() => onOpenInspector('RELICS')}
                   className="inline-flex items-center gap-1 rounded-full border border-[#8e6d39] bg-gradient-to-b from-[#3b2f21] to-[#221b14] px-2 py-0.5 font-medium text-amber-100 shadow transition hover:border-amber-400 cursor-pointer"
                 >
-                  <RelicCompassIcon className="h-3 w-3" />
+                  <RelicIcon relicId={relic.id} className="h-4 w-4 shrink-0" />
                   <span>{relic.name}</span>
                 </button>
               );
