@@ -32,7 +32,7 @@ describe('Unit-centric card base, recruitment defaults, and multi-unit selection
     const run = createInitialLeagueRunState();
     run.resources.scrap = 300;
     const settlement = createSettlementState(run, createSeededRng(42));
-    // Force recruitable unit to Ironclad Landship
+    // Force recruitable unit to Battle Tank
     settlement.recruitable_unit = {
       unit_id: 'unit_lg_landship',
       price: 140,
@@ -128,7 +128,7 @@ describe('Unit-centric card base, recruitment defaults, and multi-unit selection
     const mainBattery = CARD_BY_ID.get('card_lg_landship_cannon')!;
     const hullDown = CARD_BY_ID.get('card_lg_hulldown')!;
 
-    // Half-Track cannot use Ironclad Landship's Main Battery Salvo; Landship cannot use Half-Track's Hull Down
+    // Half-Track cannot use Battle Tank's Main Battery Salvo; Battle Tank cannot use Half-Track's Hull Down
     expect(doesUnitMatchCard({ unit_id: 'unit_lg_halftrack' }, mainBattery)).toBe(false);
     expect(doesUnitMatchCard({ unit_id: 'unit_lg_landship' }, mainBattery)).toBe(true);
     expect(doesUnitMatchCard({ unit_id: 'unit_lg_landship' }, hullDown)).toBe(false);

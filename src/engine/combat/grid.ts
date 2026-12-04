@@ -342,7 +342,7 @@ export function canUnitMove(
     return { allowed: false, reason: 'Unknown unit definition.' };
   }
   if (unit.unit_id === 'unit_lg_landship') {
-    return { allowed: false, reason: 'Ironclad Landship cannot move during combat.' };
+    return { allowed: false, reason: 'Battle Tank cannot move during combat.' };
   }
   if (
     def.tags.includes('ARTILLERY') &&

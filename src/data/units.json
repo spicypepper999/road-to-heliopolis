@@ -72,7 +72,7 @@
   {
     "id": "unit_lg_landship",
     "faction_id": "faction_league",
-    "name": "Ironclad Landship",
+    "name": "Battle Tank",
     "tags": ["ARMORED", "VEHICLE"],
     "max_hull": 38,
     "armor": 6,

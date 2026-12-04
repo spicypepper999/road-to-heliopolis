@@ -148,7 +148,7 @@ export function applyStatusEffect(
   if (amount <= 0) {
     return holder.status_effects;
   }
-  // Ironclad Landship is immune to SUPPRESSED.
+  // Battle Tank is immune to SUPPRESSED.
   if (statusId === 'SUPPRESSED' && holder.unit_id === 'unit_lg_landship') {
     return holder.status_effects;
   }
