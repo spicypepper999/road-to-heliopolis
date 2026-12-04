@@ -3,7 +3,7 @@ trigger: always_on
 description: Architecture, data-driven constraints, and verification rules for the Tuzbair roguelike repository.
 ---
 
-# Tuzbair Caravan — Repository Rules
+# Road to Heliopolis (Tuzbair Caravan) — Repository Rules
 
 ## 1. Design Source of Truth
 - The authoritative game specification lives in:
@@ -14,14 +14,17 @@ description: Architecture, data-driven constraints, and verification rules for t
 - Do not invent undocumented mechanics, alter balance numbers, or rename IDs. If a rule is ambiguous or contradictory, ask before modifying logic.
 
 ## 2. Tech Stack & Directory Boundaries
-- **Stack:** TypeScript (`strict: true`), Vite, React, Zustand, Tailwind CSS, Vitest, and an isolated Electron wrapper.
+- **Stack:** TypeScript 5.8 (`strict: true`, `noUncheckedIndexedAccess: true`), Vite 6 (`base: './'`, dev server on port `5173`), React 19, Zustand 5, Tailwind CSS 4 (`@tailwindcss/vite`), Framer Motion 14, Howler.js + Web Audio API, Vitest 3 (`environment: 'node'`), and an isolated Electron 35 + `electron-builder` desktop wrapper.
 - **Strict Layer Isolation:**
   - `/src/types/` — Shared TypeScript interfaces and literal union types. No runtime logic.
-  - `/src/data/` — Data-driven JSON definitions (`factions.json`, `units.json`, `cards.json`, `enemies.json`, `encounters.json`, `events.json`, `relics.json`, `mods.json`). Never hardcode unit stats, card tables, or encounter rosters inside engine or UI files.
-  - `/src/engine/` — Pure, headless TypeScript simulation (`combat/`, `map/`, `economy/`). **Forbidden imports:** React, DOM APIs, Zustand, Electron, or `window`/`localStorage`.
-  - `/src/store/` — Zustand store connecting `/src/engine/` state transitions to `/src/ui/`.
-  - `/src/ui/` — React + Tailwind presentation components only. Do not compute damage, armor mitigation, cover blocking, or travel upkeep inside React components.
-  - `/electron/` — Standalone desktop wrapper (`main.ts`, `preload.ts`). **Forbidden:** Never import anything from `/electron` or Node/Electron APIs inside `/src`. The `/src` app must run identically in a standard browser via `npm run dev`.
+  - `/src/data/` — Data-driven JSON definitions (`factions.json`, `units.json`, `cards.json`, `enemies.json`, `encounters.json`, `events.json`, `relics.json`, `mods.json`) and lookup maps (`index.ts`). Never hardcode unit stats, card tables, or encounter rosters inside engine or UI files.
+  - `/src/engine/` — Pure, headless TypeScript simulation (`combat/`, `map/`, `economy/`). **Forbidden imports:** React, DOM APIs, Zustand, Electron, `/src/audio/`, or `window`/`localStorage`.
+  - `/src/audio/` — Howler.js / Web Audio sound and music manager (`soundManager.ts`) with `localStorage` settings persistence. Consumes `CombatEvent` types from `/src/engine/combat/` and is invoked only by UI/playback.
+  - `/src/store/` — Zustand store (`useGameStore.ts`) connecting `/src/engine/` state transitions to `/src/ui/`.
+  - `/src/ui/` — React + Tailwind + Framer Motion presentation components only, including `/src/ui/playback/` (`useCombatPlayback.ts` for event-driven VFX/audio sequencing), `/src/ui/map/`, `/src/ui/icons/`, `assets.ts`, and `graphicsSettings.ts` (Standard / Performance FX mode). Do not compute damage, armor mitigation, cover blocking, or travel upkeep inside React components.
+  - `/public/assets/` — Static visual assets (`backgrounds/`, `cards/`, `sprites/units/`, `sprites/enemies/`) referenced via relative `./assets/...` paths (`src/ui/assets.ts`) for Vite + Electron `base: './'` compatibility.
+  - `/scripts/playtest/` — Headless Act 1 playtest & invariant-verification toolkit (`run.mjs` bundling via `esbuild` for `batch`, `cli`, and `analyze` modes) that exercises `/src/engine/` directly without React or DOM.
+  - `/electron/` — Standalone desktop wrapper (`main.ts`, `preload.ts`, compiled via `tsconfig.electron.json` to `dist-electron/`). **Forbidden:** Never import anything from `/electron` or Node/Electron APIs inside `/src`. The `/src` app must run identically in a standard browser via `npm run dev`.
 
 ## 3. Determinism & Core Game Invariants
 - **Seeded RNG Only:** Never call `Math.random()` in `/src/engine/`. Accept an explicit seeded PRNG instance or seed parameter for map generation, deck shuffling, enemy intent rolls, and event outcomes.
@@ -39,16 +42,19 @@ description: Architecture, data-driven constraints, and verification rules for t
 - **Zero-Resource Penalties:** Enforce `fuel == 0` (no `VEHICLE` movement, no Escape Track progress, +2 Hull damage per `VEHICLE` on travel) and `supplies == 0` (+2 Hull damage per `INFANTRY`/`CREW` on travel, shuffle 2 `EXHAUSTION` cards at combat start).
 
 ## 4. Coding Conventions
-- Avoid `any` and non-null assertions (`!`). Use discriminated unions for card effects, targeting modes, and enemy intents.
+- Avoid `any` and non-null assertions (`!`); respect `noUncheckedIndexedAccess: true` and use discriminated unions for card effects, targeting modes, and enemy intents.
 - Keep faction-specific mechanics (`PASSIVE_MASSED_FIRE`, `PASSIVE_RIGID_DOCTRINE`) registered via modular hook/passive IDs rather than hardcoded `if (faction === 'league')` branches scattered across the engine, so future factions (Nomads, Oil Cultists, Imperial Logistics Corps) can be added cleanly.
+- Keep UI feedback event-driven: `/src/engine/combat/` emits structured `CombatEvent` streams, and `/src/ui/playback/` + `/src/audio/` consume them rather than coupling VFX, timing, or audio into the engine.
 
 ## 5. Testing & Verification Gates
-- Every new engine mechanic, status effect, passive, or event resolver must include Vitest unit tests in a co-located `__tests__/` directory.
+- Every new engine mechanic, status effect, passive, or event resolver must include Vitest unit tests in a co-located `__tests__/` directory (`src/engine/*/__tests__/`, `src/data/__tests__/`, `src/audio/__tests__/`, `src/ui/__tests__/`).
 - Whenever `/src/data/*.json` files are added or edited, ensure `dataIntegrity.test.ts` validates every cross-referenced ID.
 - Before marking any task complete:
   1. Run `npm test` — all Vitest suites must pass.
   2. Run `npm run build` — TypeScript compilation and Vite bundling must succeed with zero errors.
-  3. For UI tasks, verify the live build via `npm run dev` in the built-in browser with zero console or runtime errors.
+  3. Run `npm run build:electron` whenever `/electron/` files are modified.
+  4. For UI tasks, verify the live build via `npm run dev` (`http://localhost:5173`) in the built-in browser with zero console or runtime errors.
+  5. For major engine or balance changes, consider running the headless playtest batch check (`node scripts/playtest/run.mjs batch`).
 
 ## 6. Git & GitHub Workflow
 - After completing and verifying any task (passing `npm test`, `npm run build`, and live browser checks when applicable), **always** stage, commit, and push all changes to GitHub (`origin/main` at `https://github.com/spicypepper999/road-to-heliopolis.git`).
