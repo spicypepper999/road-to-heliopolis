@@ -44,6 +44,28 @@ import type {
 } from './types';
 
 /**
+ * Resolves the effective CardDefinition for a card instance, applying its `upgrade`
+ * overrides whenever `upgraded === true`.
+ */
+export function getEffectiveCardDef(
+  card: CardDefinition,
+  upgraded: boolean,
+): CardDefinition {
+  if (!upgraded || !card.upgrade) {
+    return card;
+  }
+  return {
+    ...card,
+    cp_cost:
+      card.upgrade.cp_cost !== undefined ? card.upgrade.cp_cost : card.cp_cost,
+    resource_cost: card.upgrade.resource_cost ?? card.resource_cost,
+    keywords: card.upgrade.keywords ?? card.keywords,
+    description: card.upgrade.description,
+    effects: card.upgrade.effects,
+  };
+}
+
+/**
  * Returns true if the given friendly unit is eligible to own/activate `card`.
  * - If `card.unit_id` is set, only that exact unit matches.
  * - `UNIVERSAL` and `STATUS` cards are not owned by a specific unit tag.
@@ -118,10 +140,11 @@ function getEffectiveCosts(
   // PASSIVE_RIGID_DOCTRINE movement CP penalty
   cp += getRigidDoctrineMovePenalty(state, card, movingUnits);
 
-  // Siege Howitzer passive: ARTILLERY cards cost +1 Ammo when fired by this unit
+  // Siege Howitzer passive: damage-dealing ARTILLERY cards cost +1 Ammo when fired by this unit
   if (
     sourceUnit?.unit_id === 'unit_lg_howitzer' &&
-    card.unit_tag === 'ARTILLERY'
+    card.unit_tag === 'ARTILLERY' &&
+    card.effects.some((e) => e.type === 'DAMAGE')
   ) {
     ammo += 1;
   }
@@ -231,10 +254,11 @@ export function validatePlayCard(
     return { valid: false, reason: 'Card is not in hand.' };
   }
 
-  const card = CARD_BY_ID.get(cardInst.card_id);
-  if (!card) {
+  const baseCard = CARD_BY_ID.get(cardInst.card_id);
+  if (!baseCard) {
     return { valid: false, reason: `Unknown card definition: ${cardInst.card_id}` };
   }
+  const card = getEffectiveCardDef(baseCard, cardInst.upgraded);
 
   if (card.keywords.includes('UNPLAYABLE') || card.cp_cost === null) {
     return { valid: false, reason: `${card.name} is unplayable.` };
@@ -823,7 +847,7 @@ function resolveCardEffectsOnce(
             };
           }
         } else if (card.id === 'card_lg_landship_bastion' && sourceUnit) {
-          const adjShield = 4;
+          const adjShield = shieldAmount >= 13 ? 6 : 4;
           const shieldedEvents: CombatState['last_events'] = [];
           state = {
             ...state,
@@ -1177,6 +1201,7 @@ function resolveCardEffectsOnce(
       case 'HEAL_HULL': {
         const targetId = options.targetUnitId ?? sourceUnit?.instance_id;
         if (targetId) {
+          const healEvents: CombatState['last_events'] = [];
           state = {
             ...state,
             player_units: state.player_units.map((u) => {
@@ -1187,14 +1212,26 @@ function resolveCardEffectsOnce(
               if (!def?.tags.includes('VEHICLE')) {
                 return u;
               }
+              const nextHull = Math.min(
+                u.max_hull,
+                u.current_hull + (effect.value ?? 0),
+              );
+              const healed = nextHull - u.current_hull;
+              if (healed > 0) {
+                healEvents.push({
+                  type: 'UNIT_HEALED',
+                  targetSide: 'PLAYER',
+                  targetInstanceId: u.instance_id,
+                  coord: { lane: u.position.lane, row: u.position.row },
+                  amount: healed,
+                });
+              }
               return {
                 ...u,
-                current_hull: Math.min(
-                  u.starting_hull,
-                  u.current_hull + (effect.value ?? 0),
-                ),
+                current_hull: nextHull,
               };
             }),
+            last_events: [...state.last_events, ...healEvents],
           };
         }
         break;
@@ -1317,7 +1354,8 @@ export function resolvePlayCard(
   const cardInst = initialState.hand.find(
     (c) => c.instance_id === cardInstanceId,
   )!;
-  const card = CARD_BY_ID.get(cardInst.card_id)!;
+  const baseCard = CARD_BY_ID.get(cardInst.card_id)!;
+  const card = getEffectiveCardDef(baseCard, cardInst.upgraded);
   const sourceUnit = resolveSourceUnit(initialState, card, options);
 
   const cpCost = validation.effectiveCpCost ?? 0;
@@ -1438,10 +1476,11 @@ export function predictCardTargetDamage(
   if (!cardInst) {
     return null;
   }
-  const card = CARD_BY_ID.get(cardInst.card_id);
-  if (!card) {
+  const baseCard = CARD_BY_ID.get(cardInst.card_id);
+  if (!baseCard) {
     return null;
   }
+  const card = getEffectiveCardDef(baseCard, cardInst.upgraded);
   const dmgEffect = card.effects.find((e) => e.type === 'DAMAGE');
   if (!dmgEffect) {
     return null;

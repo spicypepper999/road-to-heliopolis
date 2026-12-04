@@ -100,7 +100,7 @@ All 11 `TargetingMode` values defined in `/src/types/common.ts`:
 * **Swap Rule:** If a movement effect explicitly permits swapping (`Shift Formation`, `Hold the Line`), two **orthogonally OR diagonally adjacent** friendly units (`|dLane| <= 1 && |dRow| <= 1`) may exchange coordinates.
 * **Movement Restrictions:**
   * **Zero Fuel Lock:** If `resources.fuel == 0`, units with tag `VEHICLE` cannot change tiles via cards or actions.
-  * **Status & Passive Locks:** `STUNNED` units, `unit_lg_landship` (immobile in combat), and `ARTILLERY` units while `card_lg_siege_protocol` is active cannot move.
+  * **Status & Passive Locks:** `STUNNED` units, `unit_lg_tank` (immobile in combat), and `ARTILLERY` units while `card_lg_siege_protocol` is active cannot move.
   * **`GRIDLOCK` Lock:** Holding `card_gridlock` in hand prevents playing any `MOVE` or `SWAP` card until `GRIDLOCK` is exhausted.
 * **Unit Card Ownership (`unit_id` vs `unit_tag`) & Multi-Unit Selection:**
   * Cards may declare an optional `unit_id`. If `unit_id` is set, **only** an alive instance of that specific unit can activate the card. Otherwise, any alive friendly unit possessing `card.unit_tag` can activate it (`UNIVERSAL` and `STATUS` cards have no unit requirement).
@@ -147,7 +147,11 @@ All 11 `TargetingMode` values defined in `/src/types/common.ts`:
    * Decrement enemy turn-end statuses (`SUPPRESSED`, `MARKED`, `STUNNED`).
    * Decrement round-end tile `SMOKE` durations across both grids.
    * Check defeat conditions (`cargo <= 0` or all player units dead).
+   * **Battle Escalation (Stalemate Prevention):** Starting on **Turn 15**, enemy attacks gain `+(turn - 14) * 2` flat bonus damage (`Turn 15: +2`, `Turn 16: +4`, etc.), and starting on **Turn 18** enemy attacks enter saturation fire (bypassing `SMOKE` target-blocking and falling back to the nearest surviving player unit if their normal lane range is empty).
    * Roll and display Next Turn Enemy Intents, increment `turn`, and start the next Player Turn.
+
+### 4.3 Card Upgrades (`CardInstance.upgraded`)
+* Upgrading a card (via Oasis/Bivouac or *Stranded Diesel-Wright*) sets `upgraded: true` and applies the card's `upgrade` specification from `src/data/cards.json` (`cp_cost`, `resource_cost`, `keywords`, `description`, and `effects`) across cost validation, damage previews, combat resolution, and card presentation. Already-upgraded cards cannot be upgraded again.
 
 ---
 
@@ -187,7 +191,7 @@ Otherwise, resolve incoming damage in this exact order:
 | Status ID | Target | Stacking | Decay Rule | Mechanical Effect |
 | :--- | :--- | :--- | :--- | :--- |
 | `SHIELD` | Unit | Additive | Clears at owner's turn start | Absorbs damage after Armor, before Health. |
-| `SUPPRESSED` | Unit | Duration (turns) | -1 at owner's turn end | Outgoing attack damage reduced by 50% (floor). `unit_lg_landship` is immune. |
+| `SUPPRESSED` | Unit | Duration (turns) | -1 at owner's turn end | Outgoing attack damage reduced by 50% (floor). `unit_lg_tank` is immune. |
 | `MARKED` | Unit | Duration (turns) | -1 at owner's turn end | Incoming damage increased by 50% (floor). |
 | `STUNNED` | Unit | Duration (turns) | -1 at owner's turn end | Skips next intent / cannot be activated by cards or moved. |
 | `SHREDDED` | Unit | Additive | Persists for combat | Reduces effective `armor` by stack count (min 0). |
@@ -219,14 +223,14 @@ Triggered every time the player moves from Node A to Node B along a path with a 
     * `Fuel`: `1–2` base Fuel per enemy `VEHICLE` destroyed by non-`INCENDIARY` damage, plus any encounter `fuel_bonus`.
     * `Supplies`: `1–2` base Supplies per enemy `INFANTRY` or `SUPPLY` unit destroyed, plus any encounter `supplies_bonus`.
     * `Ammo`: Encounter base Ammo range, plus `+1` base Ammo from `relic_brass_casings` on Skirmish/Elite victories.
-  * **Global Resource Multiplier:** `COMBAT_REWARD_RESOURCE_MULTIPLIER = 2` doubles final `Scrap`, `Fuel`, `Supplies`, and `Ammo` payouts on every Elimination victory (after base rolls, terrain/relic modifiers, and event `doubleScrapAndFuel` bonuses).
+  * **Global Resource Multiplier:** `COMBAT_REWARD_RESOURCE_MULTIPLIER = 2` doubles final `Scrap` and `Fuel` payouts on every Elimination victory (after base rolls, terrain/relic modifiers, and event `doubleScrapAndFuel` bonuses), while `Supplies` and `Ammo` pay out at `1×` base.
   * **Card Draft:** Choose 1 of 3 roster-eligible faction cards to add to `RunState.deck` (or skip for `+10` Scrap, not multiplied). Standard rarity weights are `55% Common / 33% Uncommon / 12% Rare`; Rare-weighted drafts (Elites/Bosses/special events) use `25% Common / 40% Uncommon / 35% Rare`.
   * **Relic / Mod Drops:** Elites roll 50/50 for an unowned faction Relic vs. a random Unit Mod; Bosses grant a guaranteed unowned Relic.
 * **Escape Victory:**
   * `0` Scrap, `0` Salvage, `0` Card Draft. Preserves current Health, Ammo, and Cargo.
 * **Post-Combat Unit Passives (All Non-Defeat Combats — Elimination & Escape):**
   * **Infantry Recovery (`PASSIVE_INFANTRY_RECOVERY`):** Every surviving friendly `INFANTRY` unit heals `ceil(max_hull * 0.2)` (20% of max Health, capped at `max_hull`).
-  * **Combat Engineers Repair (`PASSIVE_POST_COMBAT_REPAIR`):** Each surviving unit with `PASSIVE_POST_COMBAT_REPAIR` repairs `+2` Health (capped at `max_hull`, stackable) on all orthogonally adjacent surviving `VEHICLE` units.
+  * **Combat Engineers Repair (`PASSIVE_POST_COMBAT_REPAIR`):** Each surviving unit with `PASSIVE_POST_COMBAT_REPAIR` repairs `+3` Health (capped at `max_hull`, stackable) on all orthogonally adjacent surviving `VEHICLE` units.
 
 ---
 

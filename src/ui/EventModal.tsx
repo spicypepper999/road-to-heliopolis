@@ -50,8 +50,8 @@ export function EventModal() {
     : [];
 
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/80 px-4 pt-20 pb-6">
-      <div className="my-auto w-full max-w-xl max-h-[calc(100vh-6.5rem)] overflow-y-auto rounded-lg border border-purple-700/70 bg-stone-900 p-5 shadow-2xl space-y-4">
+    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/80 px-4 pt-36 pb-6">
+      <div className="w-full max-w-xl max-h-[calc(100vh-10.5rem)] overflow-y-auto rounded-lg border border-purple-700/70 bg-stone-900 p-5 shadow-2xl space-y-4">
         <header className="border-b border-stone-800 pb-3">
           <p className="font-mono text-[11px] uppercase text-purple-300">
             Unknown Sector Event

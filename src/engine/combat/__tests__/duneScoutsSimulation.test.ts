@@ -111,7 +111,7 @@ describe('Automated Turn 1 Simulation — Dune Scouts (enc_s1_scouts)', () => {
       rng,
     );
     expect(state.cp).toBe(1);
-    expect(state.resources.ammo).toBe(15);
+    expect(state.resources.ammo).toBe(11);
     expect(
       state.enemy_units.find((e) => e.enemy_id === 'en_raider_mtr')?.current_hull,
     ).toBe(2);

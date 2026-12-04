@@ -719,9 +719,18 @@ export const MapCanvas = memo(function MapCanvas({
                           strokeLinecap="round"
                           className="map-trail-active"
                         />
-                        {/* Compact terrain label on available edge midpoint */}
+                        {/* Compact terrain label on available edge (staggered on entry edges to prevent HQ overlap) */}
                         <g
-                          transform={`translate(${mid.x.toFixed(1)}, ${(mid.y + 4).toFixed(1)})`}
+                          transform={(() => {
+                            const isEntry = edge.from_node_id.endsWith('_start');
+                            const lx = mid.x;
+                            const ly = isEntry
+                              ? (targetNode?.col ?? 0) % 2 === 0
+                                ? mid.y - 22
+                                : mid.y - 4
+                              : mid.y + 4;
+                            return `translate(${lx.toFixed(1)}, ${ly.toFixed(1)})`;
+                          })()}
                           className="pointer-events-none"
                         >
                           <rect

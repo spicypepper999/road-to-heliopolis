@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { CARD_BY_ID } from '../data';
+import { getEffectiveCardDef } from '../engine/combat';
 import { useGameStore } from '../store/useGameStore';
+import { CardDescription } from './CardDescription';
 
 export function BivouacModal() {
   const run = useGameStore((s) => s.run);
@@ -28,8 +30,8 @@ export function BivouacModal() {
   const selectedCard = run.deck.find((c) => c.instance_id === selectedCardId);
 
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/80 px-4 pt-20 pb-6">
-      <div className="my-auto max-h-[calc(100vh-6.5rem)] w-full max-w-lg overflow-y-auto rounded-lg border border-emerald-700/70 bg-stone-900 p-5 shadow-2xl space-y-4">
+    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/80 px-4 pt-36 pb-6">
+      <div className="max-h-[calc(100vh-10.5rem)] w-full max-w-lg overflow-y-auto rounded-lg border border-emerald-700/70 bg-stone-900 p-5 shadow-2xl space-y-4">
         <header className="border-b border-stone-800 pb-3">
           <p className="font-mono text-[11px] uppercase text-emerald-300">
             Oasis / Bivouac
@@ -79,6 +81,40 @@ export function BivouacModal() {
                 );
               })}
             </select>
+            {selectedCard && (() => {
+              const baseDef = CARD_BY_ID.get(selectedCard.card_id);
+              if (!baseDef) return null;
+              const currentDef = getEffectiveCardDef(baseDef, selectedCard.upgraded);
+              const nextDef = getEffectiveCardDef(baseDef, true);
+              return (
+                <div
+                  data-testid="bivouac-upgrade-preview"
+                  className="grid gap-2 rounded border border-stone-800 bg-stone-900/80 p-2.5 text-[11px] sm:grid-cols-2"
+                >
+                  <div className="space-y-0.5">
+                    <div className="font-mono text-[10px] uppercase text-stone-400">
+                      Current ({currentDef.cp_cost ?? '—'} CP)
+                    </div>
+                    <div className="font-bold text-stone-200">
+                      {currentDef.name}
+                      {selectedCard.upgraded ? '+' : ''}
+                    </div>
+                    <CardDescription text={currentDef.description} />
+                  </div>
+                  <div className="space-y-0.5 border-t border-stone-800 pt-2 sm:border-l sm:border-t-0 sm:pl-2.5 sm:pt-0">
+                    <div className="font-mono text-[10px] uppercase text-emerald-400">
+                      {selectedCard.upgraded
+                        ? 'Max Upgrade Reached'
+                        : `Upgraded (${nextDef.cp_cost ?? '—'} CP)`}
+                    </div>
+                    <div className="font-bold text-emerald-300">
+                      {nextDef.name}+
+                    </div>
+                    <CardDescription text={nextDef.description} />
+                  </div>
+                </div>
+              );
+            })()}
             <div className="flex gap-2">
               <button
                 type="button"

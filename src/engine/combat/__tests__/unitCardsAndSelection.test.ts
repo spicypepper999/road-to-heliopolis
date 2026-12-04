@@ -34,13 +34,13 @@ describe('Unit-centric card base, recruitment defaults, and multi-unit selection
     const settlement = createSettlementState(run, createSeededRng(42));
     // Force recruitable unit to Battle Tank
     settlement.recruitable_unit = {
-      unit_id: 'unit_lg_landship',
+      unit_id: 'unit_lg_tank',
       price: 140,
       sold: false,
     };
 
     const res = hireSettlementUnit(run, settlement, { lane: 2, row: ROW_FRONT });
-    const landshipDef = UNIT_BY_ID.get('unit_lg_landship');
+    const landshipDef = UNIT_BY_ID.get('unit_lg_tank');
     expect(landshipDef).toBeDefined();
     expect(res.runState.roster).toHaveLength(run.roster.length + 1);
     expect(res.runState.deck).toHaveLength(run.deck.length + 3);
@@ -53,7 +53,7 @@ describe('Unit-centric card base, recruitment defaults, and multi-unit selection
     const landshipCard = CARD_BY_ID.get('card_lg_armored_spear')!;
     const sharedArmoredCard = CARD_BY_ID.get('card_lg_ap_round')!;
 
-    expect(doesUnitMatchCard({ unit_id: 'unit_lg_landship' }, landshipCard)).toBe(true);
+    expect(doesUnitMatchCard({ unit_id: 'unit_lg_tank' }, landshipCard)).toBe(true);
     expect(doesUnitMatchCard({ unit_id: 'unit_lg_halftrack' }, landshipCard)).toBe(false);
     expect(doesUnitMatchCard({ unit_id: 'unit_lg_halftrack' }, sharedArmoredCard)).toBe(true);
 
@@ -130,8 +130,8 @@ describe('Unit-centric card base, recruitment defaults, and multi-unit selection
 
     // Half-Track cannot use Battle Tank's Main Battery Salvo; Battle Tank cannot use Half-Track's Hull Down
     expect(doesUnitMatchCard({ unit_id: 'unit_lg_halftrack' }, mainBattery)).toBe(false);
-    expect(doesUnitMatchCard({ unit_id: 'unit_lg_landship' }, mainBattery)).toBe(true);
-    expect(doesUnitMatchCard({ unit_id: 'unit_lg_landship' }, hullDown)).toBe(false);
+    expect(doesUnitMatchCard({ unit_id: 'unit_lg_tank' }, mainBattery)).toBe(true);
+    expect(doesUnitMatchCard({ unit_id: 'unit_lg_tank' }, hullDown)).toBe(false);
 
     // A duplicate Heavy Half-Track CAN use Hull Down, and sourceUnitId targets the chosen duplicate
     const secondHalftrack: CombatUnitState = {

@@ -1,4 +1,4 @@
-import { RELICS, UNIT_BY_ID } from '../../data';
+import { CARD_BY_ID, RELICS, UNIT_BY_ID } from '../../data';
 import type {
   EventChoice,
   EventDefinition,
@@ -312,15 +312,21 @@ export function resolveEventChoice(
 
   // Upgrade random card
   let upgradedCardInstanceId: string | undefined;
+  let resolvedOutcome = outcome;
   if (outcome.upgrade_random_card) {
     const unupgraded = state.deck.filter((c) => !c.upgraded);
     const chosen =
       unupgraded[Math.floor(rng.next() * unupgraded.length)] ?? unupgraded[0];
     if (chosen) {
       upgradedCardInstanceId = chosen.instance_id;
+      const upgradedName = CARD_BY_ID.get(chosen.card_id)?.name ?? chosen.card_id;
       state.deck = state.deck.map((c) =>
         c.instance_id === chosen.instance_id ? { ...c, upgraded: true } : c,
       );
+      resolvedOutcome = {
+        ...outcome,
+        description: `${outcome.description} Upgraded ${upgradedName} → ${upgradedName}+.`,
+      };
     }
   }
 
@@ -348,7 +354,7 @@ export function resolveEventChoice(
   return {
     runState: state,
     choice,
-    outcome,
+    outcome: resolvedOutcome,
     granted_mod_id: outcome.grant_mod_id,
     granted_relic_id: grantedRelicId,
     granted_unit_id: grantedUnitId,

@@ -277,7 +277,10 @@ export const MapLegendPanel = memo(function MapLegendPanel({
         <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-1">
           {LEGEND_ORDER.map((type) => {
             const meta = NODE_VISUAL_META[type];
-            const count = remainingCounts[type];
+            const count =
+              run.phase === 'GAME_OVER'
+                ? sectorMap.nodes.filter((n) => n.type === type).length
+                : remainingCounts[type];
             const isSelected = highlightedLegendType === type;
 
             return (

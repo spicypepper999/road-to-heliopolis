@@ -35,7 +35,7 @@ describe('Travel Upkeep & Zero-Resource Deficit Penalties', () => {
     });
     expect(calculateTravelUpkeep(run.roster, 'SALT_FLATS').fuel_cost).toBe(4);
     expect(calculateTravelUpkeep(run.roster, 'DEEP_DUNES').fuel_cost).toBe(6);
-    expect(calculateTravelUpkeep(run.roster, 'RAIDER_PASS').fuel_cost).toBe(3);
+    expect(calculateTravelUpkeep(run.roster, 'RAIDER_PASS').fuel_cost).toBe(4);
 
     // Equip mod_auxiliary_tank on Half-Track -> base fuel drops 4 -> 3; DEEP_DUNES = ceil(3 * 1.5) = 5
     const moddedRoster = run.roster.map((u) =>
@@ -55,12 +55,12 @@ describe('Travel Upkeep & Zero-Resource Deficit Penalties', () => {
       terrain: 'SALT_FLATS',
     };
 
-    // Normal travel: 20 -> 16 fuel, 20 -> 18 supplies, 0 damage
+    // Normal travel: 20 -> 16 fuel, 16 -> 14 supplies, 0 damage
     const normal = travelAlongEdge(run, edge);
     expect(normal.fuel_deficit_triggered).toBe(false);
     expect(normal.supply_deficit_triggered).toBe(false);
     expect(normal.runState.resources.fuel).toBe(16);
-    expect(normal.runState.resources.supplies).toBe(18);
+    expect(normal.runState.resources.supplies).toBe(14);
     expect(normal.damaged_unit_ids).toHaveLength(0);
 
     // Zero Fuel & Zero Supplies travel:
@@ -133,25 +133,25 @@ describe('Settlement Trade & Loot State Machine', () => {
     ).toThrow(/locked/i);
   });
 
-  it('resolves Raid Settlement 60% Militia Ambush (+1 Bounty) and 40% No-Fight (+2 Bounty)', () => {
+  it('resolves Raid Settlement 50% Militia Ambush (+2 Bounty) and 50% Clean Getaway (+1 Bounty)', () => {
     const run = createInitialLeagueRunState();
     const settlement = createSettlementState(run, createSeededRng(52));
 
-    // Roll 0.25 (< 0.60) -> Militia Ambush (enc_el_militia) + bounty += 1
+    // Roll 0.25 (< 0.50) -> Militia Ambush (enc_el_militia) + bounty += 2
     const ambush = raidSettlement(run, settlement, { next: () => 0.25 });
     expect(ambush.militia_ambush_triggered).toBe(true);
     expect(ambush.encounter_id).toBe('enc_el_militia');
-    expect(ambush.runState.resources.bounty).toBe(1);
+    expect(ambush.runState.resources.bounty).toBe(2);
     expect(ambush.runState.resources.scrap).toBe(120);
     expect(ambush.runState.resources.fuel).toBe(25);
-    expect(ambush.runState.resources.supplies).toBe(25);
-    expect(ambush.runState.resources.ammo).toBe(20);
+    expect(ambush.runState.resources.supplies).toBe(21);
+    expect(ambush.runState.resources.ammo).toBe(16);
 
-    // Roll 0.75 (>= 0.60) -> No immediate fight, bounty += 2
+    // Roll 0.75 (>= 0.50) -> Clean getaway, bounty += 1
     const getaway = raidSettlement(run, settlement, { next: () => 0.75 });
     expect(getaway.militia_ambush_triggered).toBe(false);
     expect(getaway.encounter_id).toBeNull();
-    expect(getaway.runState.resources.bounty).toBe(2);
+    expect(getaway.runState.resources.bounty).toBe(1);
   });
 });
 
@@ -162,7 +162,7 @@ describe('Events, Bivouac, Combat Salvage & Final Score', () => {
 
     // Option A: Spend 1 Supply -> +4 Fuel, +20 Scrap
     const siphon = resolveEventChoice(run, tanker, 'siphon', createSeededRng(1));
-    expect(siphon.runState.resources.supplies).toBe(19);
+    expect(siphon.runState.resources.supplies).toBe(15);
     expect(siphon.runState.resources.fuel).toBe(24);
     expect(siphon.runState.resources.scrap).toBe(80);
 
@@ -183,7 +183,7 @@ describe('Events, Bivouac, Combat Salvage & Final Score', () => {
       createSeededRng(2),
     );
     expect(clearPath.grant_card_draft).toBe('STANDARD');
-    expect(clearPath.runState.resources.ammo).toBe(15);
+    expect(clearPath.runState.resources.ammo).toBe(11);
     expect(clearPath.runState.resources.scrap).toBe(95);
     const draftIds = rollEventCardDraft(
       'faction_league',
@@ -296,7 +296,7 @@ describe('Events, Bivouac, Combat Salvage & Final Score', () => {
       { enemy_id: 'en_guntruck', tags: ['VEHICLE', 'ARMORED'], killed_by_incendiary: true },
       { enemy_id: 'en_raider_inf', tags: ['INFANTRY'], killed_by_incendiary: false },
     ];
-    // Low RNG roll (0.0) -> 1 base each -> 2 after 2x multiplier
+    // Low RNG roll (0.0) -> Fuel: 1 base * 2x = 2; Supplies: 1 base (1x) = 1
     const elimRewardsLow = calculateCombatRewards(
       run,
       scouts,
@@ -306,9 +306,9 @@ describe('Events, Bivouac, Combat Salvage & Final Score', () => {
       { incomingTerrain: 'RAIDER_PASS' },
     );
     expect(elimRewardsLow.fuel).toBe(2);
-    expect(elimRewardsLow.supplies).toBe(2);
+    expect(elimRewardsLow.supplies).toBe(1);
 
-    // High RNG roll (0.99) -> 2 base each -> 4 after 2x multiplier
+    // High RNG roll (0.99) -> Fuel: 2 base * 2x = 4; Supplies: 2 base (1x) = 2
     const elimRewardsHigh = calculateCombatRewards(
       run,
       scouts,
@@ -318,7 +318,7 @@ describe('Events, Bivouac, Combat Salvage & Final Score', () => {
       { incomingTerrain: 'RAIDER_PASS' },
     );
     expect(elimRewardsHigh.fuel).toBe(4);
-    expect(elimRewardsHigh.supplies).toBe(4);
+    expect(elimRewardsHigh.supplies).toBe(2);
 
     const elimRewards = calculateCombatRewards(
       run,
@@ -330,8 +330,8 @@ describe('Events, Bivouac, Combat Salvage & Final Score', () => {
     );
     expect(elimRewards.fuel).toBeGreaterThanOrEqual(2);
     expect(elimRewards.fuel).toBeLessThanOrEqual(4);
-    expect(elimRewards.supplies).toBeGreaterThanOrEqual(2);
-    expect(elimRewards.supplies).toBeLessThanOrEqual(4);
+    expect(elimRewards.supplies).toBeGreaterThanOrEqual(1);
+    expect(elimRewards.supplies).toBeLessThanOrEqual(2);
     expect(elimRewards.card_draft_ids).toHaveLength(3);
 
     // Skipping card draft grants +10 Scrap
@@ -454,10 +454,10 @@ describe('Events, Bivouac, Combat Salvage & Final Score', () => {
     expect(
       healed.find((u) => u.unit_id === 'unit_lg_engineers')?.current_hull,
     ).toBe(9);
-    // Half-Track (orthogonally adjacent VEHICLE): 18 + 2 = 20
+    // Half-Track (orthogonally adjacent VEHICLE): 18 + 3 = 21
     expect(
       healed.find((u) => u.unit_id === 'unit_lg_halftrack')?.current_hull,
-    ).toBe(20);
+    ).toBe(21);
     // Mortar (orthogonally adjacent, NOT a VEHICLE): unchanged at 5
     expect(
       healed.find((u) => u.unit_id === 'unit_lg_mortar')?.current_hull,

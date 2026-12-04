@@ -8,6 +8,7 @@ import {
   canPlayCard,
   doesUnitMatchCard,
   getAlivePlayerUnits,
+  getEffectiveCardDef,
   getPlayerUnitAt,
   getValidEnemyTargets,
   isAdjacentIncludingDiagonal,
@@ -98,8 +99,12 @@ function enumerateCombatCardPlays(combat: CombatState): PlaytestAction[] {
   const seenCardKeys = new Set<string>();
 
   for (const cardInst of combat.hand) {
-    const def = CARD_BY_ID.get(cardInst.card_id);
-    if (!def || def.cp_cost === null || def.keywords.includes('UNPLAYABLE')) {
+    const baseDef = CARD_BY_ID.get(cardInst.card_id);
+    if (!baseDef) {
+      continue;
+    }
+    const def = getEffectiveCardDef(baseDef, cardInst.upgraded);
+    if (def.cp_cost === null || def.keywords.includes('UNPLAYABLE')) {
       continue;
     }
 

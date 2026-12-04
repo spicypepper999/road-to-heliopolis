@@ -7,6 +7,7 @@ import {
   CardDescription,
   getMatchingUnitNames,
 } from './CardDescription';
+import { formatTargetingMode } from './formatters';
 
 export function RewardsModal() {
   const run = useGameStore((s) => s.run);
@@ -44,8 +45,8 @@ export function RewardsModal() {
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/80 px-4 pt-20 pb-6">
-      <div className="my-auto max-h-[calc(100vh-6.5rem)] w-full max-w-3xl overflow-y-auto rounded-lg border border-amber-600/80 bg-stone-900 p-5 shadow-2xl space-y-4">
+    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/80 px-4 pt-36 pb-6">
+      <div className="max-h-[calc(100vh-10.5rem)] w-full max-w-3xl overflow-y-auto rounded-lg border border-amber-600/80 bg-stone-900 p-5 shadow-2xl space-y-4">
         <header className="border-b border-stone-800 pb-3">
           <h2 className="text-lg font-bold text-amber-300">Combat Salvage</h2>
           <p className="font-mono text-xs text-stone-300">
@@ -187,7 +188,7 @@ export function RewardsModal() {
                     </div>
 
                     <div className="mt-2 border-t border-stone-800 pt-1 font-mono text-[10px] text-stone-500">
-                      {card.targeting ?? 'UNPLAYABLE'}
+                      {formatTargetingMode(card.targeting)}
                     </div>
                   </button>
                 );

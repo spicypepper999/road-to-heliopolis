@@ -5,6 +5,8 @@ import { CARD_BY_ID, ENCOUNTER_BY_ID, ENEMY_BY_ID, UNIT_BY_ID } from '../data';
 import {
   canPlayCard,
   doesUnitMatchCard,
+  getBattleEscalationBonus,
+  getEffectiveCardDef,
   getEffectiveEnemyArmor,
   getEffectiveUnitArmor,
   getEnemyIntentDamagePreview,
@@ -35,6 +37,11 @@ import {
 } from './CardDescription';
 import { CombatVfxOverlay } from './CombatVfxOverlay';
 import {
+  formatCombatLogEntry,
+  formatCombatPhase,
+  formatValidationReason,
+} from './formatters';
+import {
   ArmorPlateIcon,
   CargoIcon,
   DeckStackIcon,
@@ -45,7 +52,11 @@ import {
 } from './icons/DieselIcons';
 import type { PlaybackSpeed } from './playback/types';
 import { useCombatPlayback } from './playback/useCombatPlayback';
-import { StatusBadge, UnitStatusOverlay } from './StatusBadge';
+import {
+  STATUS_VISUAL_STYLES,
+  StatusBadge,
+  UnitStatusOverlay,
+} from './StatusBadge';
 import { TacticalCard } from './TacticalCard';
 import type { TargetingPreviewState } from './TargetingArrow';
 import { UnitSprite } from './UnitSprite';
@@ -188,9 +199,17 @@ export function CombatScreen() {
     useState<RelativeTileCoordinate | null>(null);
   const [hoveredPlayerTile, setHoveredPlayerTile] =
     useState<RelativeTileCoordinate | null>(null);
+  const [pendingDiscardCardId, setPendingDiscardCardId] = useState<
+    string | null
+  >(null);
 
   const battlefieldRef = useRef<HTMLElement | null>(null);
   const playback = useCombatPlayback();
+
+  useEffect(() => {
+    setLogExpanded(false);
+    setPendingDiscardCardId(null);
+  }, [combat?.turn, combat?.phase]);
 
   useEffect(() => {
     if (combat && combatEventBatchId > 0 && combat.last_events.length > 0) {
@@ -245,16 +264,24 @@ export function CombatScreen() {
   const activeCardInst = activeCardInstanceId
     ? combat.hand.find((c) => c.instance_id === activeCardInstanceId) ?? null
     : null;
-  const activeCardDef = activeCardInst
+  const activeCardBaseDef = activeCardInst
     ? CARD_BY_ID.get(activeCardInst.card_id) ?? null
     : null;
+  const activeCardDef =
+    activeCardInst && activeCardBaseDef
+      ? getEffectiveCardDef(activeCardBaseDef, activeCardInst.upgraded)
+      : null;
 
   const selectedCardInst = selectedCardInstanceId
     ? combat.hand.find((c) => c.instance_id === selectedCardInstanceId) ?? null
     : null;
-  const selectedCardDef = selectedCardInst
+  const selectedCardBaseDef = selectedCardInst
     ? CARD_BY_ID.get(selectedCardInst.card_id) ?? null
     : null;
+  const selectedCardDef =
+    selectedCardInst && selectedCardBaseDef
+      ? getEffectiveCardDef(selectedCardBaseDef, selectedCardInst.upgraded)
+      : null;
 
   const activeCardOwnerUnits: CombatUnitState[] = activeCardDef
     ? combat.player_units.filter((u) => {
@@ -513,6 +540,13 @@ export function CombatScreen() {
     if (!needsCheckmarkConfirm(selectedCardDef)) {
       return;
     }
+    if (
+      selectedCardDef.effects.some((e) => e.type === 'DISCARD') &&
+      combat.hand.length > 1
+    ) {
+      setPendingDiscardCardId(selectedCardInstanceId);
+      return;
+    }
     soundManager.play('card_play');
     playSelectedCard();
     setSelectedMoverId(null);
@@ -536,7 +570,11 @@ export function CombatScreen() {
       return;
     }
     const cardInst = combat.hand.find((c) => c.instance_id === cardInstanceId);
-    const cardDef = cardInst ? CARD_BY_ID.get(cardInst.card_id) : null;
+    const baseCardDef = cardInst ? CARD_BY_ID.get(cardInst.card_id) : null;
+    const cardDef =
+      cardInst && baseCardDef
+        ? getEffectiveCardDef(baseCardDef, cardInst.upgraded)
+        : null;
     if (!cardDef || !isDragToUnitCard(cardDef)) {
       return;
     }
@@ -635,8 +673,18 @@ export function CombatScreen() {
       return;
     }
 
-    // Unit-bound SELF defensive/buff cards activate by dragging the card onto the relevant unit
+    // Unit-bound SELF defensive/buff cards can activate either by dragging onto OR clicking an eligible unit
     if (isSelectedDragSelfCard) {
+      if (
+        occupant &&
+        selectedCardOwnerUnits.some((u) => u.instance_id === occupant.instance_id)
+      ) {
+        soundManager.play('card_play');
+        playSelectedCard({ sourceUnitId: occupant.instance_id });
+        setSelectedMoverId(null);
+        setSelectedSourceUnitId(null);
+        setHoveredCardInstanceId(null);
+      }
       return;
     }
 
@@ -711,7 +759,21 @@ export function CombatScreen() {
       intent.action.targeting === 'INDIRECT_ANY' ||
       intent.action.targeting === 'INDIRECT_AOE_CROSS';
 
-    const titleNotes: string[] = [intent.action.description];
+    const isCrossLock =
+      intent.action.targeting === 'INDIRECT_AOE_CROSS' &&
+      intent.action.telegraphed &&
+      preview.baseDamage === 0;
+    const nextCrossDmg = isCrossLock
+      ? ENEMY_BY_ID.get(enemy.enemy_id)?.intents.find(
+          (i) => i.targeting === 'INDIRECT_AOE_CROSS' && (i.damage ?? 0) > 0,
+        )?.damage
+      : undefined;
+
+    const titleNotes: string[] = [
+      isCrossLock && nextCrossDmg
+        ? `Locking Cross AoE on Center — fires ${nextCrossDmg} damage in a cross pattern next turn.`
+        : intent.action.description,
+    ];
     if (preview.isStunned) {
       titleNotes.push('Stunned: skips turn (0 damage).');
     } else if (preview.isSmokedOut) {
@@ -726,7 +788,7 @@ export function CombatScreen() {
       <div
         data-testid={`enemy-intent-${enemy.instance_id}`}
         title={titleNotes.join(' ')}
-        className="inline-flex items-center gap-1 rounded-full border border-rose-500/80 bg-stone-950/92 px-2 py-0.5 font-mono text-[11px] font-black text-rose-100 shadow-[0_2px_8px_rgba(0,0,0,0.85)]"
+        className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border border-rose-500/80 bg-stone-950/92 px-2 py-0.5 font-mono text-[11px] font-black text-rose-100 shadow-[0_2px_8px_rgba(0,0,0,0.85)]"
       >
         {preview.isStunned ? (
           <span className="text-[10px] font-bold text-stone-400">STUNNED</span>
@@ -734,6 +796,13 @@ export function CombatScreen() {
           <>
             <IntentAttackIcon className="h-3.5 w-3.5" />
             <span>×{intent.lane_weapons.length}</span>
+          </>
+        ) : isCrossLock ? (
+          <>
+            <IntentArtilleryIcon className="h-3.5 w-3.5" />
+            <span className="text-[10px] font-bold text-amber-300">
+              LOCK CROSS{nextCrossDmg ? ` ${nextCrossDmg}` : ''}
+            </span>
           </>
         ) : (
           <>
@@ -766,7 +835,8 @@ export function CombatScreen() {
             )}
             {intent.action.status_id && (
               <span className="text-[9px] font-bold text-amber-300">
-                {intent.action.status_id.slice(0, 4)}
+                {STATUS_VISUAL_STYLES[intent.action.status_id]?.shortCode ??
+                  intent.action.status_id.slice(0, 4)}
               </span>
             )}
           </>
@@ -825,12 +895,21 @@ export function CombatScreen() {
               {encounter?.name ?? combat.encounter_id}
             </h2>
             <p className="font-mono text-[10px] text-stone-300">
-              Turn {combat.turn} · {isDeployment ? 'DEPLOYMENT' : combat.phase}
+              Turn {combat.turn} · {formatCombatPhase(combat.phase)}
               {inputLocked && (
                 <span className="ml-1.5 text-amber-400">· Resolving...</span>
               )}
             </p>
           </div>
+          {getBattleEscalationBonus(combat.turn) > 0 && (
+            <span
+              data-testid="battle-escalation-badge"
+              title="Battle Escalation: Enemies deal stacking bonus damage from Turn 15+ and bypass Smoke starting Turn 18."
+              className="rounded border border-rose-500/80 bg-rose-950/90 px-1.5 py-0.5 font-mono text-[10px] font-bold text-rose-200 animate-pulse"
+            >
+              ESCALATION +{getBattleEscalationBonus(combat.turn)} DMG
+            </span>
+          )}
           {combat.next_artillery_discount && (
             <span
               data-testid="spotter-discount-badge"
@@ -1250,7 +1329,7 @@ export function CombatScreen() {
                                 data-testid="drop-target-badge"
                                 className="rounded bg-amber-400 px-1 font-mono text-[9px] font-black text-stone-950"
                               >
-                                DRAG CARD HERE
+                                CLICK / DROP HERE
                               </span>
                             ) : isMultiUnitSelfSelect && isActiveCardOwner ? (
                               <span
@@ -1372,8 +1451,8 @@ export function CombatScreen() {
                                   )}
                                   {unit.cargo_assigned > 0 && (
                                     <span
-                                      title={`Carrying ${unit.cargo_assigned} Cargo`}
-                                      className="inline-flex items-center gap-0.5 rounded border border-amber-500/80 bg-amber-950/90 px-1 py-0.2 font-bold text-amber-200"
+                                      title={`Carrying ${unit.cargo_assigned} Cargo — Dropping below ${unit.mod_id === 'mod_reinforced_bed' ? '25%' : '50%'} Health destroys 1 Cargo; reaching 0 Health destroys all Cargo. 0 Total Cargo = INSTANT DEFEAT!`}
+                                      className="inline-flex items-center gap-0.5 rounded border border-amber-400/90 bg-amber-950/90 px-1 py-0.2 font-bold text-amber-200 cursor-help"
                                     >
                                       <CargoIcon className="h-3 w-3" />
                                       {unit.cargo_assigned}
@@ -1687,7 +1766,13 @@ export function CombatScreen() {
 
       {/* FLOATING COLLAPSIBLE COMBAT LOG DRAWER (Fixed on right below Log button — never shifts board or clips) */}
       {logExpanded && (
-        <div className="fixed right-4 top-28 z-40 w-[340px] max-w-[92vw]">
+        <>
+          <div
+            aria-hidden="true"
+            onClick={() => setLogExpanded(false)}
+            className="fixed inset-0 z-30"
+          />
+          <div className="fixed right-4 top-28 z-40 w-[340px] max-w-[92vw]">
           <section
             data-testid="combat-log-section"
             className="panel-riveted rounded-lg p-2.5 shadow-2xl"
@@ -1770,11 +1855,87 @@ export function CombatScreen() {
                 onMouseLeave={() => setHoveredLogIndex(null)}
                 className="cursor-help rounded px-1.5 py-0.5 hover:bg-stone-800/90 hover:text-amber-100"
               >
-                {entry}
+                {formatCombatLogEntry(entry)}
               </div>
             ))}
           </div>
           </section>
+          </div>
+        </>
+      )}
+
+      {/* REQUISITION ORDER INTERACTIVE DISCARD PICKER */}
+      {pendingDiscardCardId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+          <div
+            data-testid="discard-picker-modal"
+            className="w-full max-w-md rounded-lg border border-amber-500/80 bg-stone-900 p-4 shadow-2xl space-y-3"
+          >
+            <header className="border-b border-stone-800 pb-2">
+              <h3 className="text-sm font-bold text-amber-300">
+                Requisition Order — Choose 1 Card to Discard
+              </h3>
+              <p className="text-xs text-stone-400">
+                Discarding an Overheat or Gridlock grants +1 CP.
+              </p>
+            </header>
+            <div className="grid max-h-60 gap-1.5 overflow-y-auto">
+              {combat.hand
+                .filter((c) => c.instance_id !== pendingDiscardCardId)
+                .map((c) => {
+                  const baseDef = CARD_BY_ID.get(c.card_id);
+                  const effDef = baseDef
+                    ? getEffectiveCardDef(baseDef, c.upgraded)
+                    : null;
+                  const grantsBonusCp =
+                    c.card_id === 'card_overheat' ||
+                    c.card_id === 'card_gridlock';
+                  return (
+                    <button
+                      key={c.instance_id}
+                      type="button"
+                      data-testid={`discard-pick-${c.card_id}`}
+                      onClick={() => {
+                        soundManager.play('card_play');
+                        setPendingDiscardCardId(null);
+                        playSelectedCard({
+                          discardCardInstanceId: c.instance_id,
+                        });
+                        setSelectedMoverId(null);
+                        setSelectedSourceUnitId(null);
+                        setHoveredCardInstanceId(null);
+                      }}
+                      className={`flex items-center justify-between rounded border px-3 py-2 text-left text-xs transition cursor-pointer ${
+                        grantsBonusCp
+                          ? 'border-emerald-500/80 bg-emerald-950/40 text-emerald-100 hover:border-emerald-300'
+                          : 'border-stone-700 bg-stone-950 text-stone-200 hover:border-amber-400'
+                      }`}
+                    >
+                      <span className="font-bold">
+                        {effDef?.name ?? c.card_id}
+                        {c.upgraded ? '+' : ''}
+                      </span>
+                      {grantsBonusCp ? (
+                        <span className="rounded bg-emerald-600/30 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
+                          +1 CP BONUS
+                        </span>
+                      ) : (
+                        <span className="font-mono text-[10px] text-stone-400">
+                          {effDef?.cp_cost ?? '—'} CP
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+            </div>
+            <button
+              type="button"
+              onClick={() => setPendingDiscardCardId(null)}
+              className="w-full rounded border border-stone-700 bg-stone-800 py-1.5 text-xs font-semibold text-stone-300 hover:bg-stone-700 cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
         </div>
       )}
 
@@ -1838,10 +1999,11 @@ export function CombatScreen() {
             >
               <AnimatePresence mode="popLayout">
                 {combat.hand.map((cardInst, idx) => {
-                  const def = CARD_BY_ID.get(cardInst.card_id);
-                  if (!def) {
+                  const baseDef = CARD_BY_ID.get(cardInst.card_id);
+                  if (!baseDef) {
                     return null;
                   }
+                  const def = getEffectiveCardDef(baseDef, cardInst.upgraded);
                   const isSelected =
                     selectedCardInstanceId === cardInst.instance_id;
                   const isHovered =
@@ -1947,12 +2109,18 @@ export function CombatScreen() {
                     <TacticalCard
                       key={cardInst.instance_id}
                       def={def}
+                      upgraded={cardInst.upgraded}
                       effectiveCpCost={effectiveCp}
                       effectiveAmmoCost={effectiveAmmo}
                       matchingUnits={matchingUnits}
                       isSelected={isSelected}
                       isHovered={isHovered}
                       disabled={disabled}
+                      disabledReason={
+                        !baseValidation.valid
+                          ? formatValidationReason(baseValidation.reason)
+                          : undefined
+                      }
                       fanIndex={idx}
                       fanTotal={combat.hand.length}
                       draggable={cardDraggable}
@@ -2017,6 +2185,7 @@ export function CombatScreen() {
               disabled={combat.phase !== 'PLAYER_TURN' || inputLocked}
               onClick={() => {
                 soundManager.play('turn_bell');
+                setLogExpanded(false);
                 endCombatTurn();
               }}
               className="panel-chamfer border-2 border-[#c29b59] bg-gradient-to-b from-[#3d4d59] via-[#2b3640] to-[#1b2229] px-5 py-3 text-sm sm:text-base font-black uppercase tracking-wider text-amber-100 shadow-[0_6px_18px_rgba(0,0,0,0.7)] transition hover:border-amber-300 hover:brightness-115 active:translate-y-0.5 disabled:opacity-45 cursor-pointer"

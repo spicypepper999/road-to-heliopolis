@@ -149,7 +149,7 @@ export function applyStatusEffect(
     return holder.status_effects;
   }
   // Battle Tank is immune to SUPPRESSED.
-  if (statusId === 'SUPPRESSED' && holder.unit_id === 'unit_lg_landship') {
+  if (statusId === 'SUPPRESSED' && holder.unit_id === 'unit_lg_tank') {
     return holder.status_effects;
   }
 

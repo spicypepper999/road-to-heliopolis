@@ -123,6 +123,11 @@ describe('JSON Data Catalogs & Schema Integrity', () => {
       if (card.cp_cost !== null) {
         expect(card.cp_cost).toBeGreaterThanOrEqual(0);
       }
+      if (card.rarity !== 'STATUS') {
+        expect(card.upgrade, `League card ${card.id} must define an upgrade spec`).toBeDefined();
+        expect(card.upgrade?.description.length, `Upgrade description missing on ${card.id}`).toBeGreaterThan(0);
+        expect(card.upgrade?.effects.length, `Upgrade effects missing on ${card.id}`).toBeGreaterThan(0);
+      }
       for (const effect of card.effects) {
         if (effect.status_id) {
           expect(
@@ -262,8 +267,8 @@ describe('Zustand Store Default League RunState', () => {
     expect(run.resources).toEqual({
       scrap: 60,
       fuel: 20,
-      supplies: 20,
-      ammo: 16,
+      supplies: 16,
+      ammo: 12,
       cargo: 4,
       max_cargo: 4,
       bounty: 0,

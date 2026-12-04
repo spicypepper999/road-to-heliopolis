@@ -73,6 +73,9 @@ export function applyBivouacAction(
       if (!target) {
         throw new Error(`Card not found in deck: ${action.cardInstanceId}`);
       }
+      if (target.upgraded) {
+        throw new Error(`Card is already upgraded: ${action.cardInstanceId}`);
+      }
       return {
         ...runState,
         phase: 'MAP_NAVIGATION',

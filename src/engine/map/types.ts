@@ -33,7 +33,7 @@ export const TERRAIN_CONFIGS: Record<TerrainType, TerrainConfig> = {
   RAIDER_PASS: {
     id: 'RAIDER_PASS',
     name: 'Raider Pass',
-    fuel_mult: 0.75,
+    fuel_mult: 1.0,
     scrap_mult: 1.2,
     ambush_delta: 0.15,
   },

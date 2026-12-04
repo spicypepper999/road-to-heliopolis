@@ -26,7 +26,7 @@ export function RunSummaryModal() {
   });
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/85 p-4 pt-16">
+    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/85 px-4 pt-36 pb-6">
       <div className="w-full max-w-md rounded-lg border border-amber-600 bg-stone-900 p-6 text-center shadow-2xl space-y-4">
         <h2
           className={`text-2xl font-bold ${

@@ -341,7 +341,7 @@ export function canUnitMove(
   if (!def) {
     return { allowed: false, reason: 'Unknown unit definition.' };
   }
-  if (unit.unit_id === 'unit_lg_landship') {
+  if (unit.unit_id === 'unit_lg_tank') {
     return { allowed: false, reason: 'Battle Tank cannot move during combat.' };
   }
   if (

@@ -26,13 +26,13 @@ However, the playtest uncovered **11 critical P0/P1 bugs** (9 of which were patc
 | **P1** | Bug | **Dead Units Blocked 6-Unit Roster Cap & Accepted Settlement Mods** (`settlement.ts`, `eventResolver.ts`, `SettlementModal.tsx`). | **FIXED & VERIFIED** |
 | **P1** | Bug | **`Requisition Order` Ignored Discard & +1 CP Effect** (`cardResolver.ts` skipped `DISCARD` whenever UI omitted `discardCardInstanceId`); **`evt_gunsmith` *Remove Dead Weight* ate 35 Scrap without removing a card** (`EventModal.tsx`). | **FIXED & VERIFIED** |
 | **P1** | UI Bugs | `EventModal` React `<p>`-inside-`<p>` console errors; `BivouacModal` stale `selectedCardId` crash after unit death; stuck `MapNodeTooltip` over modals; 6–7+ card hand occluding `CP` & `End Turn`. | **FIXED & VERIFIED** |
-| **P1** | Feature Gap | **Card Upgrades (`upgraded: true`) Have Zero Combat Effect** — Bivouac *Upgrade Card* and *Stranded Diesel-Wright* are currently 100% cosmetic (undocumented in `/docs`). | **OPEN (Needs Spec)** |
-| **P1** | Mechanics | **45+ Turn Infinite Combat Stalemates** (10 occurrences in 800 runs): 0-offense Bullion Hauler looping `Convoy Plating` or infinite `Smoke Round` vs. 4–5 Armor enemies with no stalemate breaker. | **OPEN (Design)** |
-| **P2** | Balance | **Act 1 Boss Cliff (`boss_s1_tollgate`)**: Casual/Novice players cruise to Row 11 at 100% HP & 4/4 Cargo, then suffer 0% win rate against 4–5 Armor + Cross-AOE + Enfilade + infinite `SUPPRESSED` summons. | **OPEN (Tuning)** |
-| **P2** | Balance | **Settlement Trade-then-Raid Exploit & Bounty Inversion**: Players can spend all Scrap then Raid the same Settlement; getting caught (`+1 Bounty` + full Elite loot/Relic) is strictly better than clean escape (`+2 Bounty` = permanent trade lockout). | **OPEN (Tuning)** |
-| **P2** | Balance | **`RAIDER_PASS` Strictly Dominates `SALT_FLATS` at 0 Bounty** (`0.75×` Fuel + `+20%` Scrap vs. `1.0×` Fuel + `0%` Scrap); Supplies & Ammo have almost zero depletion pressure in Act 1; Skirmish encounters repeat back-to-back (`5/5` Scouts on Seed `1001`). | **OPEN (Tuning)** |
-| **P2** | Bug / Edge | `PASSIVE_HEAVY_ORDNANCE` taxes 0-damage `Artillery Smoke` `+1 Ammo`; `card_lg_logistics_order` UI lacks an interactive discard picker (currently uses smart auto-discard prioritizing Overheat/Gridlock); `Siege Catapult` charge turn has no damage/AoE indicator on Turn 1. | **OPEN (Polish)** |
-| **P3** | UX Polish | Raw internal IDs/enums exposed in UI (`DIRECT_SAME_LANE`, `PLAYER_TURN`, `escape_progress`, `en_rammer`, toast IDs); disabled cards & status icons lack explanatory hover tooltips; self-buff drag-to-play requires 2-step click-then-drag friction. | **OPEN (UX)** |
+| **P1** | Feature Gap | **Card Upgrades (`upgraded: true`) Have Zero Combat Effect** — All 52 League cards now define explicit `upgrade` specs in `cards.json`, wired through `getEffectiveCardDef`, `cardResolver.ts`, `TacticalCard.tsx`, and Before→After preview in `BivouacModal.tsx`. | **FIXED & VERIFIED** |
+| **P1** | Mechanics | **45+ Turn Infinite Combat Stalemates** (10 occurrences in 800 runs) — Added Turn 15+ Battle Escalation (`+(turn-14)*2` enemy damage) + Turn 18+ saturation fire (Smoke bypass & lane-lock fallback); reduced stalls from `10 → 0` across 800 runs. | **FIXED & VERIFIED** |
+| **P2** | Balance | **Act 1 Boss Cliff (`boss_s1_tollgate`)** — Lowered Militia Turret `armor_override` (`4 → 3`) while retaining the 3-turn Gate Bastion summon cycle and keeping `enc_s1_rammers` positioning puzzle intact; added `Field Weld` uncapped hull repair and Combat Engineers `+3` repair. | **FIXED & VERIFIED** |
+| **P2** | Balance | **Settlement Raid Bounty Inversion & Bounty Hunter Loophole** — Inverted Raid outcomes to 50/50 (`50%` Militia Ambush `+2 Bounty` / `50%` Clean Getaway `+1 Bounty`, keeping Trade & Raid non-exclusive by design), added `-1 Bounty` clearing on Bounty Hunter victory, and extended Bounty ambush checks to `RAIDER_PASS` skirmishes. | **FIXED & VERIFIED** |
+| **P2** | Balance | **Terrain, Economy & Encounter Variety** — Raised `RAIDER_PASS` `fuel_mult: 1.0`, tightened starting resources (`Supplies: 16`, `Ammo: 12`) & salvage multiplier (`2×` Scrap/Fuel, `1×` Supplies/Ammo), and added `lastEncounterId` anti-repeat on Skirmishes/Elites. | **FIXED & VERIFIED** |
+| **P2** | Bug / Edge | Scoped `PASSIVE_HEAVY_ORDNANCE` `+1 Ammo` tax to damage-dealing `ARTILLERY` cards (`Artillery Smoke` = 0 Ammo); added interactive `Requisition Order` discard picker modal; added `LOCK CROSS 9` Siege Catapult telegraph badge; clarified `PASSIVE_MASSED_FIRE` & diagonal `Shift Formation` text. | **FIXED & VERIFIED** |
+| **P3** | UX Polish | Humanized all exposed UI enums/IDs (`formatters.ts`, `units.json`, `cards.json`, `useGameStore` toasts); added disabled-card hover reasons, Supply Truck & Cargo `0 = INSTANT DEFEAT` tooltips, Settlement recruit upkeep badges, click-to-activate self-buffs, auto-closing Combat Log, and `1280×800` modal layout/sticky-header polish. | **FIXED & VERIFIED** |
 
 ---
 
@@ -61,7 +61,7 @@ However, the playtest uncovered **11 critical P0/P1 bugs** (9 of which were patc
 | **Tier 3A — Armored Phalanx** | Full-Act macro + AP/Massed Fire | `1001` | **`VICTORY`** | 11 | 6 | **2442** | **4/4** | 2/4 | `3× AP Shell` + `Optics` + `Siege Howitzer` + `War Economy` (56 dmg T3 burst) |
 | **Tier 3A — Armored Phalanx** | Full-Act macro + AP/Massed Fire | `1042` | **`VICTORY`** | 11 | 7 | **2019** | **3/4** | 2/4 | **Starter 4 units only!** `4× AP Shell` + `2× Breach-Load` + `Reactive Plate` + `Reinforced Bed` |
 | **Tier 3B — Artillery Siege** | Full-Act macro + Indirect/Ammo | `1007` | **`VICTORY`** | 11 | 6 | **2057** | **4/4** | 5/5 | `Siege Howitzer` + `Breach-Load` (`58` T1 Cross-AOE!) + `Phalanx` + `War Economy` |
-| **Tier 3B — Artillery Siege** | Full-Act macro + Indirect/Ammo | `1042` | **`VICTORY`** | 11 | 10 | **1961** | **3/4** | 3/6 | `Ironclad Landship` + `Siege Howitzer` (`85` AOE dmg in 2 turns) + `Rolling Fortress` |
+| **Tier 3B — Artillery Siege** | Full-Act macro + Indirect/Ammo | `1042` | **`VICTORY`** | 11 | 10 | **1961** | **3/4** | 3/6 | `Battle Tank` + `Siege Howitzer` (`85` AOE dmg in 2 turns) + `Rolling Fortress` |
 | **Tier 3C — High-Risk Raider** | Full-Act macro + Raids/Bounty/Escape | `1001` | `DEFEAT` | 11 (Boss) | 8 | 927 | 0/4 | 0/4 | Early Raid clean escape (`+2 Bounty`) locked out Settlements w/ **552 unspendable Scrap** |
 | **Tier 3C — High-Risk Raider** | Full-Act macro + Raids/Bounty/Escape | `1015` | **`VICTORY`** | 11 | 14 | **2549** | **3/4** | 5/5 | **Trade-then-Raid** on final Settlement → beat Militia (`+184 Scrap`, Relic, `War Economy`) |
 | **Tier 4 — Live Browser UX** | Human UI play (`http://localhost:5173`) | `#910408547` | `DEFEAT` | 11 (Boss) | 3 | 237 | 0/4 | 1/4 | Lost Mortar & Rifles in mid-act skirmishes; Hauler fell Turn 3 to Boss |
@@ -182,7 +182,7 @@ However, the playtest uncovered **11 critical P0/P1 bugs** (9 of which were patc
 | :--- | :--- | :---: | :--- |
 | **Recruits** | **Siege Howitzer** | **44.8%** (13/29) | **S-Tier Boss-Cracker:** `Siege Shell` (`10` dmg w/ passive) hits all 4 Tollgate enemies simultaneously (`58` dmg doubled w/ `Breach-Load`). |
 | | **Quad-Flak Truck** | **33.3%** (7/21) | **A-Tier:** Double `Massed Fire` count + `SHREDDED` shreds Armor walls fast. |
-| | **Ironclad Landship** | **30.0%** (6/20) | **A-Tier:** 38 HP / 6 Armor / `AP 2` anchor that trivializes Frontline pressure. |
+| | **Battle Tank** | **30.0%** (6/20) | **A-Tier:** 38 HP / 6 Armor / `AP 2` anchor that trivializes Frontline pressure. |
 | | **Command Car** | **17.9%** (5/28) *(LLM: S-Tier)* | **LLM S-Tier (110 Scrap):** +1 T1 draw, 0-CP `Priority Target`, 2× `Tactical Relay`, Rigid Doctrine negation — arguably underpriced at 110 Scrap. |
 | | **Combat Engineers** | **4.5%** (1/22) | **Underperformer:** +2 post-combat repair + 5-dmg carbine can't crack Boss Armor; fragile 14 HP / 1 Arm. |
 | **Mods** | **Autoloader** | **25.5%** (12/47) | Strong on Mortar/Howitzer/AP-Heavy Half-Track. |
@@ -276,3 +276,31 @@ node scripts/playtest/run.mjs cli init --session .playtest-results/run.json --se
 node scripts/playtest/run.mjs cli map --session .playtest-results/run.json
 node scripts/playtest/run.mjs cli act --session .playtest-results/run.json --action 0
 ```
+
+---
+
+## 10. Post-Remediation Verification & 800-Seed Benchmark Comparison
+
+After implementing all approved P1–P3 remediations (Card Upgrades across all 52 League cards, Turn 15+ Battle Escalation & Turn 18+ saturation fire, Militia Turret armor `4 → 3`, `Supplies: 16` / `Ammo: 12` starting resources, `1×` Supplies/Ammo salvage, `RAIDER_PASS` `fuel_mult: 1.0` + Bounty ambush checks, 50/50 inverted Raid Bounty, `-1 Bounty` clearing on Bounty Hunter kills, `Field Weld` uncapped healing, Combat Engineers `+3` repair, `PASSIVE_HEAVY_ORDNANCE` damage-only Ammo tax, `unit_lg_tank` rename, encounter anti-repeat, and the full UI/UX polish pass), we re-ran the full verification suite:
+
+- **Vitest Unit & Integrity Suites:** `98/98` passed across `18` test files (including `playtestRemediation.test.ts` and card-upgrade cross-reference validation in `dataIntegrity.test.ts`).
+- **TypeScript & Vite Production Build:** `tsc --noEmit && vite build` passed with `0` errors.
+- **Live Browser UX Verification (`http://localhost:5173`, `1280×800`):** Verified `0` console/page errors, updated starting resources (`60 / 20 / 16 / 12 / 4/4`), Cargo & Supply Truck instant-defeat tooltips, humanized combat/card/drawer/log labels, click-to-activate self-buffs, disabled-card hover tooltips, auto-closing Combat Log, Settlement upkeep badges & 50/50 Raid text, and clean un-occluded Settlement modal scrolling + sticky header + `Depart`.
+
+### 800-Seed Headless Comparison (Seeds `1001–1200` × 4 Tiers)
+
+| Tier | Post-Patch Win Rate | **Post-Remediation Win Rate** | Reach Boss | Boss Clear | Avg Score | Fuel Deficits | Supply Deficits | Violations / Stalls |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Tier 0 — Random** | 0.0% (0/200) | **0.0% (0/200)** | 2.0% | 0.0% | 59.6 | 0.69 | 0.03 | **0** |
+| **Tier 1 — Reactive** | 0.0% (0/200) | **0.0% (0/200)** | 20.5% | 0.0% | 268.2 | 0.39 | 0.18 | **0** |
+| **Tier 2 — Tactical** | 1.0% (2/200) | **3.0% (6/200)** | 82.0% | 3.7% | 515.6 | 0.24 | 0.10 | **0** *(was 3)* |
+| **Tier 3 — Strategic** | 16.5% (33/200) | **11.5% (23/200)** | 90.5% | 12.7% | 657.1 | 0.54 | 0.42 | **0** *(was 7)* |
+
+### Key Post-Remediation Telemetry Shifts (Tier 3 Strategic)
+- **Zero Violations & Zero Combat Stalls (`10 → 0`):** Battle Escalation (Turn 15+ damage scaling, Turn 18+ saturation fire) completely eliminated all 45-turn combat softlocks across all 800 runs.
+- **Real Three-Resource Survival Pressure:** Tightening starting `Supplies (20 → 16)` / `Ammo (16 → 12)` and `1×` Supplies/Ammo salvage brought Row 11 arrival averages from **17.9 Supplies / 14.9 Ammo → 6.6 Supplies / 8.0 Ammo** (and raised Settlement Supply/Ammo purchases from `0.09 / 0.00` to `0.50 / 0.84` per visit), turning Supplies and Ammo into active strategic decisions alongside Fuel (`5.6` avg at Row 11). This tightened bot economy explains Tier 3 bot's modest win-rate pullback (`16.5% → 11.5%`) even as Tier 2 Tactical tripled (`1.0% → 3.0%`) thanks to real Card Upgrades and Militia Turret Armor `3`.
+- **Unit & Recruit Balance Improvements:**
+  - **Battle Tank (`unit_lg_tank`):** **47.4%** Boss win rate (`9/19`) — strongest frontline anchor recruit in Act 1.
+  - **Quad-Flak Truck:** **37.0%** (`10/27`), **Siege Howitzer:** **27.3%** (`9/33`).
+  - **Combat Engineers:** Jumped from **4.5% → 14.3%** (`3/21`) after the `+3` post-combat vehicle repair buff.
+

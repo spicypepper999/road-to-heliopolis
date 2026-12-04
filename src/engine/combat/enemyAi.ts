@@ -290,6 +290,37 @@ export function rollAllEnemyIntents(
   };
 }
 
+export const BATTLE_ESCALATION_START_TURN = 15;
+export const BATTLE_ESCALATION_SMOKE_BYPASS_TURN = 18;
+
+/**
+ * Battle Escalation stalemate prevention: starting Turn 15, enemies gain +(turn - 14) * 2
+ * flat bonus damage on all attacks (Turn 15: +2, Turn 16: +4, etc.).
+ */
+export function getBattleEscalationBonus(turn: number): number {
+  return turn >= BATTLE_ESCALATION_START_TURN
+    ? (turn - (BATTLE_ESCALATION_START_TURN - 1)) * 2
+    : 0;
+}
+
+function pickNearestAlivePlayerTile(
+  state: CombatState,
+  fromLane: LaneIndex,
+): RelativeTileCoordinate | null {
+  const alive = getAlivePlayerUnits(state);
+  if (alive.length === 0) return null;
+  const sorted = [...alive].sort((a, b) => {
+    const distDiff =
+      Math.abs(a.position.lane - fromLane) -
+      Math.abs(b.position.lane - fromLane);
+    if (distDiff !== 0) return distDiff;
+    if (a.position.row !== b.position.row) return a.position.row - b.position.row;
+    return a.position.lane - b.position.lane;
+  });
+  const target = sorted[0];
+  return target ? { lane: target.position.lane, row: target.position.row } : null;
+}
+
 function getEnemyAllyDamageBuff(state: CombatState): number {
   return getAliveEnemyUnits(state).reduce((bonus, enemy) => {
     const def = ENEMY_BY_ID.get(enemy.enemy_id);
@@ -315,7 +346,8 @@ export interface EnemyIntentDamagePreview {
 /**
  * Computes the live outgoing damage preview for an enemy's current intent,
  * applying status reductions (SUPPRESSED x0.5 floor, STUNNED -> 0, SMOKE -> 0
- * for DIRECT fire) and bonuses (Rigid Doctrine flank bonus, Command Dreadnought aura).
+ * for DIRECT fire before Turn 18) and bonuses (Rigid Doctrine flank bonus,
+ * Command Dreadnought aura, Turn 15+ Battle Escalation).
  */
 export function getEnemyIntentDamagePreview(
   state: CombatState,
@@ -327,13 +359,17 @@ export function getEnemyIntentDamagePreview(
     intent?.isFlanking && rawBase > 0
       ? getRigidDoctrineFlankDamageBonus(state)
       : 0;
-  const allyDamageBuff = rawBase > 0 ? getEnemyAllyDamageBuff(state) : 0;
+  const escalationBonus = rawBase > 0 ? getBattleEscalationBonus(state.turn) : 0;
+  const allyDamageBuff =
+    (rawBase > 0 ? getEnemyAllyDamageBuff(state) : 0) + escalationBonus;
   const isStunned = hasStatus(enemy, 'STUNNED');
   const isSuppressed = hasStatus(enemy, 'SUPPRESSED');
   const isDirect =
     intent?.action.targeting === 'DIRECT_SAME_LANE' ||
     intent?.action.targeting === 'DIRECT_ADJACENT_LANE';
+  const ignoreSmoke = state.turn >= BATTLE_ESCALATION_SMOKE_BYPASS_TURN;
   const isSmokedOut =
+    !ignoreSmoke &&
     isDirect &&
     hasSmokeOnTile(state, 'ENEMY', enemy.position.lane, enemy.position.row);
 
@@ -479,7 +515,13 @@ function resolveEnemySingleAction(
 
   // 3. Determine targets and apply damage/status
   const suppressed = hasStatus(enemy, 'SUPPRESSED');
-  const allyBuff = getEnemyAllyDamageBuff(state);
+  const escalationBonus = getBattleEscalationBonus(state.turn);
+  const allyBuff = getEnemyAllyDamageBuff(state) + escalationBonus;
+  const ignoreSmokeEscalation =
+    state.turn >= BATTLE_ESCALATION_SMOKE_BYPASS_TURN;
+  const targetLookupState: CombatState = ignoreSmokeEscalation
+    ? { ...state, tile_statuses: [] }
+    : state;
   const retaliatedBarricadeIds = new Set<string>();
 
   const hitTile = (
@@ -616,7 +658,10 @@ function resolveEnemySingleAction(
         hitTile(tile, action.damage, isAoe);
       }
     } else if (action.targeting === 'DIRECT_SAME_LANE') {
-      if (hasSmokeOnTile(state, 'ENEMY', activeLane, enemy.position.row)) {
+      if (
+        !ignoreSmokeEscalation &&
+        hasSmokeOnTile(state, 'ENEMY', activeLane, enemy.position.row)
+      ) {
         state = {
           ...state,
           log: [
@@ -627,8 +672,17 @@ function resolveEnemySingleAction(
       } else {
         // Always dynamically re-evaluate DIRECT_SAME_LANE at resolution time
         // so moving into/out of a lane before enemy turn plugs or opens Enfilade Flank Shots.
-        const resolved = resolveDirectSameLaneTarget(state, 'PLAYER', activeLane);
-        if (resolved.targetCoord) {
+        const resolved = resolveDirectSameLaneTarget(
+          targetLookupState,
+          'PLAYER',
+          activeLane,
+        );
+        const targetCoord =
+          resolved.targetCoord ??
+          (ignoreSmokeEscalation
+            ? pickNearestAlivePlayerTile(state, activeLane)
+            : null);
+        if (targetCoord) {
           const flankBonus = resolved.isFlanking
             ? getRigidDoctrineFlankDamageBonus(state)
             : 0;
@@ -637,19 +691,19 @@ function resolveEnemySingleAction(
               ...state,
               log: [
                 ...state.log,
-                `${enemy.enemy_id} executed an Enfilade Flank Shot${flankBonus > 0 ? ` (+${flankBonus} Rigid Doctrine)` : ''} -> (${resolved.targetCoord.lane},${resolved.targetCoord.row})!`,
+                `${enemy.enemy_id} executed an Enfilade Flank Shot${flankBonus > 0 ? ` (+${flankBonus} Rigid Doctrine)` : ''} -> (${targetCoord.lane},${targetCoord.row})!`,
               ],
             };
           }
-          emitEnemyAttack(resolved.targetCoord, resolved.isFlanking);
-          hitTile(resolved.targetCoord, action.damage + flankBonus, false);
+          emitEnemyAttack(targetCoord, resolved.isFlanking);
+          hitTile(targetCoord, action.damage + flankBonus, false);
           if (
             action.rear_splash_damage &&
             !resolved.isFlanking &&
-            resolved.targetCoord.row === ROW_FRONT
+            targetCoord.row === ROW_FRONT
           ) {
             hitTile(
-              { lane: resolved.targetCoord.lane, row: ROW_REAR },
+              { lane: targetCoord.lane, row: ROW_REAR },
               action.rear_splash_damage,
               true,
             );
@@ -660,7 +714,10 @@ function resolveEnemySingleAction(
       emitEnemyAttack(lockedTarget, false);
       hitTile(lockedTarget, action.damage, false);
     } else if (action.targeting === 'DIRECT_ADJACENT_LANE') {
-      if (hasSmokeOnTile(state, 'ENEMY', activeLane, enemy.position.row)) {
+      if (
+        !ignoreSmokeEscalation &&
+        hasSmokeOnTile(state, 'ENEMY', activeLane, enemy.position.row)
+      ) {
         state = {
           ...state,
           log: [
@@ -674,12 +731,26 @@ function resolveEnemySingleAction(
           activeLane,
           ...getAdjacentLanes(activeLane).filter((l) => l !== activeLane),
         ];
+        let hitAny = false;
         for (const lane of candidateLanes) {
-          const targetTile = resolveDirectLaneTarget(state, 'PLAYER', lane);
+          const targetTile = resolveDirectLaneTarget(
+            targetLookupState,
+            'PLAYER',
+            lane,
+          );
           if (targetTile) {
             emitEnemyAttack(targetTile, false);
             hitTile(targetTile, action.damage, false);
+            hitAny = true;
             break;
+          }
+        }
+        // Turn 18+ Battle Escalation saturation fire breaks lane-lock against isolated units.
+        if (!hitAny && ignoreSmokeEscalation) {
+          const fallbackTile = pickNearestAlivePlayerTile(state, activeLane);
+          if (fallbackTile) {
+            emitEnemyAttack(fallbackTile, false);
+            hitTile(fallbackTile, action.damage, false);
           }
         }
       }

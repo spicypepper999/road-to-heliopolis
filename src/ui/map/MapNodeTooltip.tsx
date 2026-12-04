@@ -124,7 +124,8 @@ export const MapNodeTooltip = memo(function MapNodeTooltip({
   const terrainConfig = edge ? TERRAIN_CONFIGS[edge.terrain] : null;
   const terrainVisual = edge ? TERRAIN_VISUAL_META[edge.terrain] : null;
   const ambushChance =
-    node.type === 'NODE_UNKNOWN'
+    node.type === 'NODE_UNKNOWN' ||
+    (node.type === 'NODE_SKIRMISH' && edge?.terrain === 'RAIDER_PASS')
       ? calculateBountyAmbushChance(run.resources.bounty, edge)
       : 0;
 

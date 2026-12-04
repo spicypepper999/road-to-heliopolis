@@ -7,6 +7,7 @@ import {
   UNIT_BY_ID,
 } from '../data';
 import {
+  getEffectiveCardDef,
   getEffectiveUnitArmor,
   getRosterUnitEffectiveArmor,
 } from '../engine/combat';
@@ -17,6 +18,7 @@ import {
   CardDescription,
   getMatchingUnitNames,
 } from './CardDescription';
+import { formatRelicTrigger, formatTargetingMode } from './formatters';
 import { StatusBadge } from './StatusBadge';
 
 export type InspectorTab = 'UNITS' | 'DECK' | 'RELICS' | 'FACTION';
@@ -288,7 +290,7 @@ export function CaravanDrawer({
                         )}
                         {def?.targeting && (
                           <span className="rounded bg-stone-950 px-1.5 py-0.5 text-amber-300">
-                            {def.targeting}
+                            {formatTargetingMode(def.targeting)}
                           </span>
                         )}
                         {unit.cargo_assigned > 0 && (
@@ -372,14 +374,16 @@ export function CaravanDrawer({
               ) : (
                 <div className="grid gap-2 sm:grid-cols-2">
                   {visibleCards.map((cardInst) => {
-                    const def = CARD_BY_ID.get(cardInst.card_id);
-                    if (!def) {
+                    const baseDef = CARD_BY_ID.get(cardInst.card_id);
+                    if (!baseDef) {
                       return null;
                     }
+                    const def = getEffectiveCardDef(baseDef, cardInst.upgraded);
                     const tagStyle = CARD_UNIT_TAG_STYLES[def.unit_tag];
                     const matchingUnits = getMatchingUnitNames(
                       def.unit_tag,
                       displayUnits,
+                      def.unit_id,
                     );
                     return (
                       <div
@@ -424,7 +428,7 @@ export function CaravanDrawer({
                         </div>
                         <CardDescription text={def.description} />
                         <div className="border-t border-stone-800 pt-1 font-mono text-[10px] text-stone-500">
-                          {def.targeting ?? 'UNPLAYABLE'}
+                          {formatTargetingMode(def.targeting)}
                         </div>
                       </div>
                     );
@@ -468,7 +472,7 @@ export function CaravanDrawer({
                           {relic.description}
                         </p>
                         <div className="font-mono text-[10px] text-stone-500">
-                          Trigger: {relic.trigger}
+                          Trigger: {formatRelicTrigger(relic.trigger)}
                         </div>
                       </div>
                     );

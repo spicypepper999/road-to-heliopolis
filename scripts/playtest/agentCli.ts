@@ -8,6 +8,7 @@ import {
   RELIC_BY_ID,
   UNIT_BY_ID,
 } from '../../src/data';
+import { getEffectiveCardDef } from '../../src/engine/combat';
 import { calculateFinalScore, calculateTravelUpkeep } from '../../src/engine/economy';
 import { getMapNode } from '../../src/engine/map';
 import { useGameStore, type GameStoreState } from '../../src/store/useGameStore';
@@ -32,6 +33,7 @@ function extractSerializableSlice(state: GameStoreState): SerializedStoreSlice {
     visitedNodeIds: state.visitedNodeIds,
     visitedEdgeIds: state.visitedEdgeIds,
     visitedEventIds: state.visitedEventIds,
+    lastEncounterId: state.lastEncounterId,
     lastEdge: state.lastEdge,
     combat: state.combat,
     combatEventBatchId: state.combatEventBatchId,
@@ -200,7 +202,8 @@ function formatStateSummary(session: CliSessionFile): string {
 
     lines.push(`  HAND (${c.hand.length}) | Draw:${c.draw_pile.length} Discard:${c.discard_pile.length} Exhaust:${c.exhaust_pile.length}:`);
     for (const h of c.hand) {
-      const def = CARD_BY_ID.get(h.card_id);
+      const baseDef = CARD_BY_ID.get(h.card_id);
+      const def = baseDef ? getEffectiveCardDef(baseDef, h.upgraded) : undefined;
       lines.push(
         `    - ${def?.name ?? h.card_id}${h.upgraded ? '+' : ''} [${h.card_id}] (${def?.cp_cost ?? 'X'}CP, ${def?.targeting}): ${def?.description ?? ''}`,
       );

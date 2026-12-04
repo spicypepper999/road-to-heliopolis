@@ -391,8 +391,8 @@ export function sellCargoEmergency(
 /**
  * Loot Action — Raid Settlement:
  * - Immediate Gain: +5 Fuel, +5 Supplies, +4 Ammo, +60 Scrap
- * - 60% Chance: Immediate Town Militia Ambush (enc_el_militia) AND bounty += 1
- * - 40% Chance: No immediate fight, bounty += 2 (locks future settlements)
+ * - 50% Chance: Immediate Town Militia Ambush (enc_el_militia) AND bounty += 2 (locks future settlements)
+ * - 50% Chance: Clean getaway — no immediate fight, bounty += 1
  */
 export function raidSettlement(
   runState: RunState,
@@ -404,8 +404,8 @@ export function raidSettlement(
   }
 
   const roll = rng.next();
-  const militiaAmbush = roll < 0.6;
-  const bountyAdded = militiaAmbush ? 1 : 2;
+  const militiaAmbush = roll < 0.5;
+  const bountyAdded = militiaAmbush ? 2 : 1;
   const nextBounty = Math.min(MAX_BOUNTY, runState.resources.bounty + bountyAdded);
 
   const nextRunState: RunState = {

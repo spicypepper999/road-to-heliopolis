@@ -223,9 +223,9 @@
     "sectors": [1],
     "escape_target": null,
     "spawns": [
-      { "enemy_id": "en_turret", "position": { "lane": 0, "row": 0 }, "hull_override": 24, "armor_override": 4 },
+      { "enemy_id": "en_turret", "position": { "lane": 0, "row": 0 }, "hull_override": 24, "armor_override": 3 },
       { "enemy_id": "en_boss_gate_bastion", "position": { "lane": 1, "row": 0 } },
-      { "enemy_id": "en_turret", "position": { "lane": 2, "row": 0 }, "hull_override": 24, "armor_override": 4 },
+      { "enemy_id": "en_turret", "position": { "lane": 2, "row": 0 }, "hull_override": 24, "armor_override": 3 },
       { "enemy_id": "en_heavy_art", "position": { "lane": 1, "row": 1 } }
     ],
     "rewards": {

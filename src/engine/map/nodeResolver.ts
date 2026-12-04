@@ -41,9 +41,10 @@ export function resolveNodeEntry(
   options: {
     incomingEdge?: MapEdge;
     visitedEventIds?: readonly string[];
+    lastEncounterId?: string | null;
   } = {},
 ): NodeEntryResolution {
-  const { incomingEdge, visitedEventIds = [] } = options;
+  const { incomingEdge, visitedEventIds = [], lastEncounterId = null } = options;
 
   switch (node.type) {
     case 'NODE_SETTLEMENT':
@@ -75,12 +76,34 @@ export function resolveNodeEntry(
       };
 
     case 'NODE_SKIRMISH': {
-      const pool = ENCOUNTERS.filter(
+      // Bounty Hunter ambush check on RAIDER_PASS approaches when bounty > 0
+      if (incomingEdge?.terrain === 'RAIDER_PASS' && runState.resources.bounty > 0) {
+        const ambushChance = calculateBountyAmbushChance(
+          runState.resources.bounty,
+          incomingEdge,
+        );
+        if (ambushChance > 0 && rng.next() < ambushChance) {
+          return {
+            node_id: node.id,
+            node_type: node.type,
+            next_phase: 'COMBAT_STATE',
+            encounter_id: 'enc_el_bounty',
+            bounty_ambush_triggered: true,
+            bounty_ambush_chance: ambushChance,
+          };
+        }
+      }
+
+      const basePool = ENCOUNTERS.filter(
         (e) =>
           e.node_type === 'NODE_SKIRMISH' &&
           !e.special_trigger &&
           e.sectors.includes(runState.sector),
       );
+      const nonRepeat = lastEncounterId
+        ? basePool.filter((e) => e.id !== lastEncounterId)
+        : basePool;
+      const pool = nonRepeat.length > 0 ? nonRepeat : basePool;
       const chosen =
         pool[Math.floor(rng.next() * pool.length)] ?? pool[0];
       return {
@@ -94,12 +117,16 @@ export function resolveNodeEntry(
     }
 
     case 'NODE_ELITE': {
-      const pool = ENCOUNTERS.filter(
+      const basePool = ENCOUNTERS.filter(
         (e) =>
           e.node_type === 'NODE_ELITE' &&
           !e.special_trigger &&
           e.sectors.includes(runState.sector),
       );
+      const nonRepeat = lastEncounterId
+        ? basePool.filter((e) => e.id !== lastEncounterId)
+        : basePool;
+      const pool = nonRepeat.length > 0 ? nonRepeat : basePool;
       const chosen =
         pool[Math.floor(rng.next() * pool.length)] ?? pool[0];
       return {

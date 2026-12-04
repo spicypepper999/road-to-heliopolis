@@ -13,8 +13,20 @@
     "keywords": [],
     "description": "Deal 6 damage.",
     "effects": [
-      { "type": "DAMAGE", "value": 6 }
-    ]
+      {
+        "type": "DAMAGE",
+        "value": 6
+      }
+    ],
+    "upgrade": {
+      "description": "Deal 8 damage.",
+      "effects": [
+        {
+          "type": "DAMAGE",
+          "value": 8
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_hulldown",
@@ -30,9 +42,30 @@
     "keywords": [],
     "description": "Gain 5 Shield and FORTIFIED (1 turn).",
     "effects": [
-      { "type": "SHIELD", "value": 5 },
-      { "type": "APPLY_STATUS", "status_id": "FORTIFIED", "duration": 1 }
-    ]
+      {
+        "type": "SHIELD",
+        "value": 5
+      },
+      {
+        "type": "APPLY_STATUS",
+        "status_id": "FORTIFIED",
+        "duration": 1
+      }
+    ],
+    "upgrade": {
+      "description": "Gain 8 Shield and FORTIFIED (1 turn).",
+      "effects": [
+        {
+          "type": "SHIELD",
+          "value": 8
+        },
+        {
+          "type": "APPLY_STATUS",
+          "status_id": "FORTIFIED",
+          "duration": 1
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_riflevolley",
@@ -48,8 +81,20 @@
     "keywords": [],
     "description": "Deal 4 damage.",
     "effects": [
-      { "type": "DAMAGE", "value": 4 }
-    ]
+      {
+        "type": "DAMAGE",
+        "value": 4
+      }
+    ],
+    "upgrade": {
+      "description": "Deal 6 damage.",
+      "effects": [
+        {
+          "type": "DAMAGE",
+          "value": 6
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_suppress",
@@ -65,9 +110,30 @@
     "keywords": [],
     "description": "Deal 2 damage. Apply SUPPRESSED (1 turn).",
     "effects": [
-      { "type": "DAMAGE", "value": 2 },
-      { "type": "APPLY_STATUS", "status_id": "SUPPRESSED", "duration": 1 }
-    ]
+      {
+        "type": "DAMAGE",
+        "value": 2
+      },
+      {
+        "type": "APPLY_STATUS",
+        "status_id": "SUPPRESSED",
+        "duration": 1
+      }
+    ],
+    "upgrade": {
+      "description": "Deal 4 damage. Apply SUPPRESSED (2 turns).",
+      "effects": [
+        {
+          "type": "DAMAGE",
+          "value": 4
+        },
+        {
+          "type": "APPLY_STATUS",
+          "status_id": "SUPPRESSED",
+          "duration": 2
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_barricade",
@@ -83,9 +149,30 @@
     "keywords": [],
     "description": "Gain 5 SHIELD and BARRICADE (3): deals 3 damage to same/adjacent lane enemies that fire upon any unit in this lane this turn.",
     "effects": [
-      { "type": "SHIELD", "value": 5 },
-      { "type": "APPLY_STATUS", "status_id": "BARRICADE", "value": 3 }
-    ]
+      {
+        "type": "SHIELD",
+        "value": 5
+      },
+      {
+        "type": "APPLY_STATUS",
+        "status_id": "BARRICADE",
+        "value": 3
+      }
+    ],
+    "upgrade": {
+      "description": "Gain 7 SHIELD and BARRICADE (5): deals 5 damage to same/adjacent lane enemies that fire upon any unit in this lane this turn.",
+      "effects": [
+        {
+          "type": "SHIELD",
+          "value": 7
+        },
+        {
+          "type": "APPLY_STATUS",
+          "status_id": "BARRICADE",
+          "value": 5
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_hemortar",
@@ -96,14 +183,39 @@
     "unit_tag": "ARTILLERY",
     "unit_id": "unit_lg_mortar",
     "cp_cost": 1,
-    "resource_cost": { "ammo": 1 },
+    "resource_cost": {
+      "ammo": 1
+    },
     "targeting": "INDIRECT_ANY",
     "keywords": [],
     "description": "Costs 1 Ammo. Deal 7 damage. Apply SUPPRESSED (1 turn).",
     "effects": [
-      { "type": "DAMAGE", "value": 7, "damage_type": "EXPLOSIVE" },
-      { "type": "APPLY_STATUS", "status_id": "SUPPRESSED", "duration": 1 }
-    ]
+      {
+        "type": "DAMAGE",
+        "value": 7,
+        "damage_type": "EXPLOSIVE"
+      },
+      {
+        "type": "APPLY_STATUS",
+        "status_id": "SUPPRESSED",
+        "duration": 1
+      }
+    ],
+    "upgrade": {
+      "description": "Costs 1 Ammo. Deal 9 damage. Apply SUPPRESSED (1 turn).",
+      "effects": [
+        {
+          "type": "DAMAGE",
+          "value": 9,
+          "damage_type": "EXPLOSIVE"
+        },
+        {
+          "type": "APPLY_STATUS",
+          "status_id": "SUPPRESSED",
+          "duration": 1
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_smoke_round",
@@ -117,10 +229,25 @@
     "resource_cost": {},
     "targeting": "TILE_ANY",
     "keywords": [],
-    "description": "Deal 0 damage. Apply SMOKE (1 turn) to selected tile.",
+    "description": "Deal 0 damage. Apply SMOKE (1 turn) to selected tile (blocks incoming and outgoing direct fire).",
     "effects": [
-      { "type": "APPLY_STATUS", "status_id": "SMOKE", "duration": 1 }
-    ]
+      {
+        "type": "APPLY_STATUS",
+        "status_id": "SMOKE",
+        "duration": 1
+      }
+    ],
+    "upgrade": {
+      "cp_cost": 0,
+      "description": "Deal 0 damage. Apply SMOKE (1 turn) to selected tile (blocks incoming and outgoing direct fire).",
+      "effects": [
+        {
+          "type": "APPLY_STATUS",
+          "status_id": "SMOKE",
+          "duration": 1
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_shift",
@@ -133,10 +260,27 @@
     "resource_cost": {},
     "targeting": "ALLY_ANY",
     "keywords": [],
-    "description": "Move 1 unit to an adjacent empty tile OR swap 2 adjacent units.",
+    "description": "Move 1 unit to an orthogonally adjacent empty tile OR swap 2 adjacent (orthogonal or diagonal) units.",
     "effects": [
-      { "type": "SWAP", "value": 1, "notes": "Move to adjacent empty tile or swap 2 adjacent friendly units." }
-    ]
+      {
+        "type": "SWAP",
+        "value": 1,
+        "notes": "Move to adjacent empty tile or swap 2 adjacent friendly units."
+      }
+    ],
+    "upgrade": {
+      "keywords": [
+        "IGNORE_RIGID_DOCTRINE"
+      ],
+      "description": "Move 1 unit to an orthogonally adjacent empty tile OR swap 2 adjacent (orthogonal or diagonal) units (Ignores Rigid Doctrine).",
+      "effects": [
+        {
+          "type": "SWAP",
+          "value": 1,
+          "notes": "Move to adjacent empty tile or swap 2 adjacent friendly units."
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_throttle",
@@ -147,14 +291,35 @@
     "unit_tag": "SUPPLY",
     "unit_id": "unit_lg_hauler",
     "cp_cost": 0,
-    "resource_cost": { "fuel": 1 },
+    "resource_cost": {
+      "fuel": 1
+    },
     "targeting": "SELF",
     "keywords": [],
-    "description": "Costs 1 Fuel. Move Supply Truck 1 tile. Advance escape_progress by 1.",
+    "description": "Costs 1 Fuel. Move Supply Truck 1 tile. Advance Escape progress by 1.",
     "effects": [
-      { "type": "MOVE", "value": 1 },
-      { "type": "ESCAPE_PROGRESS", "value": 1 }
-    ]
+      {
+        "type": "MOVE",
+        "value": 1
+      },
+      {
+        "type": "ESCAPE_PROGRESS",
+        "value": 1
+      }
+    ],
+    "upgrade": {
+      "description": "Costs 1 Fuel. Move Supply Truck 1 tile. Advance Escape progress by 2.",
+      "effects": [
+        {
+          "type": "MOVE",
+          "value": 1
+        },
+        {
+          "type": "ESCAPE_PROGRESS",
+          "value": 2
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_ap_round",
@@ -163,13 +328,29 @@
     "rarity": "COMMON",
     "unit_tag": "ARMORED",
     "cp_cost": 1,
-    "resource_cost": { "ammo": 1 },
+    "resource_cost": {
+      "ammo": 1
+    },
     "targeting": "DIRECT_SAME_LANE",
     "keywords": [],
-    "description": "Costs 1 Ammo. Deal 8 damage with armor_pierce: 4.",
+    "description": "Costs 1 Ammo. Deal 8 damage with Armor Pierce 4.",
     "effects": [
-      { "type": "DAMAGE", "value": 8, "armor_pierce": 4 }
-    ]
+      {
+        "type": "DAMAGE",
+        "value": 8,
+        "armor_pierce": 4
+      }
+    ],
+    "upgrade": {
+      "description": "Costs 1 Ammo. Deal 10 damage with Armor Pierce 5.",
+      "effects": [
+        {
+          "type": "DAMAGE",
+          "value": 10,
+          "armor_pierce": 5
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_concentrate",
@@ -181,11 +362,34 @@
     "resource_cost": {},
     "targeting": "ENEMY_ANY",
     "keywords": [],
-    "description": "Apply MARKED (1 turn). If target is in a lane with lane_fire_count >= 1, draw 1 card.",
+    "description": "Apply MARKED (1 turn). If target is in a lane already fired upon this turn, draw 1 card.",
     "effects": [
-      { "type": "APPLY_STATUS", "status_id": "MARKED", "duration": 1 },
-      { "type": "DRAW", "value": 1, "notes": "Conditional: only if lane_fire_count >= 1." }
-    ]
+      {
+        "type": "APPLY_STATUS",
+        "status_id": "MARKED",
+        "duration": 1
+      },
+      {
+        "type": "DRAW",
+        "value": 1,
+        "notes": "Conditional: only if lane_fire_count >= 1."
+      }
+    ],
+    "upgrade": {
+      "description": "Apply MARKED (2 turns). If target is in a lane already fired upon this turn, draw 1 card.",
+      "effects": [
+        {
+          "type": "APPLY_STATUS",
+          "status_id": "MARKED",
+          "duration": 2
+        },
+        {
+          "type": "DRAW",
+          "value": 1,
+          "notes": "Conditional: only if lane_fire_count >= 1."
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_entrench",
@@ -198,11 +402,34 @@
     "resource_cost": {},
     "targeting": "SELF",
     "keywords": [],
-    "description": "Gain 6 Shield. If in ROW_FRONT, gain +2 Armor this turn.",
+    "description": "Gain 6 Shield. If in Front Row, gain +2 Armor this turn.",
     "effects": [
-      { "type": "SHIELD", "value": 6 },
-      { "type": "GAIN_ARMOR_TEMP", "value": 2, "requires_row": 0, "notes": "Conditional: only if in ROW_FRONT." }
-    ]
+      {
+        "type": "SHIELD",
+        "value": 6
+      },
+      {
+        "type": "GAIN_ARMOR_TEMP",
+        "value": 2,
+        "requires_row": 0,
+        "notes": "Conditional: only if in ROW_FRONT."
+      }
+    ],
+    "upgrade": {
+      "description": "Gain 9 Shield. If in Front Row, gain +3 Armor this turn.",
+      "effects": [
+        {
+          "type": "SHIELD",
+          "value": 9
+        },
+        {
+          "type": "GAIN_ARMOR_TEMP",
+          "value": 3,
+          "requires_row": 0,
+          "notes": "Conditional: only if in ROW_FRONT."
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_shrapnel",
@@ -212,13 +439,31 @@
     "unit_tag": "ARTILLERY",
     "unit_id": "unit_lg_mortar",
     "cp_cost": 1,
-    "resource_cost": { "ammo": 1 },
+    "resource_cost": {
+      "ammo": 1
+    },
     "targeting": "INDIRECT_ANY",
     "keywords": [],
     "description": "Costs 1 Ammo. Deal 4 damage to target tile and 4 damage to the tile behind/in front of it in the same lane.",
     "effects": [
-      { "type": "DAMAGE", "value": 4, "damage_type": "EXPLOSIVE", "notes": "Hits both rows in targeted lane." }
-    ]
+      {
+        "type": "DAMAGE",
+        "value": 4,
+        "damage_type": "EXPLOSIVE",
+        "notes": "Hits both rows in targeted lane."
+      }
+    ],
+    "upgrade": {
+      "description": "Costs 1 Ammo. Deal 6 damage to target tile and 6 damage to the tile behind/in front of it in the same lane.",
+      "effects": [
+        {
+          "type": "DAMAGE",
+          "value": 6,
+          "damage_type": "EXPLOSIVE",
+          "notes": "Hits both rows in targeted lane."
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_smoke_screen",
@@ -227,13 +472,30 @@
     "rarity": "COMMON",
     "unit_tag": "VEHICLE",
     "cp_cost": 1,
-    "resource_cost": { "fuel": 1 },
+    "resource_cost": {
+      "fuel": 1
+    },
     "targeting": "ALLY_ANY",
     "keywords": [],
-    "description": "Costs 1 Fuel. Apply SMOKE (1 turn) to target vehicle's tile.",
+    "description": "Costs 1 Fuel. Apply SMOKE (1 turn) to target vehicle's tile (blocks incoming and outgoing direct fire).",
     "effects": [
-      { "type": "APPLY_STATUS", "status_id": "SMOKE", "duration": 1 }
-    ]
+      {
+        "type": "APPLY_STATUS",
+        "status_id": "SMOKE",
+        "duration": 1
+      }
+    ],
+    "upgrade": {
+      "cp_cost": 0,
+      "description": "Costs 1 Fuel. Apply SMOKE (1 turn) to target vehicle's tile (blocks incoming and outgoing direct fire).",
+      "effects": [
+        {
+          "type": "APPLY_STATUS",
+          "status_id": "SMOKE",
+          "duration": 1
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_double_time",
@@ -247,9 +509,28 @@
     "keywords": [],
     "description": "Move Infantry 1 tile. Gain 3 Shield.",
     "effects": [
-      { "type": "MOVE", "value": 1 },
-      { "type": "SHIELD", "value": 3 }
-    ]
+      {
+        "type": "MOVE",
+        "value": 1
+      },
+      {
+        "type": "SHIELD",
+        "value": 3
+      }
+    ],
+    "upgrade": {
+      "description": "Move Infantry 1 tile. Gain 6 Shield.",
+      "effects": [
+        {
+          "type": "MOVE",
+          "value": 1
+        },
+        {
+          "type": "SHIELD",
+          "value": 6
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_weld",
@@ -260,11 +541,27 @@
     "cp_cost": 1,
     "resource_cost": {},
     "targeting": "ALLY_ANY",
-    "keywords": ["EXHAUST"],
-    "description": "Restore 4 Health to a VEHICLE (cannot exceed combat starting Health). EXHAUST.",
+    "keywords": [
+      "EXHAUST"
+    ],
+    "description": "Restore 4 Health to a VEHICLE (up to max Health). EXHAUST.",
     "effects": [
-      { "type": "HEAL_HULL", "value": 4, "notes": "VEHICLE only; capped at combat starting Hull." }
-    ]
+      {
+        "type": "HEAL_HULL",
+        "value": 4,
+        "notes": "VEHICLE only; capped at max Hull."
+      }
+    ],
+    "upgrade": {
+      "description": "Restore 7 Health to a VEHICLE (up to max Health). EXHAUST.",
+      "effects": [
+        {
+          "type": "HEAL_HULL",
+          "value": 7,
+          "notes": "VEHICLE only; capped at max Hull."
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_ammo_pass",
@@ -279,9 +576,32 @@
     "keywords": [],
     "description": "Gain +2 Ammo for this combat (excess discarded at combat end). Draw 1 card.",
     "effects": [
-      { "type": "GAIN_RESOURCE", "resource": "ammo", "value": 2, "notes": "Temporary combat ammo." },
-      { "type": "DRAW", "value": 1 }
-    ]
+      {
+        "type": "GAIN_RESOURCE",
+        "resource": "ammo",
+        "value": 2,
+        "notes": "Temporary combat ammo."
+      },
+      {
+        "type": "DRAW",
+        "value": 1
+      }
+    ],
+    "upgrade": {
+      "description": "Gain +3 Ammo for this combat (excess discarded at combat end). Draw 1 card.",
+      "effects": [
+        {
+          "type": "GAIN_RESOURCE",
+          "resource": "ammo",
+          "value": 3,
+          "notes": "Temporary combat ammo."
+        },
+        {
+          "type": "DRAW",
+          "value": 1
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_mg_burst",
@@ -295,8 +615,22 @@
     "keywords": [],
     "description": "Deal 3 damage twice (triggers Massed Fire on the 2nd hit).",
     "effects": [
-      { "type": "DAMAGE", "value": 3, "hits": 2 }
-    ]
+      {
+        "type": "DAMAGE",
+        "value": 3,
+        "hits": 2
+      }
+    ],
+    "upgrade": {
+      "description": "Deal 4 damage twice (triggers Massed Fire on the 2nd hit).",
+      "effects": [
+        {
+          "type": "DAMAGE",
+          "value": 4,
+          "hits": 2
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_flank_maneuver",
@@ -305,14 +639,37 @@
     "rarity": "COMMON",
     "unit_tag": "VEHICLE",
     "cp_cost": 1,
-    "resource_cost": { "fuel": 1 },
+    "resource_cost": {
+      "fuel": 1
+    },
     "targeting": "ALLY_ANY",
-    "keywords": ["IGNORE_RIGID_DOCTRINE"],
+    "keywords": [
+      "IGNORE_RIGID_DOCTRINE"
+    ],
     "description": "Costs 1 Fuel. Move any VEHICLE 1 tile (Ignores Rigid Doctrine). Gain 4 Shield.",
     "effects": [
-      { "type": "MOVE", "value": 1 },
-      { "type": "SHIELD", "value": 4 }
-    ]
+      {
+        "type": "MOVE",
+        "value": 1
+      },
+      {
+        "type": "SHIELD",
+        "value": 4
+      }
+    ],
+    "upgrade": {
+      "description": "Costs 1 Fuel. Move any VEHICLE 1 tile (Ignores Rigid Doctrine). Gain 7 Shield.",
+      "effects": [
+        {
+          "type": "MOVE",
+          "value": 1
+        },
+        {
+          "type": "SHIELD",
+          "value": 7
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_rolling_barrage",
@@ -322,13 +679,31 @@
     "unit_tag": "ARTILLERY",
     "unit_id": "unit_lg_howitzer",
     "cp_cost": 2,
-    "resource_cost": { "ammo": 2 },
+    "resource_cost": {
+      "ammo": 2
+    },
     "targeting": "INDIRECT_ANY",
     "keywords": [],
-    "description": "Costs 2 Ammo. Deal 6 damage to ALL 3 tiles in the selected Enemy Row (ROW_FRONT or ROW_REAR).",
+    "description": "Costs 2 Ammo. Deal 6 damage to ALL 3 tiles in the selected Enemy Row (Front or Rear).",
     "effects": [
-      { "type": "DAMAGE", "value": 6, "damage_type": "EXPLOSIVE", "notes": "Hits all 3 tiles in selected enemy row." }
-    ]
+      {
+        "type": "DAMAGE",
+        "value": 6,
+        "damage_type": "EXPLOSIVE",
+        "notes": "Hits all 3 tiles in selected enemy row."
+      }
+    ],
+    "upgrade": {
+      "description": "Costs 2 Ammo. Deal 8 damage to ALL 3 tiles in the selected Enemy Row (Front or Rear).",
+      "effects": [
+        {
+          "type": "DAMAGE",
+          "value": 8,
+          "damage_type": "EXPLOSIVE",
+          "notes": "Hits all 3 tiles in selected enemy row."
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_overdrive",
@@ -337,14 +712,37 @@
     "rarity": "UNCOMMON",
     "unit_tag": "VEHICLE",
     "cp_cost": 0,
-    "resource_cost": { "fuel": 1 },
+    "resource_cost": {
+      "fuel": 1
+    },
     "targeting": "SELF",
     "keywords": [],
-    "description": "Costs 1 Fuel. Gain +2 CP this turn. Add 1 card_overheat to discard pile.",
+    "description": "Costs 1 Fuel. Gain +2 CP this turn. Add 1 OVERHEAT to discard pile.",
     "effects": [
-      { "type": "GAIN_CP", "value": 2 },
-      { "type": "ADD_CARD_TO_DISCARD", "card_id": "card_overheat", "value": 1 }
-    ]
+      {
+        "type": "GAIN_CP",
+        "value": 2
+      },
+      {
+        "type": "ADD_CARD_TO_DISCARD",
+        "card_id": "card_overheat",
+        "value": 1
+      }
+    ],
+    "upgrade": {
+      "description": "Costs 1 Fuel. Gain +3 CP this turn. Add 1 OVERHEAT to discard pile.",
+      "effects": [
+        {
+          "type": "GAIN_CP",
+          "value": 3
+        },
+        {
+          "type": "ADD_CARD_TO_DISCARD",
+          "card_id": "card_overheat",
+          "value": 1
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_breach_loader",
@@ -356,11 +754,35 @@
     "resource_cost": {},
     "targeting": "SELF",
     "keywords": [],
-    "description": "The next ARMORED or ARTILLERY card played this turn fires twice. Add 1 card_overheat to discard pile.",
+    "description": "The next ARMORED or ARTILLERY card played this turn fires twice. Add 1 OVERHEAT to discard pile.",
     "effects": [
-      { "type": "REPEAT_NEXT_CARD", "value": 1, "notes": "Next ARMORED or ARTILLERY card played this turn fires twice." },
-      { "type": "ADD_CARD_TO_DISCARD", "card_id": "card_overheat", "value": 1 }
-    ]
+      {
+        "type": "REPEAT_NEXT_CARD",
+        "value": 1,
+        "notes": "Next ARMORED or ARTILLERY card played this turn fires twice."
+      },
+      {
+        "type": "ADD_CARD_TO_DISCARD",
+        "card_id": "card_overheat",
+        "value": 1
+      }
+    ],
+    "upgrade": {
+      "cp_cost": 0,
+      "description": "The next ARMORED or ARTILLERY card played this turn fires twice. Add 1 OVERHEAT to discard pile.",
+      "effects": [
+        {
+          "type": "REPEAT_NEXT_CARD",
+          "value": 1,
+          "notes": "Next ARMORED or ARTILLERY card played this turn fires twice."
+        },
+        {
+          "type": "ADD_CARD_TO_DISCARD",
+          "card_id": "card_overheat",
+          "value": 1
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_steel_wall",
@@ -372,11 +794,36 @@
     "resource_cost": {},
     "targeting": "ALLY_ALL",
     "keywords": [],
-    "description": "All units in ROW_FRONT gain 7 Shield and FORTIFIED (1 turn).",
+    "description": "All units in Front Row gain 7 Shield and FORTIFIED (1 turn).",
     "effects": [
-      { "type": "SHIELD", "value": 7, "notes": "ROW_FRONT units only." },
-      { "type": "APPLY_STATUS", "status_id": "FORTIFIED", "duration": 1, "notes": "ROW_FRONT units only." }
-    ]
+      {
+        "type": "SHIELD",
+        "value": 7,
+        "notes": "ROW_FRONT units only."
+      },
+      {
+        "type": "APPLY_STATUS",
+        "status_id": "FORTIFIED",
+        "duration": 1,
+        "notes": "ROW_FRONT units only."
+      }
+    ],
+    "upgrade": {
+      "description": "All units in Front Row gain 10 Shield and FORTIFIED (1 turn).",
+      "effects": [
+        {
+          "type": "SHIELD",
+          "value": 10,
+          "notes": "ROW_FRONT units only."
+        },
+        {
+          "type": "APPLY_STATUS",
+          "status_id": "FORTIFIED",
+          "duration": 1,
+          "notes": "ROW_FRONT units only."
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_spotter",
@@ -391,9 +838,33 @@
     "keywords": [],
     "description": "Apply MARKED (2 turns). Reduce cost of next ARTILLERY card played by 1 CP and 1 Ammo (persists between turns).",
     "effects": [
-      { "type": "APPLY_STATUS", "status_id": "MARKED", "duration": 2 },
-      { "type": "COST_REDUCTION", "value": 1, "notes": "Reduces next ARTILLERY card in hand by 1 CP and 1 Ammo." }
-    ]
+      {
+        "type": "APPLY_STATUS",
+        "status_id": "MARKED",
+        "duration": 2
+      },
+      {
+        "type": "COST_REDUCTION",
+        "value": 1,
+        "notes": "Reduces next ARTILLERY card in hand by 1 CP and 1 Ammo."
+      }
+    ],
+    "upgrade": {
+      "cp_cost": 0,
+      "description": "Apply MARKED (2 turns). Reduce cost of next ARTILLERY card played by 1 CP and 1 Ammo (persists between turns).",
+      "effects": [
+        {
+          "type": "APPLY_STATUS",
+          "status_id": "MARKED",
+          "duration": 2
+        },
+        {
+          "type": "COST_REDUCTION",
+          "value": 1,
+          "notes": "Reduces next ARTILLERY card in hand by 1 CP and 1 Ammo."
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_shredder",
@@ -403,14 +874,37 @@
     "unit_tag": "ARMORED",
     "unit_id": "unit_lg_flaktruck",
     "cp_cost": 1,
-    "resource_cost": { "ammo": 1 },
+    "resource_cost": {
+      "ammo": 1
+    },
     "targeting": "DIRECT_SAME_LANE",
     "keywords": [],
     "description": "Costs 1 Ammo. Deal 5 damage. Apply 2 SHREDDED.",
     "effects": [
-      { "type": "DAMAGE", "value": 5 },
-      { "type": "APPLY_STATUS", "status_id": "SHREDDED", "value": 2 }
-    ]
+      {
+        "type": "DAMAGE",
+        "value": 5
+      },
+      {
+        "type": "APPLY_STATUS",
+        "status_id": "SHREDDED",
+        "value": 2
+      }
+    ],
+    "upgrade": {
+      "description": "Costs 1 Ammo. Deal 7 damage. Apply 3 SHREDDED.",
+      "effects": [
+        {
+          "type": "DAMAGE",
+          "value": 7
+        },
+        {
+          "type": "APPLY_STATUS",
+          "status_id": "SHREDDED",
+          "value": 3
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_convoy_push",
@@ -420,14 +914,37 @@
     "unit_tag": "SUPPLY",
     "unit_id": "unit_lg_hauler",
     "cp_cost": 2,
-    "resource_cost": { "fuel": 2 },
+    "resource_cost": {
+      "fuel": 2
+    },
     "targeting": "SELF",
     "keywords": [],
-    "description": "Costs 2 Fuel. Advance escape_progress by 2. All friendly units gain 5 Shield.",
+    "description": "Costs 2 Fuel. Advance Escape progress by 2. All friendly units gain 5 Shield.",
     "effects": [
-      { "type": "ESCAPE_PROGRESS", "value": 2 },
-      { "type": "SHIELD", "value": 5, "notes": "Applies to all friendly units." }
-    ]
+      {
+        "type": "ESCAPE_PROGRESS",
+        "value": 2
+      },
+      {
+        "type": "SHIELD",
+        "value": 5,
+        "notes": "Applies to all friendly units."
+      }
+    ],
+    "upgrade": {
+      "description": "Costs 2 Fuel. Advance Escape progress by 3. All friendly units gain 7 Shield.",
+      "effects": [
+        {
+          "type": "ESCAPE_PROGRESS",
+          "value": 3
+        },
+        {
+          "type": "SHIELD",
+          "value": 7,
+          "notes": "Applies to all friendly units."
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_counterbattery",
@@ -437,14 +954,43 @@
     "unit_tag": "ARTILLERY",
     "unit_id": "unit_lg_mortar",
     "cp_cost": 1,
-    "resource_cost": { "ammo": 1 },
+    "resource_cost": {
+      "ammo": 1
+    },
     "targeting": "INDIRECT_ANY",
     "keywords": [],
     "description": "Costs 1 Ammo. Deal 6 damage. If target's intent is INDIRECT, deal +6 damage and apply STUNNED (1 turn).",
     "effects": [
-      { "type": "DAMAGE", "value": 6, "damage_type": "EXPLOSIVE", "notes": "+6 bonus damage if target intent is INDIRECT." },
-      { "type": "APPLY_STATUS", "status_id": "STUNNED", "duration": 1, "notes": "Conditional: target intent is INDIRECT." }
-    ]
+      {
+        "type": "DAMAGE",
+        "value": 6,
+        "damage_type": "EXPLOSIVE",
+        "notes": "+6 bonus damage if target intent is INDIRECT."
+      },
+      {
+        "type": "APPLY_STATUS",
+        "status_id": "STUNNED",
+        "duration": 1,
+        "notes": "Conditional: target intent is INDIRECT."
+      }
+    ],
+    "upgrade": {
+      "description": "Costs 1 Ammo. Deal 8 damage. If target's intent is INDIRECT, deal +6 damage and apply STUNNED (1 turn).",
+      "effects": [
+        {
+          "type": "DAMAGE",
+          "value": 8,
+          "damage_type": "EXPLOSIVE",
+          "notes": "+6 bonus damage if target intent is INDIRECT."
+        },
+        {
+          "type": "APPLY_STATUS",
+          "status_id": "STUNNED",
+          "duration": 1,
+          "notes": "Conditional: target intent is INDIRECT."
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_bayonet_screen",
@@ -459,9 +1005,30 @@
     "keywords": [],
     "description": "Swap this Infantry with an adjacent friendly unit. Both units gain 5 Shield.",
     "effects": [
-      { "type": "SWAP", "value": 1 },
-      { "type": "SHIELD", "value": 5, "notes": "Applies to both swapped units." }
-    ]
+      {
+        "type": "SWAP",
+        "value": 1
+      },
+      {
+        "type": "SHIELD",
+        "value": 5,
+        "notes": "Applies to both swapped units."
+      }
+    ],
+    "upgrade": {
+      "description": "Swap this Infantry with an adjacent friendly unit. Both units gain 8 Shield.",
+      "effects": [
+        {
+          "type": "SWAP",
+          "value": 1
+        },
+        {
+          "type": "SHIELD",
+          "value": 8,
+          "notes": "Applies to both swapped units."
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_logistics_order",
@@ -475,9 +1042,30 @@
     "keywords": [],
     "description": "Draw 3 cards. Discard 1 card. If you discard a GRIDLOCK or OVERHEAT, gain +1 CP.",
     "effects": [
-      { "type": "DRAW", "value": 3 },
-      { "type": "DISCARD", "value": 1, "notes": "Gain +1 CP if discarded card is card_gridlock or card_overheat." }
-    ]
+      {
+        "type": "DRAW",
+        "value": 3
+      },
+      {
+        "type": "DISCARD",
+        "value": 1,
+        "notes": "Gain +1 CP if discarded card is card_gridlock or card_overheat."
+      }
+    ],
+    "upgrade": {
+      "description": "Draw 4 cards. Discard 1 card. If you discard a GRIDLOCK or OVERHEAT, gain +1 CP.",
+      "effects": [
+        {
+          "type": "DRAW",
+          "value": 4
+        },
+        {
+          "type": "DISCARD",
+          "value": 1,
+          "notes": "Gain +1 CP if discarded card is card_gridlock or card_overheat."
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_fire_mission",
@@ -486,13 +1074,30 @@
     "rarity": "RARE",
     "unit_tag": "UNIVERSAL",
     "cp_cost": 3,
-    "resource_cost": { "ammo": 2 },
+    "resource_cost": {
+      "ammo": 2
+    },
     "targeting": "LANE_SELECT",
-    "keywords": ["EXHAUST"],
+    "keywords": [
+      "EXHAUST"
+    ],
     "description": "Costs 2 Ammo. Every friendly unit capable of hitting the selected lane immediately fires a basic attack (5 dmg) down that lane, triggering Massed Fire sequentially. EXHAUST.",
     "effects": [
-      { "type": "FIRE_ALL_IN_LANE", "value": 5 }
-    ]
+      {
+        "type": "FIRE_ALL_IN_LANE",
+        "value": 5
+      }
+    ],
+    "upgrade": {
+      "cp_cost": 2,
+      "description": "Costs 2 Ammo. Every friendly unit capable of hitting the selected lane immediately fires a basic attack (6 dmg) down that lane, triggering Massed Fire sequentially. EXHAUST.",
+      "effects": [
+        {
+          "type": "FIRE_ALL_IN_LANE",
+          "value": 6
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_armored_spear",
@@ -500,15 +1105,30 @@
     "name": "Armored Spearhead",
     "rarity": "RARE",
     "unit_tag": "ARMORED",
-    "unit_id": "unit_lg_landship",
+    "unit_id": "unit_lg_tank",
     "cp_cost": 2,
-    "resource_cost": { "fuel": 1 },
+    "resource_cost": {
+      "fuel": 1
+    },
     "targeting": "DIRECT_SAME_LANE",
     "keywords": [],
-    "description": "Costs 1 Fuel. Deal damage equal to unit.armor * 3 + unit.shield.",
+    "description": "Costs 1 Fuel. Deal damage equal to Armor x3 + Shield.",
     "effects": [
-      { "type": "DAMAGE", "notes": "Dynamic damage: unit.armor * 3 + unit.shield." }
-    ]
+      {
+        "type": "DAMAGE",
+        "notes": "Dynamic damage: unit.armor * 3 + unit.shield."
+      }
+    ],
+    "upgrade": {
+      "cp_cost": 1,
+      "description": "Costs 1 Fuel. Deal damage equal to Armor x3 + Shield.",
+      "effects": [
+        {
+          "type": "DAMAGE",
+          "notes": "Dynamic damage: unit.armor * 3 + unit.shield."
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_siege_protocol",
@@ -520,11 +1140,30 @@
     "cp_cost": 2,
     "resource_cost": {},
     "targeting": "SELF",
-    "keywords": ["POWER"],
+    "keywords": [
+      "POWER"
+    ],
     "description": "Power (Rest of Combat): ARTILLERY units cannot move, but all ARTILLERY attacks deal +4 damage and apply SHREDDED (1).",
     "effects": [
-      { "type": "POWER_BUFF", "value": 4, "status_id": "SHREDDED", "notes": "ARTILLERY immobile; +4 dmg and +1 SHREDDED." }
-    ]
+      {
+        "type": "POWER_BUFF",
+        "value": 4,
+        "status_id": "SHREDDED",
+        "notes": "ARTILLERY immobile; +4 dmg and +1 SHREDDED."
+      }
+    ],
+    "upgrade": {
+      "cp_cost": 1,
+      "description": "Power (Rest of Combat): ARTILLERY units cannot move, but all ARTILLERY attacks deal +4 damage and apply SHREDDED (1).",
+      "effects": [
+        {
+          "type": "POWER_BUFF",
+          "value": 4,
+          "status_id": "SHREDDED",
+          "notes": "ARTILLERY immobile; +4 dmg and +1 SHREDDED."
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_war_economy",
@@ -536,11 +1175,28 @@
     "cp_cost": 1,
     "resource_cost": {},
     "targeting": "SELF",
-    "keywords": ["POWER"],
+    "keywords": [
+      "POWER"
+    ],
     "description": "Power (Rest of Combat): Whenever you spend Ammo or Fuel on a card, gain 4 Shield on the Supply Truck and draw 1 card (max once per turn).",
     "effects": [
-      { "type": "POWER_BUFF", "value": 4, "notes": "On Ammo/Fuel spend: +4 Shield on Supply Truck and Draw 1 (max 1/turn)." }
-    ]
+      {
+        "type": "POWER_BUFF",
+        "value": 4,
+        "notes": "On Ammo/Fuel spend: +4 Shield on Supply Truck and Draw 1 (max 1/turn)."
+      }
+    ],
+    "upgrade": {
+      "cp_cost": 0,
+      "description": "Power (Rest of Combat): Whenever you spend Ammo or Fuel on a card, gain 4 Shield on the Supply Truck and draw 1 card (max once per turn).",
+      "effects": [
+        {
+          "type": "POWER_BUFF",
+          "value": 4,
+          "notes": "On Ammo/Fuel spend: +4 Shield on Supply Truck and Draw 1 (max 1/turn)."
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_incendiary",
@@ -550,14 +1206,39 @@
     "unit_tag": "ARTILLERY",
     "unit_id": "unit_lg_howitzer",
     "cp_cost": 2,
-    "resource_cost": { "ammo": 2 },
+    "resource_cost": {
+      "ammo": 2
+    },
     "targeting": "INDIRECT_AOE_CROSS",
     "keywords": [],
     "description": "Costs 2 Ammo. Deal 8 INCENDIARY damage in a cross pattern and apply SUPPRESSED (1 turn). (Enemies killed by INCENDIARY drop 0 Fuel.)",
     "effects": [
-      { "type": "DAMAGE", "value": 8, "damage_type": "INCENDIARY" },
-      { "type": "APPLY_STATUS", "status_id": "SUPPRESSED", "duration": 1 }
-    ]
+      {
+        "type": "DAMAGE",
+        "value": 8,
+        "damage_type": "INCENDIARY"
+      },
+      {
+        "type": "APPLY_STATUS",
+        "status_id": "SUPPRESSED",
+        "duration": 1
+      }
+    ],
+    "upgrade": {
+      "description": "Costs 2 Ammo. Deal 10 INCENDIARY damage in a cross pattern and apply SUPPRESSED (1 turn). (Enemies killed by INCENDIARY drop 0 Fuel.)",
+      "effects": [
+        {
+          "type": "DAMAGE",
+          "value": 10,
+          "damage_type": "INCENDIARY"
+        },
+        {
+          "type": "APPLY_STATUS",
+          "status_id": "SUPPRESSED",
+          "duration": 1
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_iron_discipline",
@@ -568,11 +1249,26 @@
     "cp_cost": 1,
     "resource_cost": {},
     "targeting": "SELF",
-    "keywords": ["POWER"],
+    "keywords": [
+      "POWER"
+    ],
     "description": "Power (Rest of Combat): Exhaust all GRIDLOCK and OVERHEAT cards when drawn, and draw a replacement card.",
     "effects": [
-      { "type": "POWER_BUFF", "notes": "Auto-exhaust card_gridlock and card_overheat on draw and replace." }
-    ]
+      {
+        "type": "POWER_BUFF",
+        "notes": "Auto-exhaust card_gridlock and card_overheat on draw and replace."
+      }
+    ],
+    "upgrade": {
+      "cp_cost": 0,
+      "description": "Power (Rest of Combat): Exhaust all GRIDLOCK and OVERHEAT cards when drawn, and draw a replacement card.",
+      "effects": [
+        {
+          "type": "POWER_BUFF",
+          "notes": "Auto-exhaust card_gridlock and card_overheat on draw and replace."
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_ht_overwatch",
@@ -587,9 +1283,30 @@
     "keywords": [],
     "description": "Deal 7 damage. Grant +4 Shield to the friendly unit directly behind this unit (if any).",
     "effects": [
-      { "type": "DAMAGE", "value": 7 },
-      { "type": "SHIELD", "value": 4, "notes": "Applies to rear ally directly behind source unit." }
-    ]
+      {
+        "type": "DAMAGE",
+        "value": 7
+      },
+      {
+        "type": "SHIELD",
+        "value": 4,
+        "notes": "Applies to rear ally directly behind source unit."
+      }
+    ],
+    "upgrade": {
+      "description": "Deal 9 damage. Grant +6 Shield to the friendly unit directly behind this unit (if any).",
+      "effects": [
+        {
+          "type": "DAMAGE",
+          "value": 9
+        },
+        {
+          "type": "SHIELD",
+          "value": 6,
+          "notes": "Applies to rear ally directly behind source unit."
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_hauler_brace",
@@ -604,9 +1321,30 @@
     "keywords": [],
     "description": "Gain 6 Shield and +1 Armor this turn.",
     "effects": [
-      { "type": "SHIELD", "value": 6 },
-      { "type": "GAIN_ARMOR_TEMP", "value": 1, "duration": 1 }
-    ]
+      {
+        "type": "SHIELD",
+        "value": 6
+      },
+      {
+        "type": "GAIN_ARMOR_TEMP",
+        "value": 1,
+        "duration": 1
+      }
+    ],
+    "upgrade": {
+      "description": "Gain 9 Shield and +1 Armor this turn.",
+      "effects": [
+        {
+          "type": "SHIELD",
+          "value": 9
+        },
+        {
+          "type": "GAIN_ARMOR_TEMP",
+          "value": 1,
+          "duration": 1
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_landship_cannon",
@@ -614,15 +1352,29 @@
     "name": "Main Battery Salvo",
     "rarity": "STARTER",
     "unit_tag": "ARMORED",
-    "unit_id": "unit_lg_landship",
+    "unit_id": "unit_lg_tank",
     "cp_cost": 1,
     "resource_cost": {},
     "targeting": "DIRECT_SAME_LANE",
     "keywords": [],
-    "description": "Deal 8 damage with armor_pierce: 2.",
+    "description": "Deal 8 damage with Armor Pierce 2.",
     "effects": [
-      { "type": "DAMAGE", "value": 8, "armor_pierce": 2 }
-    ]
+      {
+        "type": "DAMAGE",
+        "value": 8,
+        "armor_pierce": 2
+      }
+    ],
+    "upgrade": {
+      "description": "Deal 10 damage with Armor Pierce 3.",
+      "effects": [
+        {
+          "type": "DAMAGE",
+          "value": 10,
+          "armor_pierce": 3
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_landship_bastion",
@@ -630,16 +1382,37 @@
     "name": "Rolling Fortress",
     "rarity": "RARE",
     "unit_tag": "ARMORED",
-    "unit_id": "unit_lg_landship",
+    "unit_id": "unit_lg_tank",
     "cp_cost": 2,
     "resource_cost": {},
     "targeting": "SELF",
     "keywords": [],
     "description": "Gain 10 Shield and FORTIFIED (1 turn). Adjacent friendly units gain 4 Shield.",
     "effects": [
-      { "type": "SHIELD", "value": 10 },
-      { "type": "APPLY_STATUS", "status_id": "FORTIFIED", "duration": 1 }
-    ]
+      {
+        "type": "SHIELD",
+        "value": 10
+      },
+      {
+        "type": "APPLY_STATUS",
+        "status_id": "FORTIFIED",
+        "duration": 1
+      }
+    ],
+    "upgrade": {
+      "description": "Gain 13 Shield and FORTIFIED (1 turn). Adjacent friendly units gain 6 Shield.",
+      "effects": [
+        {
+          "type": "SHIELD",
+          "value": 13
+        },
+        {
+          "type": "APPLY_STATUS",
+          "status_id": "FORTIFIED",
+          "duration": 1
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_howitzer_shell",
@@ -649,13 +1422,27 @@
     "unit_tag": "ARTILLERY",
     "unit_id": "unit_lg_howitzer",
     "cp_cost": 1,
-    "resource_cost": { "ammo": 1 },
+    "resource_cost": {
+      "ammo": 1
+    },
     "targeting": "INDIRECT_AOE_CROSS",
     "keywords": [],
     "description": "Costs 1 Ammo. Deal 6 damage in a cross pattern.",
     "effects": [
-      { "type": "DAMAGE", "value": 6 }
-    ]
+      {
+        "type": "DAMAGE",
+        "value": 6
+      }
+    ],
+    "upgrade": {
+      "description": "Costs 1 Ammo. Deal 8 damage in a cross pattern.",
+      "effects": [
+        {
+          "type": "DAMAGE",
+          "value": 8
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_flak_burst",
@@ -670,8 +1457,22 @@
     "keywords": [],
     "description": "Deal 3 damage twice (triggers Massed Fire on the 2nd hit).",
     "effects": [
-      { "type": "DAMAGE", "value": 3, "hits": 2 }
-    ]
+      {
+        "type": "DAMAGE",
+        "value": 3,
+        "hits": 2
+      }
+    ],
+    "upgrade": {
+      "description": "Deal 4 damage twice (triggers Massed Fire on the 2nd hit).",
+      "effects": [
+        {
+          "type": "DAMAGE",
+          "value": 4,
+          "hits": 2
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_flak_curtain",
@@ -681,14 +1482,39 @@
     "unit_tag": "ARMORED",
     "unit_id": "unit_lg_flaktruck",
     "cp_cost": 1,
-    "resource_cost": { "ammo": 1 },
+    "resource_cost": {
+      "ammo": 1
+    },
     "targeting": "DIRECT_ADJACENT_LANE",
     "keywords": [],
     "description": "Costs 1 Ammo. Deal 4 damage twice and apply SUPPRESSED (1 turn).",
     "effects": [
-      { "type": "DAMAGE", "value": 4, "hits": 2 },
-      { "type": "APPLY_STATUS", "status_id": "SUPPRESSED", "duration": 1 }
-    ]
+      {
+        "type": "DAMAGE",
+        "value": 4,
+        "hits": 2
+      },
+      {
+        "type": "APPLY_STATUS",
+        "status_id": "SUPPRESSED",
+        "duration": 1
+      }
+    ],
+    "upgrade": {
+      "description": "Costs 1 Ammo. Deal 5 damage twice and apply SUPPRESSED (1 turn).",
+      "effects": [
+        {
+          "type": "DAMAGE",
+          "value": 5,
+          "hits": 2
+        },
+        {
+          "type": "APPLY_STATUS",
+          "status_id": "SUPPRESSED",
+          "duration": 1
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_eng_carbine",
@@ -703,9 +1529,30 @@
     "keywords": [],
     "description": "Deal 5 damage. Apply 1 SHREDDED.",
     "effects": [
-      { "type": "DAMAGE", "value": 5 },
-      { "type": "APPLY_STATUS", "status_id": "SHREDDED", "value": 1 }
-    ]
+      {
+        "type": "DAMAGE",
+        "value": 5
+      },
+      {
+        "type": "APPLY_STATUS",
+        "status_id": "SHREDDED",
+        "value": 1
+      }
+    ],
+    "upgrade": {
+      "description": "Deal 7 damage. Apply 2 SHREDDED.",
+      "effects": [
+        {
+          "type": "DAMAGE",
+          "value": 7
+        },
+        {
+          "type": "APPLY_STATUS",
+          "status_id": "SHREDDED",
+          "value": 2
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_eng_fortify",
@@ -720,9 +1567,30 @@
     "keywords": [],
     "description": "Target friendly unit gains 7 Shield and FORTIFIED (1 turn).",
     "effects": [
-      { "type": "SHIELD", "value": 7 },
-      { "type": "APPLY_STATUS", "status_id": "FORTIFIED", "duration": 1 }
-    ]
+      {
+        "type": "SHIELD",
+        "value": 7
+      },
+      {
+        "type": "APPLY_STATUS",
+        "status_id": "FORTIFIED",
+        "duration": 1
+      }
+    ],
+    "upgrade": {
+      "description": "Target friendly unit gains 10 Shield and FORTIFIED (1 turn).",
+      "effects": [
+        {
+          "type": "SHIELD",
+          "value": 10
+        },
+        {
+          "type": "APPLY_STATUS",
+          "status_id": "FORTIFIED",
+          "duration": 1
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_cmd_orders",
@@ -737,9 +1605,28 @@
     "keywords": [],
     "description": "Target friendly unit gains 4 Shield. Draw 1 card.",
     "effects": [
-      { "type": "SHIELD", "value": 4 },
-      { "type": "DRAW", "value": 1 }
-    ]
+      {
+        "type": "SHIELD",
+        "value": 4
+      },
+      {
+        "type": "DRAW",
+        "value": 1
+      }
+    ],
+    "upgrade": {
+      "description": "Target friendly unit gains 7 Shield. Draw 1 card.",
+      "effects": [
+        {
+          "type": "SHIELD",
+          "value": 7
+        },
+        {
+          "type": "DRAW",
+          "value": 1
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_cmd_target",
@@ -754,9 +1641,30 @@
     "keywords": [],
     "description": "Apply MARKED (2 turns). Draw 1 card.",
     "effects": [
-      { "type": "APPLY_STATUS", "status_id": "MARKED", "duration": 2 },
-      { "type": "DRAW", "value": 1 }
-    ]
+      {
+        "type": "APPLY_STATUS",
+        "status_id": "MARKED",
+        "duration": 2
+      },
+      {
+        "type": "DRAW",
+        "value": 1
+      }
+    ],
+    "upgrade": {
+      "description": "Apply MARKED (3 turns). Draw 1 card.",
+      "effects": [
+        {
+          "type": "APPLY_STATUS",
+          "status_id": "MARKED",
+          "duration": 3
+        },
+        {
+          "type": "DRAW",
+          "value": 1
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_cmd_salvo",
@@ -771,9 +1679,29 @@
     "keywords": [],
     "description": "All friendly units gain 5 Shield. Draw 2 cards.",
     "effects": [
-      { "type": "SHIELD", "value": 5 },
-      { "type": "DRAW", "value": 2 }
-    ]
+      {
+        "type": "SHIELD",
+        "value": 5
+      },
+      {
+        "type": "DRAW",
+        "value": 2
+      }
+    ],
+    "upgrade": {
+      "cp_cost": 1,
+      "description": "All friendly units gain 7 Shield. Draw 2 cards.",
+      "effects": [
+        {
+          "type": "SHIELD",
+          "value": 7
+        },
+        {
+          "type": "DRAW",
+          "value": 2
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_vault_turret",
@@ -788,9 +1716,28 @@
     "keywords": [],
     "description": "Deal 5 damage. Gain 2 Shield.",
     "effects": [
-      { "type": "DAMAGE", "value": 5 },
-      { "type": "SHIELD", "value": 2 }
-    ]
+      {
+        "type": "DAMAGE",
+        "value": 5
+      },
+      {
+        "type": "SHIELD",
+        "value": 2
+      }
+    ],
+    "upgrade": {
+      "description": "Deal 7 damage. Gain 4 Shield.",
+      "effects": [
+        {
+          "type": "DAMAGE",
+          "value": 7
+        },
+        {
+          "type": "SHIELD",
+          "value": 4
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_vault_lockdown",
@@ -805,10 +1752,38 @@
     "keywords": [],
     "description": "Gain 8 Shield, +2 Armor this turn, and advance Escape by 1.",
     "effects": [
-      { "type": "SHIELD", "value": 8 },
-      { "type": "GAIN_ARMOR_TEMP", "value": 2, "duration": 1 },
-      { "type": "ESCAPE_PROGRESS", "value": 1 }
-    ]
+      {
+        "type": "SHIELD",
+        "value": 8
+      },
+      {
+        "type": "GAIN_ARMOR_TEMP",
+        "value": 2,
+        "duration": 1
+      },
+      {
+        "type": "ESCAPE_PROGRESS",
+        "value": 1
+      }
+    ],
+    "upgrade": {
+      "description": "Gain 11 Shield, +3 Armor this turn, and advance Escape by 1.",
+      "effects": [
+        {
+          "type": "SHIELD",
+          "value": 11
+        },
+        {
+          "type": "GAIN_ARMOR_TEMP",
+          "value": 3,
+          "duration": 1
+        },
+        {
+          "type": "ESCAPE_PROGRESS",
+          "value": 1
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_landship_brace",
@@ -816,16 +1791,37 @@
     "name": "Ironclad Bulkhead",
     "rarity": "STARTER",
     "unit_tag": "ARMORED",
-    "unit_id": "unit_lg_landship",
+    "unit_id": "unit_lg_tank",
     "cp_cost": 1,
     "resource_cost": {},
     "targeting": "SELF",
     "keywords": [],
     "description": "Gain 7 Shield and FORTIFIED (1 turn).",
     "effects": [
-      { "type": "SHIELD", "value": 7 },
-      { "type": "APPLY_STATUS", "status_id": "FORTIFIED", "duration": 1 }
-    ]
+      {
+        "type": "SHIELD",
+        "value": 7
+      },
+      {
+        "type": "APPLY_STATUS",
+        "status_id": "FORTIFIED",
+        "duration": 1
+      }
+    ],
+    "upgrade": {
+      "description": "Gain 10 Shield and FORTIFIED (1 turn).",
+      "effects": [
+        {
+          "type": "SHIELD",
+          "value": 10
+        },
+        {
+          "type": "APPLY_STATUS",
+          "status_id": "FORTIFIED",
+          "duration": 1
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_howitzer_smoke",
@@ -838,10 +1834,25 @@
     "resource_cost": {},
     "targeting": "TILE_ANY",
     "keywords": [],
-    "description": "Deal 0 damage. Apply SMOKE (1 turn) to selected tile.",
+    "description": "Deal 0 damage. Apply SMOKE (1 turn) to selected tile (blocks incoming and outgoing direct fire).",
     "effects": [
-      { "type": "APPLY_STATUS", "status_id": "SMOKE", "duration": 1 }
-    ]
+      {
+        "type": "APPLY_STATUS",
+        "status_id": "SMOKE",
+        "duration": 1
+      }
+    ],
+    "upgrade": {
+      "cp_cost": 0,
+      "description": "Deal 0 damage. Apply SMOKE (1 turn) to selected tile (blocks incoming and outgoing direct fire).",
+      "effects": [
+        {
+          "type": "APPLY_STATUS",
+          "status_id": "SMOKE",
+          "duration": 1
+        }
+      ]
+    }
   },
   {
     "id": "card_lg_vault_brace",
@@ -856,9 +1867,30 @@
     "keywords": [],
     "description": "Gain 6 Shield and FORTIFIED (1 turn).",
     "effects": [
-      { "type": "SHIELD", "value": 6 },
-      { "type": "APPLY_STATUS", "status_id": "FORTIFIED", "duration": 1 }
-    ]
+      {
+        "type": "SHIELD",
+        "value": 6
+      },
+      {
+        "type": "APPLY_STATUS",
+        "status_id": "FORTIFIED",
+        "duration": 1
+      }
+    ],
+    "upgrade": {
+      "description": "Gain 9 Shield and FORTIFIED (1 turn).",
+      "effects": [
+        {
+          "type": "SHIELD",
+          "value": 9
+        },
+        {
+          "type": "APPLY_STATUS",
+          "status_id": "FORTIFIED",
+          "duration": 1
+        }
+      ]
+    }
   },
   {
     "id": "card_overheat",
@@ -869,10 +1901,16 @@
     "cp_cost": 1,
     "resource_cost": {},
     "targeting": null,
-    "keywords": ["EXHAUST"],
+    "keywords": [
+      "EXHAUST"
+    ],
     "description": "1 CP: Exhaust. If unplayed in hand at turn end, deal 2 Health damage to a random friendly VEHICLE.",
     "effects": [
-      { "type": "TURN_END_SELF_DAMAGE", "value": 2, "status_id": "OVERHEAT" }
+      {
+        "type": "TURN_END_SELF_DAMAGE",
+        "value": 2,
+        "status_id": "OVERHEAT"
+      }
     ]
   },
   {
@@ -884,10 +1922,16 @@
     "cp_cost": 1,
     "resource_cost": {},
     "targeting": null,
-    "keywords": ["EXHAUST"],
+    "keywords": [
+      "EXHAUST"
+    ],
     "description": "1 CP: Exhaust. Prevents movement cards while in hand.",
     "effects": [
-      { "type": "APPLY_STATUS", "status_id": "GRIDLOCK", "notes": "Passive hand lock while held." }
+      {
+        "type": "APPLY_STATUS",
+        "status_id": "GRIDLOCK",
+        "notes": "Passive hand lock while held."
+      }
     ]
   },
   {
@@ -899,10 +1943,16 @@
     "cp_cost": null,
     "resource_cost": {},
     "targeting": null,
-    "keywords": ["UNPLAYABLE"],
-    "description": "Unplayable dead draw added when supplies == 0.",
+    "keywords": [
+      "UNPLAYABLE"
+    ],
+    "description": "Unplayable dead draw added when Supplies are 0.",
     "effects": [
-      { "type": "APPLY_STATUS", "status_id": "EXHAUSTION", "notes": "Unplayable status card." }
+      {
+        "type": "APPLY_STATUS",
+        "status_id": "EXHAUSTION",
+        "notes": "Unplayable status card."
+      }
     ]
   },
   {
@@ -914,8 +1964,10 @@
     "cp_cost": null,
     "resource_cost": {},
     "targeting": null,
-    "keywords": ["UNPLAYABLE"],
-    "description": "Unplayable. Replaces cards whose unit_tag has zero alive friendly units.",
+    "keywords": [
+      "UNPLAYABLE"
+    ],
+    "description": "Unplayable. Replaces cards whose unit has been destroyed.",
     "effects": []
   }
 ]

@@ -39,7 +39,7 @@ export const UNIT_SPRITE_MANIFEST: Record<string, SpriteAssetEntry> = {
     spritePath: './assets/sprites/units/unit_lg_hauler.png',
     archetype: 'hauler',
   },
-  unit_lg_landship: {
+  unit_lg_tank: {
     spritePath: './assets/sprites/units/unit_lg_tank.png',
     archetype: 'landship',
   },

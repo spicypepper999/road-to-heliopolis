@@ -7,12 +7,14 @@ import { AmmoIcon, FuelIcon, StatusEffectIcon } from './icons/DieselIcons';
 
 interface TacticalCardProps {
   def: CardDefinition;
+  upgraded?: boolean;
   effectiveCpCost: number | null;
   effectiveAmmoCost: number;
   matchingUnits: string[];
   isSelected: boolean;
   isHovered: boolean;
   disabled: boolean;
+  disabledReason?: string;
   fanIndex: number;
   fanTotal: number;
   draggable?: boolean;
@@ -135,12 +137,14 @@ const AutoFitCardDescription = memo(function AutoFitCardDescription({
 
 export const TacticalCard = memo(function TacticalCard({
   def,
+  upgraded = false,
   effectiveCpCost,
   effectiveAmmoCost,
   matchingUnits,
   isSelected,
   isHovered,
   disabled,
+  disabledReason,
   fanIndex,
   fanTotal,
   draggable = false,
@@ -176,9 +180,11 @@ export const TacticalCard = memo(function TacticalCard({
       ? statusTheme.border
       : isDeadWeight
         ? 'border-stone-700 grayscale'
-        : !disabled
-          ? 'border-[#8f7145] hover:border-amber-400'
-          : 'border-stone-700/80';
+        : upgraded && !disabled
+          ? 'border-emerald-400/90 hover:border-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.28)]'
+          : !disabled
+            ? 'border-[#8f7145] hover:border-amber-400'
+            : 'border-stone-700/80';
 
   return (
     <motion.div
@@ -198,6 +204,15 @@ export const TacticalCard = memo(function TacticalCard({
       onMouseEnter={onHoverStart}
       onMouseLeave={onHoverEnd}
     >
+      {disabled && isHovered && disabledReason && (
+        <div
+          role="tooltip"
+          data-testid={`card-disabled-reason-${def.id}`}
+          className="pointer-events-none absolute -top-11 left-1/2 z-50 w-52 -translate-x-1/2 rounded border border-rose-500/80 bg-stone-950/95 px-2.5 py-1.5 text-center font-mono text-[10px] leading-snug text-rose-200 shadow-2xl"
+        >
+          {disabledReason}
+        </div>
+      )}
       {isSelected && showConfirmCheckmark && !disabled && onConfirmActivate && (
         <button
           type="button"
@@ -206,8 +221,8 @@ export const TacticalCard = memo(function TacticalCard({
             e.stopPropagation();
             onConfirmActivate();
           }}
-          title={`Activate ${def.name}`}
-          aria-label={`Activate ${def.name}`}
+          title={`Activate ${def.name}${upgraded ? '+' : ''}`}
+          aria-label={`Activate ${def.name}${upgraded ? '+' : ''}`}
           className="absolute -top-5 left-1/2 z-50 flex h-9 w-9 -translate-x-1/2 items-center justify-center rounded-full border-2 border-emerald-200 bg-gradient-to-b from-emerald-500 to-emerald-700 text-lg font-black text-stone-950 shadow-[0_0_18px_rgba(16,185,129,0.8)] transition hover:scale-110 hover:brightness-110 active:scale-95 cursor-pointer"
         >
           ✓
@@ -217,6 +232,7 @@ export const TacticalCard = memo(function TacticalCard({
         type="button"
         data-testid={`hand-card-${def.id}`}
         disabled={disabled}
+        title={disabled && disabledReason ? disabledReason : undefined}
         draggable={draggable && !disabled}
         onDragStart={onDragStart}
         onDragEnd={onDragEnd}
@@ -274,8 +290,13 @@ export const TacticalCard = memo(function TacticalCard({
 
         {/* Title Banner */}
         <div className="mt-0.5 shrink-0 rounded border border-[#7c6340]/60 bg-gradient-to-r from-stone-900/95 via-[#352b20] to-stone-900/95 px-2 py-0.5 pl-5">
-          <div className="truncate text-[clamp(11px,1.45vh,14px)] font-bold tracking-tight text-amber-100">
+          <div
+            className={`truncate text-[clamp(11px,1.45vh,14px)] font-bold tracking-tight ${
+              upgraded ? 'text-emerald-300' : 'text-amber-100'
+            }`}
+          >
             {def.name}
+            {upgraded ? '+' : ''}
           </div>
         </div>
 

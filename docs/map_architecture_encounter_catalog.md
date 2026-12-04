@@ -22,7 +22,7 @@ Every edge connecting Node A to Node B is assigned a visible terrain tag (rolled
 * **`HARDPACK_ROAD`**: `fuel_mult = 0.5`, `scrap_mult = 1.0`, `ambush_delta = 0`.
 * **`SALT_FLATS`**: `fuel_mult = 1.0`, `scrap_mult = 1.0`, `ambush_delta = 0`.
 * **`DEEP_DUNES`**: `fuel_mult = 1.5`, `scrap_mult = 1.0`, `ambush_delta = -0.1` (`-10%` ambush chance on `NODE_UNKNOWN`).
-* **`RAIDER_PASS`**: `fuel_mult = 0.75`, `scrap_mult = 1.2` (`+20%` Scrap reward if destination is combat), `ambush_delta = +0.15` (`+15%` ambush chance on `NODE_UNKNOWN` when `bounty > 0`).
+* **`RAIDER_PASS`**: `fuel_mult = 1.0`, `scrap_mult = 1.2` (`+20%` Scrap reward if destination is combat), `ambush_delta = +0.15` (`+15%` ambush chance on `NODE_UNKNOWN` and `RAIDER_PASS` → `NODE_SKIRMISH` edges when `bounty > 0`).
 
 ### 1.3 Tactical Military Map View (`src/ui/map/`, `src/ui/MapScreen.tsx`)
 * **Military Survey Chart Aesthetic:** Bottom-to-top operational map (`STAGING OUTPOST · HQ` at bottom → ascending Rows `1..N` → Sector Boss emblem `OBJ-B` at top) styled as a weathered khaki/buff military survey chart with alphanumeric grid coordinates (`A–D` × `01–12`), NATO-inspired stencil node icons, sector-specific boss emblems, terrain-coded curved Bezier trails, and traversed-path tracking (`visitedEdgeIds`).
@@ -33,13 +33,13 @@ Every edge connecting Node A to Node B is assigned a visible terrain tag (rolled
 
 ## 2. Map Node Specifications
 
-> **Combat Reward Multiplier:** `COMBAT_REWARD_RESOURCE_MULTIPLIER = 2` in `src/engine/economy/rewardsAndScoring.ts` doubles final `Scrap`, `Fuel`, `Supplies`, and `Ammo` payouts on all Elimination victories. Base `encounters.json` values and effective (×2) payouts are both listed below. Skipping any Card Draft grants `+10` Scrap (not multiplied).
+> **Combat Reward Multiplier:** `COMBAT_REWARD_RESOURCE_MULTIPLIER = 2` in `src/engine/economy/rewardsAndScoring.ts` doubles final `Scrap` and `Fuel` payouts on all Elimination victories, while `Supplies` and `Ammo` pay out at `1×` base. Skipping any Card Draft grants `+10` Scrap (not multiplied). Encounter selection avoids repeating the immediately preceding combat encounter whenever another sector encounter is available.
 
 | Node Type | Code | Behavior |
 | :--- | :--- | :--- |
-| **Skirmish** | `NODE_SKIRMISH` | Tier 1 combat. `escape_target = 3`. Base Scrap `20–35` (**40–70** effective), base Ammo `1` (Sector 1) or `1–2` (Sectors 2–3) (**2** or **2–4** effective), salvage (`1–2` base → **2–4** effective per qualifying kill), and 1 Card Draft. |
-| **Elite** | `NODE_ELITE` | Tier 2 combat. `escape_target = 4`. Base Scrap `50–75` (**100–150** effective), base Ammo `1–2` (**2–4** effective), salvage, 1 Rare-weighted Card Draft, and a 50/50 roll for 1 unowned Relic or 1 Unit Mod. |
-| **Sector Blockade** | `NODE_BOSS` | Tier 3 combat. Escape disabled (`escape_target = null`). Base `+100` Scrap, `+5` Fuel, `+5` Supplies, `+4` Ammo (**+200 Scrap, +10 Fuel, +10 Supplies, +8 Ammo** effective, plus ×2 kill salvage), 1 Card Draft, 1 guaranteed unowned Relic, and advances Sector. |
+| **Skirmish** | `NODE_SKIRMISH` | Tier 1 combat. `escape_target = 3`. Base Scrap `20–35` (**40–70** effective), Ammo `1` (Sector 1) or `1–2` (Sectors 2–3), Fuel salvage (`2–4` effective per qualifying vehicle kill), Supplies salvage (`1–2` per qualifying infantry kill), and 1 Card Draft. When `bounty > 0` and approached via `RAIDER_PASS`, rolls Bounty Hunter Ambush override. |
+| **Elite** | `NODE_ELITE` | Tier 2 combat. `escape_target = 4`. Base Scrap `50–75` (**100–150** effective), Ammo `1–2`, salvage, 1 Rare-weighted Card Draft, and a 50/50 roll for 1 unowned Relic or 1 Unit Mod. Defeating `enc_el_bounty` also reduces `bounty` by 1. |
+| **Sector Blockade** | `NODE_BOSS` | Tier 3 combat. Escape disabled (`escape_target = null`). Base `+100` Scrap, `+5` Fuel (**+200 Scrap, +10 Fuel** effective, plus ×2 vehicle fuel salvage), `+5` Supplies, `+4` Ammo, 1 Card Draft, 1 guaranteed unowned Relic, and advances Sector. |
 | **Settlement** | `NODE_SETTLEMENT` | Opens **Trade / Loot** screen (see Section 3). |
 | **Unknown** | `NODE_UNKNOWN` | Draws a non-repeating event from the Sector's Event Pool (see Section 6). If `resources.bounty > 0`, rolls `clamp(bounty * 0.15 + terrain.ambush_delta, 0, 1)` to override with **Bounty Hunter Ambush** (`enc_el_bounty`). Always `0%` when `bounty == 0`. |
 | **Oasis / Bivouac** | `NODE_BIVOUAC` | Safe rest node. Choose 1: **(A) Repair All Vehicles** (`+8` Health each), **(B) Rest & Tend Crew** (`+8` Health to Infantry/Crew), **(C) Upgrade 1 Card** or **Remove 1 Card** from deck. |
@@ -51,16 +51,16 @@ Every edge connecting Node A to Node B is assigned a visible terrain tag (rolled
 ### 3.1 Trade Menu (Locked if `bounty >= 2`)
 * **Buy Supplies:** 1 Fuel = `12` Scrap | 1 Supply = `10` Scrap | 1 Ammo = `10` Scrap.
 * **Field Repairs:** `5` Scrap per `2` Health repaired on any alive damaged unit.
-* **Buy Cards / Mods:** 3 random roster-eligible faction cards (priced by rarity: Common `35`, Uncommon `55`, Rare `80` Scrap; `unit_id`-locked cards only appear if that unit is alive in the roster) and 2 random Unit Mods (`45–65` Scrap).
-* **Hire Unit:** 1 random recruitable faction unit (`80–140` Scrap, prioritizing unowned non-starter units) if `roster.length < 6`. Hiring automatically adds the unit's 3 `default_cards` to `RunState.deck` and applies any `max_cargo_bonus`.
+* **Buy Cards / Mods:** 3 random roster-eligible faction cards (priced by rarity: Common `35`, Uncommon `55`, Rare `80` Scrap; `unit_id`/`unit_tag` cards only appear if a matching unit is alive in the roster) and 2 random Unit Mods (`45–65` Scrap).
+* **Hire Unit:** 1 random recruitable faction unit (`80–140` Scrap, prioritizing unowned non-starter units) if alive `roster.length < 6`. Hiring automatically adds the unit's 3 `default_cards` to `RunState.deck` and applies any `max_cargo_bonus`.
 * **Emergency Sale:** Sell 1 Cargo Crate for `80` Scrap (permanently reduces final Score; triggers `GAME_OVER` if Cargo reaches `0`).
 
 ### 3.2 Loot Action (`raidSettlement`)
-Player chooses **Raid Settlement**:
+Player chooses **Raid Settlement** (may still trade beforehand if Trade Menu is open):
 * **Immediate Gain:** `+5 Fuel`, `+5 Supplies`, `+4 Ammo`, `+60 Scrap`.
 * **Consequence Roll (`bounty` capped at `3`):**
-  * **60% Chance:** Immediate **Settlement Militia Ambush** (`enc_el_militia`, Tier 2 defensive combat) AND `bounty += 1`.
-  * **40% Chance:** No immediate fight, but `bounty += 2` (locks out future Settlements and triggers Bounty Hunter ambushes on `NODE_UNKNOWN`).
+  * **50% Chance:** Immediate **Settlement Militia Ambush** (`enc_el_militia`, Tier 2 defensive combat) AND `bounty += 2` (locks out future Settlements).
+  * **50% Chance:** Clean getaway — no immediate fight, `bounty += 1`.
 
 ---
 
@@ -108,7 +108,7 @@ Player chooses **Raid Settlement**:
 
 ### 5.3 Tier 3: Sector Blockades (`NODE_BOSS`)
 1. **`boss_s1_tollgate` (Sector 1 — The Rust-Gate Fortification):**
-   * `Front-0: en_turret` (`hull_override: 24`, `armor_override: 4`), `Front-1: en_boss_gate_bastion`, `Front-2: en_turret` (`hull_override: 24`, `armor_override: 4`), `Rear-1: en_heavy_art`.
+   * `Front-0: en_turret` (`hull_override: 24`, `armor_override: 3`), `Front-1: en_boss_gate_bastion`, `Front-2: en_turret` (`hull_override: 24`, `armor_override: 3`), `Rear-1: en_heavy_art`.
 2. **`boss_s2_warrig` (Sector 2 — The Ash-Dreadnought):**
    * `en_boss_ash_dreadnought` occupying `Front-0`, `Front-1`, `Front-2` (shared 110 Health pool, 4 Armor; fires 3 distinct lane weapons per turn).
 3. **`boss_s3_heliopolis` (Sector 3 — Heliopolis Outer Blockade):**

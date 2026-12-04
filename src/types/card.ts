@@ -49,6 +49,14 @@ export interface CardEffect {
   notes?: string;
 }
 
+export interface CardUpgradeSpec {
+  cp_cost?: number;
+  resource_cost?: ResourceCost;
+  keywords?: CardKeyword[];
+  description: string;
+  effects: CardEffect[];
+}
+
 export interface CardDefinition {
   id: string;
   faction_id: FactionId;
@@ -56,7 +64,7 @@ export interface CardDefinition {
   rarity: CardRarity;
   starter_qty?: number;
   unit_tag: CardTag;
-  /** Optional specific unit ID this card belongs to exclusively (e.g. unit_lg_landship). */
+  /** Optional specific unit ID this card belongs to exclusively (e.g. unit_lg_tank). */
   unit_id?: string;
   cp_cost: number | null;
   resource_cost: ResourceCost;
@@ -64,6 +72,8 @@ export interface CardDefinition {
   keywords: CardKeyword[];
   description: string;
   effects: CardEffect[];
+  /** Upgraded card overrides applied when CardInstance.upgraded === true. */
+  upgrade?: CardUpgradeSpec;
 }
 
 export interface CardInstance {

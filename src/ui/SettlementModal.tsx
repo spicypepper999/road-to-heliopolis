@@ -59,9 +59,9 @@ export function SettlementModal() {
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/80 px-4 pt-20 pb-6">
-      <div className="my-auto max-h-[calc(100vh-6.5rem)] w-full max-w-3xl overflow-y-auto rounded-lg border border-amber-700/70 bg-stone-900 p-5 shadow-2xl space-y-4">
-        <header className="flex items-center justify-between border-b border-stone-800 pb-3">
+    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/80 px-4 pt-36 pb-6">
+      <div className="max-h-[calc(100vh-10.5rem)] w-full max-w-3xl overflow-y-auto rounded-lg border border-amber-700/70 bg-stone-900 p-4 shadow-2xl space-y-3">
+        <header className="sticky -top-4 z-10 -mx-4 flex items-center justify-between border-b border-stone-800 bg-stone-900/95 px-4 pt-3 pb-2.5 backdrop-blur">
           <div>
             <h2 className="text-lg font-bold text-amber-300">
               Desert Settlement
@@ -329,41 +329,65 @@ export function SettlementModal() {
             </div>
 
             {/* Hire Unit */}
-            {settlement.recruitable_unit && (
-              <div className="flex items-center justify-between rounded border border-stone-800 bg-stone-950 p-3 text-xs">
-                <div>
-                  <span className="font-bold text-stone-100">
-                    Recruit:{' '}
-                    {UNIT_BY_ID.get(settlement.recruitable_unit.unit_id)?.name}
-                  </span>
-                  <p className="text-stone-400">
-                    {
-                      UNIT_BY_ID.get(settlement.recruitable_unit.unit_id)
-                        ?.passive_description
+            {settlement.recruitable_unit && (() => {
+              const recruitDef = UNIT_BY_ID.get(settlement.recruitable_unit.unit_id);
+              return (
+                <div className="flex items-center justify-between gap-3 rounded border border-stone-800 bg-stone-950 p-3 text-xs">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-bold text-stone-100">
+                        Recruit: {recruitDef?.name ?? settlement.recruitable_unit.unit_id}
+                      </span>
+                      {recruitDef && (
+                        <>
+                          <span className="rounded border border-stone-700 bg-stone-900 px-1.5 py-0.5 font-mono text-[10px] text-stone-300">
+                            HP {recruitDef.max_hull} · Arm {recruitDef.armor}
+                          </span>
+                          {recruitDef.fuel_upkeep > 0 && (
+                            <span
+                              data-testid="recruit-fuel-upkeep"
+                              className="rounded border border-orange-700/70 bg-orange-950/60 px-1.5 py-0.5 font-mono text-[10px] text-orange-200"
+                            >
+                              -{recruitDef.fuel_upkeep} Fuel/node
+                            </span>
+                          )}
+                          {recruitDef.supply_upkeep > 0 && (
+                            <span
+                              data-testid="recruit-supply-upkeep"
+                              className="rounded border border-emerald-700/70 bg-emerald-950/60 px-1.5 py-0.5 font-mono text-[10px] text-emerald-200"
+                            >
+                              -{recruitDef.supply_upkeep} Sup/node
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </div>
+                    <p className="text-stone-400">
+                      {recruitDef?.passive_description}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={
+                      settlement.recruitable_unit.sold ||
+                      run.resources.scrap < settlement.recruitable_unit.price ||
+                      findEmptyTile() === null
                     }
-                  </p>
+                    onClick={() => {
+                      const tile = findEmptyTile();
+                      if (tile) {
+                        hireUnit(tile);
+                      }
+                    }}
+                    className="shrink-0 rounded bg-amber-600 px-3 py-1.5 font-bold text-stone-950 disabled:opacity-40 cursor-pointer"
+                  >
+                    {settlement.recruitable_unit.sold
+                      ? 'HIRED'
+                      : `Hire (${settlement.recruitable_unit.price} Scrap)`}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  disabled={
-                    settlement.recruitable_unit.sold ||
-                    run.resources.scrap < settlement.recruitable_unit.price ||
-                    findEmptyTile() === null
-                  }
-                  onClick={() => {
-                    const tile = findEmptyTile();
-                    if (tile) {
-                      hireUnit(tile);
-                    }
-                  }}
-                  className="rounded bg-amber-600 px-3 py-1.5 font-bold text-stone-950 disabled:opacity-40"
-                >
-                  {settlement.recruitable_unit.sold
-                    ? 'HIRED'
-                    : `Hire (${settlement.recruitable_unit.price} Scrap)`}
-                </button>
-              </div>
-            )}
+              );
+            })()}
           </div>
         )}
 
@@ -374,8 +398,8 @@ export function SettlementModal() {
             onClick={() => raidCurrentSettlement()}
             className="rounded border border-red-600 bg-red-950/60 px-3 py-1.5 text-xs font-bold text-red-200 hover:bg-red-900/70 cursor-pointer"
           >
-            Raid Settlement (+5 Fuel, +5 Sup, +4 Ammo, +60 Scrap | Risk Militia &
-            Bounty)
+            Raid Settlement (+5 Fuel, +5 Sup, +4 Ammo, +60 Scrap | 50% Militia
+            +2 Bounty / 50% Escape +1 Bounty)
           </button>
         </footer>
       </div>

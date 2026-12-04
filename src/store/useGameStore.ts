@@ -1,5 +1,13 @@
 import { create } from 'zustand';
-import { ENCOUNTER_BY_ID, EVENT_BY_ID, RELICS, UNITS } from '../data';
+import {
+  CARD_BY_ID,
+  ENCOUNTER_BY_ID,
+  EVENT_BY_ID,
+  MOD_BY_ID,
+  RELICS,
+  UNIT_BY_ID,
+  UNITS,
+} from '../data';
 import {
   canPlayCard,
   confirmDeployment,
@@ -118,8 +126,8 @@ export function createInitialLeagueRunState(): RunState {
     resources: {
       scrap: 60,
       fuel: 20,
-      supplies: 20,
-      ammo: 16,
+      supplies: 16,
+      ammo: 12,
       cargo: 4,
       max_cargo: 4,
       bounty: 0,
@@ -147,6 +155,7 @@ export interface GameStoreState {
   visitedNodeIds: string[];
   visitedEdgeIds: string[];
   visitedEventIds: string[];
+  lastEncounterId: string | null;
   lastEdge: MapEdge | null;
   combat: CombatState | null;
   combatEventBatchId: number;
@@ -217,6 +226,7 @@ function createInitialStoreSlice(seed = generateRandomRunSeed()) {
     visitedNodeIds: [] as string[],
     visitedEdgeIds: [] as string[],
     visitedEventIds: [] as string[],
+    lastEncounterId: null as string | null,
     lastEdge: null as MapEdge | null,
     combat: null as CombatState | null,
     combatEventBatchId: 0,
@@ -315,9 +325,23 @@ function syncCombatOutcomeToRun(
     }
   }
 
+  const bountyCleared =
+    outcome === 'VICTORY_ELIMINATION' &&
+    combat.encounter_id === 'enc_el_bounty' &&
+    baseRun.resources.bounty > 0;
+  const postVictoryRun: RunState = bountyCleared
+    ? {
+        ...baseRun,
+        resources: {
+          ...baseRun.resources,
+          bounty: Math.max(0, baseRun.resources.bounty - 1),
+        },
+      }
+    : baseRun;
+
   const rewards = encounter
     ? calculateCombatRewards(
-        baseRun,
+        postVictoryRun,
         encounter,
         outcome,
         combat.enemy_kill_log,
@@ -330,13 +354,15 @@ function syncCombatOutcomeToRun(
     : null;
 
   return {
-    run: { ...baseRun, phase: 'POST_NODE_REWARDS' },
+    run: { ...postVictoryRun, phase: 'POST_NODE_REWARDS' },
     stats: nextStats,
     pendingRewards: rewards,
     statusBanner:
       outcome === 'VICTORY_ESCAPED'
         ? 'Caravan escaped! Preserved hull and cargo (0 salvage).'
-        : 'Combat Victory! Claim your salvage and card draft.',
+        : bountyCleared
+          ? 'Bounty Hunters defeated! Bounty reduced by 1 — claim your salvage.'
+          : 'Combat Victory! Claim your salvage and card draft.',
   };
 }
 
@@ -399,6 +425,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const entry = resolveNodeEntry(travelRes.runState, targetNode, rng, {
       incomingEdge: edge,
       visitedEventIds: state.visitedEventIds,
+      lastEncounterId: state.lastEncounterId,
     });
 
     const upkeepNote = `Traveled via ${edge.terrain.replace('_', ' ')} (-${travelRes.upkeep.fuel_cost} Fuel, -${travelRes.upkeep.supply_cost} Supplies).`;
@@ -426,6 +453,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         run: updatedRun,
         visitedNodeIds,
         visitedEdgeIds,
+        lastEncounterId: entry.encounter_id,
         lastEdge: edge,
         rngStep: nextRngStep + 1,
         combat: combatState,
@@ -777,10 +805,11 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     }
     try {
       const res = buySettlementCard(state.run, state.settlement, cardId);
+      const cardName = CARD_BY_ID.get(cardId)?.name ?? cardId;
       set({
         run: res.runState,
         settlement: res.settlement,
-        statusBanner: `Added ${cardId} to deck.`,
+        statusBanner: `Added ${cardName} to deck.`,
       });
     } catch (err) {
       set({ statusBanner: err instanceof Error ? err.message : 'Purchase failed.' });
@@ -799,10 +828,17 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         modId,
         unitInstanceId,
       );
+      const modName = MOD_BY_ID.get(modId)?.name ?? modId;
+      const targetUnit = state.run.roster.find(
+        (u) => u.instance_id === unitInstanceId,
+      );
+      const unitName = targetUnit
+        ? UNIT_BY_ID.get(targetUnit.unit_id)?.name ?? targetUnit.unit_id
+        : 'unit';
       set({
         run: res.runState,
         settlement: res.settlement,
-        statusBanner: `Installed ${modId}.`,
+        statusBanner: `Installed ${modName} on ${unitName}.`,
       });
     } catch (err) {
       set({ statusBanner: err instanceof Error ? err.message : 'Mod install failed.' });
@@ -864,7 +900,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         combat,
         rngStep: nextRngStep,
         statusBanner:
-          'Settlement raided! Town Militia Ambush triggered (+1 Bounty).',
+          'Settlement raided! Town Militia Ambush triggered (+2 Bounty).',
       });
       return;
     }
@@ -874,7 +910,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       settlement: null,
       rngStep: nextRngStep,
       statusBanner:
-        'Settlement raided cleanly! Escaped with supplies (+2 Bounty).',
+        'Settlement raided cleanly! Escaped with supplies (+1 Bounty).',
     });
   },
 
@@ -1002,6 +1038,13 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         modId,
         targetUnitInstanceId,
       );
+      const modName = MOD_BY_ID.get(modId)?.name ?? modId;
+      const targetUnit = state.run.roster.find(
+        (u) => u.instance_id === targetUnitInstanceId,
+      );
+      const unitName = targetUnit
+        ? UNIT_BY_ID.get(targetUnit.unit_id)?.name ?? targetUnit.unit_id
+        : 'unit';
       set({
         run:
           state.pendingRewards && updatedRun.phase !== 'GAME_OVER'
@@ -1010,7 +1053,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         activeEventId: null,
         lastEventSummary: null,
         pendingModDraftIds: null,
-        statusBanner: `Installed ${modId} on unit.`,
+        statusBanner: `Installed ${modName} on ${unitName}.`,
       });
     } catch (err) {
       set({

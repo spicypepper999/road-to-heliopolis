@@ -81,7 +81,7 @@ const MOD_PRIORITY: Record<string, number> = {
 };
 
 const RECRUIT_PRIORITY: Record<string, number> = {
-  unit_lg_landship: 96,
+  unit_lg_tank: 96,
   unit_lg_flaktruck: 90,
   unit_lg_howitzer: 88,
   unit_lg_command: 82,
@@ -624,7 +624,7 @@ function chooseSettlementAction(
     if (bestRepair && bestUrgency >= 20) return bestRepair;
   }
 
-  // 3. Strategic: Hire high-impact unit (Landship, Flak Truck, Howitzer, Command Car, Engineers)
+  // 3. Strategic: Hire high-impact unit (Battle Tank, Flak Truck, Howitzer, Command Car, Engineers)
   if (isStrategic) {
     const hire = actions.find(
       (a): a is Extract<PlaytestAction, { type: 'HIRE_UNIT' }> =>

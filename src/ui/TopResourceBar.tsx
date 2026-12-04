@@ -102,8 +102,12 @@ export function TopResourceBar({ onOpenInspector }: TopResourceBarProps) {
           </span>
 
           <span
-            title="Cargo"
-            className="flex items-center gap-1.5 rounded border border-[#a97b36]/80 bg-amber-950/50 px-2 py-0.5 text-amber-200 shadow-inner"
+            title="Cargo Crates — Reaching 0 Cargo causes INSTANT DEFEAT. Protect your Supply Truck!"
+            className={`flex items-center gap-1.5 rounded border px-2 py-0.5 shadow-inner cursor-help ${
+              cargo <= 1
+                ? 'border-red-500 bg-red-950/80 text-red-200 animate-pulse'
+                : 'border-[#a97b36]/80 bg-amber-950/50 text-amber-200'
+            }`}
           >
             <CargoIcon className="h-4 w-4 shrink-0" />
             <strong className="text-sm">
