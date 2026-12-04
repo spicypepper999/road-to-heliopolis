@@ -1117,8 +1117,8 @@ export function CombatScreen() {
         </div>
       )}
 
-      {/* CENTER STAGE: Grounded 3x2 Desert Battlefield (Condensed cells seated below horizon for 16:9 and 21:9) */}
-      <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-[1460px] flex-1 items-center justify-center px-3 pt-[clamp(24px,8vh,115px)] pb-1 sm:px-6">
+      {/* CENTER STAGE: Grounded 3x2 Desert Battlefield (Top-anchored so grid never jumps when cards appear) */}
+      <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-[1460px] flex-1 items-start justify-center px-3 pt-[clamp(24px,7.5vh,108px)] pb-1 sm:px-6">
         <section
           ref={battlefieldRef}
           data-testid="horizontal-battlefield"
@@ -1126,7 +1126,7 @@ export function CombatScreen() {
             setHoveredEnemyTile(null);
             setHoveredPlayerTile(null);
           }}
-          className="relative grid h-[clamp(330px,54vh,480px)] max-h-full min-h-0 w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-2 sm:gap-4 xl:gap-6"
+          className="relative grid h-[clamp(364px,59vh,530px)] max-h-full min-h-0 w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-2 sm:gap-4 xl:gap-6"
           aria-label="Horizontally Aligned 3x2 Battlefield"
         >
           <CombatVfxOverlay
