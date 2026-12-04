@@ -775,15 +775,17 @@ export function CombatScreen() {
     );
   }
 
-  // Dynamic overlap for ~1.5x larger cards so 5-8 cards fit cleanly on 16:9 (1280px) & 21:9 (1680px+)
+  // Dynamic overlap for ~1.5x larger cards so 5-9 cards fit cleanly without occluding CP or End Turn
   const handOverlapClass =
-    combat.hand.length >= 7
-      ? '-space-x-14 lg:-space-x-12 xl:-space-x-11 2xl:-space-x-4'
-      : combat.hand.length >= 6
-        ? '-space-x-11 lg:-space-x-10 xl:-space-x-9 2xl:-space-x-2'
-        : combat.hand.length >= 5
-          ? '-space-x-6 lg:-space-x-5 xl:-space-x-4 2xl:space-x-1'
-          : 'space-x-2';
+    combat.hand.length >= 8
+      ? '-space-x-20 lg:-space-x-18 xl:-space-x-16 2xl:-space-x-10'
+      : combat.hand.length >= 7
+        ? '-space-x-18 lg:-space-x-16 xl:-space-x-14 2xl:-space-x-8'
+        : combat.hand.length >= 6
+          ? '-space-x-14 lg:-space-x-12 xl:-space-x-10 2xl:-space-x-4'
+          : combat.hand.length >= 5
+            ? '-space-x-8 lg:-space-x-6 xl:-space-x-5 2xl:space-x-0'
+            : 'space-x-2';
 
   return (
     <main
@@ -1779,7 +1781,7 @@ export function CombatScreen() {
       {/* BOTTOM COMMAND DOCK: CP Pressure Gauge + Draw Pile | Fanned Card Hand | End Turn + Discard Pile */}
       <footer className="relative z-30 mx-auto flex w-full max-w-[1860px] shrink-0 items-end justify-between gap-2 px-3 pb-2 pt-0 sm:px-6">
         {/* BOTTOM-LEFT: Draw Stack + Brass Command Point Pressure Gauge */}
-        <div className="flex items-end gap-2.5 sm:gap-3.5 shrink-0">
+        <div className="relative z-40 flex items-end gap-2.5 sm:gap-3.5 shrink-0">
           {/* Draw Pile Corner Anchor (Clickable) */}
           <button
             type="button"
@@ -1994,7 +1996,7 @@ export function CombatScreen() {
         </div>
 
         {/* BOTTOM-RIGHT: Riveted End Turn / Start Battle Plate + Discard Stack */}
-        <div className="flex items-end gap-2.5 sm:gap-3.5 shrink-0">
+        <div className="relative z-40 flex items-end gap-2.5 sm:gap-3.5 shrink-0">
           {isDeployment ? (
             <button
               type="button"

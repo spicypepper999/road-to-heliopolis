@@ -172,7 +172,10 @@ export interface GameStoreState {
   playSelectedCard: (options?: PlayCardOptions) => void;
   endCombatTurn: () => void;
   finalizeCombatOutcome: () => void;
-  claimCombatRewards: (selectedCardId: string | 'SKIP') => void;
+  claimCombatRewards: (
+    selectedCardId: string | 'SKIP',
+    modTargetUnitId?: string | 'SKIP',
+  ) => void;
 
   buySupply: (resource: 'fuel' | 'supplies' | 'ammo', qty?: number) => void;
   repairUnit: (unitInstanceId: string, steps?: number) => void;
@@ -279,7 +282,12 @@ function syncCombatOutcomeToRun(
     deck: pruneDeadUnitCards(run.deck, nextRoster),
   };
 
-  if (combat.phase === 'DEFEAT') {
+  const isDefeat =
+    combat.phase === 'DEFEAT' ||
+    baseRun.resources.cargo <= 0 ||
+    !nextRoster.some((u) => u.current_hull > 0);
+
+  if (isDefeat) {
     return {
       run: { ...baseRun, phase: 'GAME_OVER' },
       stats,
@@ -665,7 +673,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     });
   },
 
-  claimCombatRewards: (selectedCardId) => {
+  claimCombatRewards: (selectedCardId, modTargetUnitId) => {
     const state = get();
     if (!state.pendingRewards) {
       set({
@@ -679,6 +687,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       state.run,
       state.pendingRewards,
       selectedCardId,
+      modTargetUnitId,
     );
 
     if (state.pendingRewards.advances_sector) {

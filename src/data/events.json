@@ -84,6 +84,18 @@
             "score_delta": 50
           }
         ]
+      },
+      {
+        "id": "endure_storm",
+        "label": "Weather the Grit",
+        "description": "No resources spent. All VEHICLE units take 4 Health damage.",
+        "outcomes": [
+          {
+            "weight": 100,
+            "description": "Rode out the scouring gale exposed; chassis plating took heavy wear.",
+            "damage_all_vehicles": 4
+          }
+        ]
       }
     ]
   },
@@ -288,6 +300,17 @@
             "full_hull_repair": true
           }
         ]
+      },
+      {
+        "id": "leave",
+        "label": "Move On",
+        "description": "Leave the stranded rig behind. No effect.",
+        "outcomes": [
+          {
+            "weight": 100,
+            "description": "You kept the convoy moving toward Heliopolis."
+          }
+        ]
       }
     ]
   },
@@ -381,6 +404,17 @@
             "description": "Streamlined convoy tactical doctrine.",
             "scrap_delta": -35,
             "remove_card": true
+          }
+        ]
+      },
+      {
+        "id": "leave",
+        "label": "Decline & Move On",
+        "description": "Pass on the dealer's offers. No effect.",
+        "outcomes": [
+          {
+            "weight": 100,
+            "description": "You thanked the arms dealer and resumed your march."
           }
         ]
       }

@@ -5,7 +5,9 @@ import type {
   RunState,
   UnitInstance,
 } from '../../types';
+import { doesUnitMatchCard } from '../combat/cardResolver';
 import { shuffleArray, type Rng } from '../combat/rng';
+import { decrementAssignedSupplyCargo } from './travelUpkeep';
 
 export const SETTLEMENT_SUPPLY_PRICES = {
   fuel: 12,
@@ -70,16 +72,14 @@ export function createSettlementState(
 ): SettlementState {
   const tradeLocked = runState.resources.bounty >= 2;
 
-  const aliveUnitIds = new Set(
-    runState.roster
-      .filter((u) => u.current_hull > 0)
-      .map((u) => u.unit_id),
-  );
+  const aliveRoster = runState.roster.filter((u) => u.current_hull > 0);
   const factionCards = CARDS.filter(
     (c) =>
       c.faction_id === runState.faction_id &&
       (c.rarity === 'COMMON' || c.rarity === 'UNCOMMON' || c.rarity === 'RARE') &&
-      (!c.unit_id || aliveUnitIds.has(c.unit_id)),
+      (c.unit_tag === 'UNIVERSAL' ||
+        c.unit_tag === 'STATUS' ||
+        aliveRoster.some((u) => doesUnitMatchCard(u, c))),
   );
   const selectedCards = shuffleArray(factionCards, rng)
     .slice(0, 3)
@@ -98,14 +98,14 @@ export function createSettlementState(
     }));
 
   let recruitableUnit: SettlementUnitOffer | null = null;
-  if (runState.roster.length < 6) {
+  if (aliveRoster.length < 6) {
     const recruitPool = UNITS.filter(
       (u) =>
         u.faction_id === runState.faction_id &&
         !u.is_starter &&
         u.scrap_cost !== null,
     );
-    const ownedUnitIds = new Set(runState.roster.map((u) => u.unit_id));
+    const ownedUnitIds = new Set(aliveRoster.map((u) => u.unit_id));
     const unownedPool = recruitPool.filter((u) => !ownedUnitIds.has(u.id));
     const effectivePool = unownedPool.length > 0 ? unownedPool : recruitPool;
     const picked = shuffleArray(effectivePool, rng)[0];
@@ -263,6 +263,9 @@ export function buySettlementMod(
   if (!unit) {
     throw new Error(`Unit not found: ${targetUnitInstanceId}`);
   }
+  if (unit.current_hull <= 0) {
+    throw new Error(`Cannot install a mod on destroyed unit ${unit.unit_id}.`);
+  }
   const unitDef = UNIT_BY_ID.get(unit.unit_id);
   if (!unitDef || !unitDef.tags.some((t) => modDef.allowed_tags.includes(t))) {
     throw new Error(`Mod ${modId} is not compatible with unit ${unit.unit_id}.`);
@@ -301,7 +304,8 @@ export function hireSettlementUnit(
   if (!offer || offer.sold) {
     throw new Error('No recruitable unit available.');
   }
-  if (runState.roster.length >= 6) {
+  const aliveCount = runState.roster.filter((u) => u.current_hull > 0).length;
+  if (aliveCount >= 6) {
     throw new Error('Roster is already at maximum capacity (6 units).');
   }
   const occupied = runState.roster.some(
@@ -375,6 +379,7 @@ export function sellCargoEmergency(
   return {
     ...runState,
     phase: nextCargo <= 0 ? 'GAME_OVER' : runState.phase,
+    roster: decrementAssignedSupplyCargo(runState.roster, 1),
     resources: {
       ...runState.resources,
       cargo: nextCargo,

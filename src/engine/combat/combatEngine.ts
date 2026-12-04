@@ -48,6 +48,21 @@ function checkCombatOutcome(state: CombatState): CombatState {
     return state;
   }
 
+  // Always evaluate defeat conditions before victory so simultaneous mutual destruction
+  // (e.g., Spike Rammer recoil or Barricade killing the last enemy on the same blow that drops Cargo to 0)
+  // resolves as DEFEAT per core_game_mechanics.md.
+  if (
+    state.resources.cargo <= 0 ||
+    getAlivePlayerUnits(state).length === 0
+  ) {
+    return {
+      ...state,
+      phase: 'DEFEAT',
+      temp_ammo: 0,
+      log: [...state.log, 'Defeat: Caravan lost!'],
+    };
+  }
+
   if (getAliveEnemyUnits(state).length === 0) {
     return {
       ...state,
@@ -66,18 +81,6 @@ function checkCombatOutcome(state: CombatState): CombatState {
       phase: 'VICTORY_ESCAPED',
       temp_ammo: 0,
       log: [...state.log, 'Combat Victory: Caravan escaped!'],
-    };
-  }
-
-  if (
-    state.resources.cargo <= 0 ||
-    getAlivePlayerUnits(state).length === 0
-  ) {
-    return {
-      ...state,
-      phase: 'DEFEAT',
-      temp_ammo: 0,
-      log: [...state.log, 'Defeat: Caravan lost!'],
     };
   }
 

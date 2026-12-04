@@ -1,4 +1,5 @@
-import { CARD_BY_ID, RELIC_BY_ID } from '../data';
+import { useEffect, useState } from 'react';
+import { CARD_BY_ID, MOD_BY_ID, RELIC_BY_ID, UNIT_BY_ID } from '../data';
 import { CARD_DRAFT_SKIP_SCRAP } from '../engine/economy';
 import { useGameStore } from '../store/useGameStore';
 import {
@@ -12,13 +13,39 @@ export function RewardsModal() {
   const pendingRewards = useGameStore((s) => s.pendingRewards);
   const claimCombatRewards = useGameStore((s) => s.claimCombatRewards);
 
+  const rewardMod = pendingRewards?.mod_id
+    ? MOD_BY_ID.get(pendingRewards.mod_id) ?? null
+    : null;
+  const compatibleModUnits = rewardMod
+    ? run.roster.filter((u) => {
+        if (u.current_hull <= 0) return false;
+        const def = UNIT_BY_ID.get(u.unit_id);
+        return Boolean(
+          def && def.tags.some((t) => rewardMod.allowed_tags.includes(t)),
+        );
+      })
+    : [];
+
+  const [modTargetUnitId, setModTargetUnitId] = useState<string>('SKIP');
+
+  useEffect(() => {
+    if (!rewardMod) {
+      setModTargetUnitId('SKIP');
+      return;
+    }
+    const preferred =
+      compatibleModUnits.find((u) => !u.mod_id) ?? compatibleModUnits[0];
+    setModTargetUnitId(preferred?.instance_id ?? 'SKIP');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingRewards?.mod_id, run.roster]);
+
   if (run.phase !== 'POST_NODE_REWARDS' || !pendingRewards) {
     return null;
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4 pt-16">
-      <div className="w-full max-w-3xl rounded-lg border border-amber-600/80 bg-stone-900 p-5 shadow-2xl space-y-4">
+    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/80 px-4 pt-20 pb-6">
+      <div className="my-auto max-h-[calc(100vh-6.5rem)] w-full max-w-3xl overflow-y-auto rounded-lg border border-amber-600/80 bg-stone-900 p-5 shadow-2xl space-y-4">
         <header className="border-b border-stone-800 pb-3">
           <h2 className="text-lg font-bold text-amber-300">Combat Salvage</h2>
           <p className="font-mono text-xs text-stone-300">
@@ -33,6 +60,38 @@ export function RewardsModal() {
                   pendingRewards.relic_id}
               </strong>
             </p>
+          )}
+          {rewardMod && (
+            <div className="mt-2 flex flex-wrap items-center gap-2 rounded border border-emerald-700/60 bg-emerald-950/30 px-2.5 py-2 text-xs text-emerald-200">
+              <span>
+                Unit Mod Salvaged: <strong>{rewardMod.name}</strong> —{' '}
+                {rewardMod.description}
+              </span>
+              {compatibleModUnits.length > 0 ? (
+                <select
+                  aria-label="Install salvaged mod on unit"
+                  value={modTargetUnitId}
+                  onChange={(e) => setModTargetUnitId(e.target.value)}
+                  className="ml-auto rounded border border-emerald-700 bg-stone-950 px-2 py-1 text-[11px] text-stone-100"
+                >
+                  {compatibleModUnits.map((u) => {
+                    const def = UNIT_BY_ID.get(u.unit_id);
+                    const curMod = u.mod_id ? MOD_BY_ID.get(u.mod_id)?.name : null;
+                    return (
+                      <option key={u.instance_id} value={u.instance_id}>
+                        Install on {def?.name ?? u.unit_id}
+                        {curMod ? ` (replaces ${curMod})` : ''}
+                      </option>
+                    );
+                  })}
+                  <option value="SKIP">Skip Mod Install</option>
+                </select>
+              ) : (
+                <span className="ml-auto font-mono text-[10px] text-stone-400">
+                  No compatible alive units
+                </span>
+              )}
+            </div>
           )}
         </header>
 
@@ -58,7 +117,12 @@ export function RewardsModal() {
                   <button
                     key={cardId}
                     type="button"
-                    onClick={() => claimCombatRewards(cardId)}
+                    onClick={() =>
+                      claimCombatRewards(
+                        cardId,
+                        rewardMod ? modTargetUnitId : undefined,
+                      )
+                    }
                     className={`flex flex-col justify-between rounded-lg border border-stone-700 bg-stone-950 p-3 text-left transition hover:border-amber-400 cursor-pointer ${tagStyle.accentBorderClass}`}
                   >
                     <div className="space-y-1.5">
@@ -131,7 +195,12 @@ export function RewardsModal() {
             </div>
             <button
               type="button"
-              onClick={() => claimCombatRewards('SKIP')}
+              onClick={() =>
+                claimCombatRewards(
+                  'SKIP',
+                  rewardMod ? modTargetUnitId : undefined,
+                )
+              }
               className="w-full rounded border border-stone-700 py-2 text-xs font-semibold text-stone-200 hover:border-amber-500 cursor-pointer"
             >
               Skip Card Draft (+{CARD_DRAFT_SKIP_SCRAP} Scrap)
@@ -140,7 +209,12 @@ export function RewardsModal() {
         ) : (
           <button
             type="button"
-            onClick={() => claimCombatRewards('SKIP')}
+            onClick={() =>
+              claimCombatRewards(
+                'SKIP',
+                rewardMod ? modTargetUnitId : undefined,
+              )
+            }
             className="w-full rounded bg-amber-600 py-2 text-sm font-bold text-stone-950 hover:bg-amber-500 cursor-pointer"
           >
             Continue on Map

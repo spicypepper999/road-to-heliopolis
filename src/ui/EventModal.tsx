@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { EVENT_BY_ID, MOD_BY_ID, UNIT_BY_ID } from '../data';
+import { CARD_BY_ID, EVENT_BY_ID, MOD_BY_ID, UNIT_BY_ID } from '../data';
 import { canSelectEventChoice } from '../engine/economy';
 import { useGameStore } from '../store/useGameStore';
 import { CardDescription } from './CardDescription';
@@ -16,6 +16,7 @@ export function EventModal() {
   const dismissEventSummary = useGameStore((s) => s.dismissEventSummary);
 
   const [selectedModId, setSelectedModId] = useState<string | null>(null);
+  const [removingChoiceId, setRemovingChoiceId] = useState<string | null>(null);
 
   useEffect(() => {
     if (pendingModDraftIds && pendingModDraftIds.length === 1) {
@@ -23,6 +24,7 @@ export function EventModal() {
     } else {
       setSelectedModId(null);
     }
+    setRemovingChoiceId(null);
   }, [activeEventId, pendingModDraftIds]);
 
   if (!activeEventId) {
@@ -48,8 +50,8 @@ export function EventModal() {
     : [];
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4 pt-16">
-      <div className="w-full max-w-xl max-h-[85vh] overflow-y-auto rounded-lg border border-purple-700/70 bg-stone-900 p-5 shadow-2xl space-y-4">
+    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/80 px-4 pt-20 pb-6">
+      <div className="my-auto w-full max-w-xl max-h-[calc(100vh-6.5rem)] overflow-y-auto rounded-lg border border-purple-700/70 bg-stone-900 p-5 shadow-2xl space-y-4">
         <header className="border-b border-stone-800 pb-3">
           <p className="font-mono text-[11px] uppercase text-purple-300">
             Unknown Sector Event
@@ -107,9 +109,9 @@ export function EventModal() {
                           {mod.allowed_tags.join(' / ')}
                         </span>
                       </div>
-                      <p className="text-xs text-stone-300">
+                      <div className="text-xs text-stone-300">
                         <CardDescription text={mod.description} />
-                      </p>
+                      </div>
                       <span className="font-mono text-[10px] text-amber-300/80">
                         {compatCount > 0
                           ? `${compatCount} compatible unit${compatCount === 1 ? '' : 's'}`
@@ -184,16 +186,65 @@ export function EventModal() {
               {pendingRewards ? 'Proceed to Card Draft' : 'Continue on Map'}
             </button>
           </div>
+        ) : removingChoiceId ? (
+          <div className="space-y-3" data-testid="event-remove-card-panel">
+            <p className="font-mono text-[11px] uppercase text-amber-300">
+              Select 1 Card to Permanently Remove
+            </p>
+            <div className="grid max-h-64 grid-cols-1 gap-1.5 overflow-y-auto pr-1">
+              {run.deck.map((cardInst) => {
+                const def = CARD_BY_ID.get(cardInst.card_id);
+                return (
+                  <button
+                    key={cardInst.instance_id}
+                    type="button"
+                    onClick={() => {
+                      const cid = removingChoiceId;
+                      setRemovingChoiceId(null);
+                      chooseEventOption(cid, {
+                        removeCardInstanceId: cardInst.instance_id,
+                      });
+                    }}
+                    className="flex items-center justify-between rounded border border-stone-700 bg-stone-950 px-3 py-2 text-left text-xs hover:border-red-400 cursor-pointer"
+                  >
+                    <span className="font-bold text-stone-100">
+                      {def?.name ?? cardInst.card_id}
+                      {cardInst.upgraded ? '+' : ''}
+                    </span>
+                    <span className="font-mono text-[10px] text-stone-400">
+                      {def?.rarity ?? ''} · {def?.cp_cost ?? '—'} CP
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              onClick={() => setRemovingChoiceId(null)}
+              className="w-full rounded border border-stone-700 bg-stone-800 py-1.5 text-xs font-semibold text-stone-300 hover:bg-stone-700 cursor-pointer"
+            >
+              Back to Event Choices
+            </button>
+          </div>
         ) : (
           <div className="space-y-2">
             {event.choices.map((choice) => {
               const check = canSelectEventChoice(run, event, choice.id);
+              const requiresCardRemoval = choice.outcomes.some(
+                (o) => o.remove_card,
+              );
               return (
                 <button
                   key={choice.id}
                   type="button"
                   disabled={!check.valid}
-                  onClick={() => chooseEventOption(choice.id)}
+                  onClick={() => {
+                    if (requiresCardRemoval && run.deck.length > 0) {
+                      setRemovingChoiceId(choice.id);
+                    } else {
+                      chooseEventOption(choice.id);
+                    }
+                  }}
                   className="flex w-full flex-col items-start gap-0.5 rounded border border-stone-700 bg-stone-950 p-3 text-left transition hover:border-amber-500 disabled:opacity-40 cursor-pointer"
                 >
                   <span className="text-sm font-bold text-stone-100">
@@ -210,6 +261,17 @@ export function EventModal() {
                 </button>
               );
             })}
+            {event.choices.every(
+              (c) => !canSelectEventChoice(run, event, c.id).valid,
+            ) && (
+              <button
+                type="button"
+                onClick={() => dismissEventSummary()}
+                className="w-full rounded border border-stone-600 bg-stone-800 py-2 text-xs font-bold text-stone-200 hover:bg-stone-700 cursor-pointer"
+              >
+                Move On (No affordable options)
+              </button>
+            )}
           </div>
         )}
       </div>

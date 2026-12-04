@@ -9,6 +9,10 @@ import type {
 } from '../../types';
 import { pickWeighted, shuffleArray, type Rng } from '../combat/rng';
 import { MAX_BOUNTY } from './settlement';
+import {
+  decrementAssignedSupplyCargo,
+  enforceOutOfCombatSupplyCargo,
+} from './travelUpkeep';
 
 export interface EventChoiceValidation {
   valid: boolean;
@@ -151,7 +155,8 @@ export function resolveEventChoice(
   if (outcome.grant_unit_id) {
     const unitDef = UNIT_BY_ID.get(outcome.grant_unit_id);
     const tile = options.newUnitPosition ?? findFirstEmptyPlayerTile(state.roster);
-    if (unitDef && state.roster.length < 6 && tile) {
+    const aliveCount = state.roster.filter((u) => u.current_hull > 0).length;
+    if (unitDef && aliveCount < 6 && tile) {
       state.roster.push({
         instance_id: `${unitDef.id}_evt_${state.roster.length + 1}`,
         unit_id: unitDef.id,
@@ -196,10 +201,17 @@ export function resolveEventChoice(
     state.resources.ammo = Math.max(0, state.resources.ammo + outcome.ammo_delta);
   }
   if (outcome.cargo_delta) {
+    const prevCargo = state.resources.cargo;
     state.resources.cargo = Math.max(
       0,
       Math.min(state.resources.max_cargo, state.resources.cargo + outcome.cargo_delta),
     );
+    if (state.resources.cargo < prevCargo) {
+      state.roster = decrementAssignedSupplyCargo(
+        state.roster,
+        prevCargo - state.resources.cargo,
+      );
+    }
   }
   if (outcome.bounty_delta) {
     state.resources.bounty = Math.max(
@@ -318,6 +330,11 @@ export function resolveEventChoice(
       (c) => c.instance_id !== options.removeCardInstanceId,
     );
   }
+
+  // Enforce out-of-combat Supply Truck cargo destruction if any SUPPLY unit died from event damage
+  const cargoCheck = enforceOutOfCombatSupplyCargo(state.roster, state.resources);
+  state.roster = cargoCheck.roster;
+  state.resources = cargoCheck.resources;
 
   const anyAlive = state.roster.some((u) => u.current_hull > 0);
   if (!anyAlive || state.resources.cargo <= 0) {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CARD_BY_ID, MOD_BY_ID, UNIT_BY_ID } from '../data';
 import {
   SETTLEMENT_EMERGENCY_CARGO_SCRAP,
@@ -24,9 +24,18 @@ export function SettlementModal() {
   const raidCurrentSettlement = useGameStore((s) => s.raidCurrentSettlement);
   const leaveSettlement = useGameStore((s) => s.leaveSettlement);
 
+  const aliveUnits = run.roster.filter((u) => u.current_hull > 0);
   const [selectedUnitId, setSelectedUnitId] = useState<string>(
-    run.roster[0]?.instance_id ?? '',
+    aliveUnits[0]?.instance_id ?? '',
   );
+
+  useEffect(() => {
+    const stillAlive = aliveUnits.some((u) => u.instance_id === selectedUnitId);
+    if (!stillAlive) {
+      setSelectedUnitId(aliveUnits[0]?.instance_id ?? '');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [run.roster, run.phase, selectedUnitId]);
 
   if (run.phase !== 'SETTLEMENT_STATE' || !settlement) {
     return null;
@@ -50,8 +59,8 @@ export function SettlementModal() {
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4 pt-16">
-      <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-lg border border-amber-700/70 bg-stone-900 p-5 shadow-2xl space-y-4">
+    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/80 px-4 pt-20 pb-6">
+      <div className="my-auto max-h-[calc(100vh-6.5rem)] w-full max-w-3xl overflow-y-auto rounded-lg border border-amber-700/70 bg-stone-900 p-5 shadow-2xl space-y-4">
         <header className="flex items-center justify-between border-b border-stone-800 pb-3">
           <div>
             <h2 className="text-lg font-bold text-amber-300">
@@ -238,7 +247,7 @@ export function SettlementModal() {
                     onChange={(e) => setSelectedUnitId(e.target.value)}
                     className="rounded border border-stone-700 bg-stone-950 px-1.5 py-0.5 text-[11px] text-stone-200"
                   >
-                    {run.roster.map((u) => (
+                    {aliveUnits.map((u) => (
                       <option key={u.instance_id} value={u.instance_id}>
                         {UNIT_BY_ID.get(u.unit_id)?.name ?? u.unit_id}
                       </option>

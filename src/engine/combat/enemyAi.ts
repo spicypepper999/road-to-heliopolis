@@ -509,17 +509,12 @@ function resolveEnemySingleAction(
     });
     state = dmgResult.state;
 
-    // BARRICADE retaliation: applies to the entire lane — any barricaded unit in the attacked lane
-    // (including the defender itself or an ally in front/behind it) retaliates against same- or adjacent-lane attackers.
+    // BARRICADE retaliation: applies to the entire lane — any alive barricaded unit in the attacked lane
+    // (including a surviving defender or an ally in front/behind it) retaliates against same- or adjacent-lane attackers.
     if (Math.abs(activeLane - tile.lane) <= 1) {
-      const laneBarricaders = [
-        defender,
-        ...getAlivePlayerUnits(state).filter(
-          (u) =>
-            u.instance_id !== defender.instance_id &&
-            u.position.lane === tile.lane,
-        ),
-      ];
+      const laneBarricaders = getAlivePlayerUnits(state).filter(
+        (u) => u.position.lane === tile.lane,
+      );
       for (const barricader of laneBarricaders) {
         if (retaliatedBarricadeIds.has(barricader.instance_id)) {
           continue;
@@ -811,9 +806,20 @@ export function executeEnemyTurn(
 
     if (intent.lane_weapons && intent.lane_weapons.length > 0) {
       for (const weapon of intent.lane_weapons) {
+        const currentBoss = state.enemy_units.find(
+          (e) => e.instance_id === enemy.instance_id,
+        );
+        if (
+          !currentBoss ||
+          currentBoss.current_hull <= 0 ||
+          state.resources.cargo <= 0 ||
+          getAlivePlayerUnits(state).length === 0
+        ) {
+          break;
+        }
         state = resolveEnemySingleAction(
           state,
-          enemy,
+          currentBoss,
           weapon.action,
           weapon.lane,
           weapon.locked_target,

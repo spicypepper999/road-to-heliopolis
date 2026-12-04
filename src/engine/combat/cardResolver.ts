@@ -1111,26 +1111,35 @@ function resolveCardEffectsOnce(
       }
 
       case 'DISCARD': {
-        if (options.discardCardInstanceId) {
-          const toDiscard = state.hand.find(
-            (c) => c.instance_id === options.discardCardInstanceId,
-          );
-          if (toDiscard) {
-            const bonusCp =
-              card.id === 'card_lg_logistics_order' &&
-              (toDiscard.card_id === 'card_gridlock' ||
-                toDiscard.card_id === 'card_overheat')
-                ? 1
-                : 0;
-            state = {
-              ...state,
-              cp: state.cp + bonusCp,
-              hand: state.hand.filter(
-                (c) => c.instance_id !== toDiscard.instance_id,
-              ),
-              discard_pile: [...state.discard_pile, toDiscard],
-            };
-          }
+        let toDiscard = options.discardCardInstanceId
+          ? state.hand.find(
+              (c) => c.instance_id === options.discardCardInstanceId,
+            )
+          : undefined;
+        if (!toDiscard && state.hand.length > 0) {
+          // Deterministic fallback when no explicit discard target is supplied:
+          // prioritize GRIDLOCK / OVERHEAT (triggering Requisition Order +1 CP), else last card in hand.
+          toDiscard =
+            state.hand.find(
+              (c) =>
+                c.card_id === 'card_gridlock' || c.card_id === 'card_overheat',
+            ) ?? state.hand[state.hand.length - 1];
+        }
+        if (toDiscard) {
+          const bonusCp =
+            card.id === 'card_lg_logistics_order' &&
+            (toDiscard.card_id === 'card_gridlock' ||
+              toDiscard.card_id === 'card_overheat')
+              ? 1
+              : 0;
+          state = {
+            ...state,
+            cp: state.cp + bonusCp,
+            hand: state.hand.filter(
+              (c) => c.instance_id !== toDiscard.instance_id,
+            ),
+            discard_pile: [...state.discard_pile, toDiscard],
+          };
         }
         break;
       }

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   getForwardSubpathsToNode,
   getReachableGraph,
@@ -12,6 +12,7 @@ import { MapNodeTooltip, type HoveredMapTarget } from './map/MapNodeTooltip';
 
 export function MapScreen() {
   const run = useGameStore((s) => s.run);
+  const activeEventId = useGameStore((s) => s.activeEventId);
   const sectorMap = useGameStore((s) => s.sectorMap);
   const visitedNodeIds = useGameStore((s) => s.visitedNodeIds);
   const visitedEdgeIds = useGameStore((s) => s.visitedEdgeIds);
@@ -25,6 +26,15 @@ export function MapScreen() {
   const [hoveredEdgeId, setHoveredEdgeId] = useState<string | null>(null);
   const [highlightedLegendType, setHighlightedLegendType] =
     useState<NodeType | null>(null);
+
+  const isMapInteractive = run.phase === 'MAP_NAVIGATION' && activeEventId === null;
+
+  useEffect(() => {
+    if (!isMapInteractive) {
+      setHoveredTarget(null);
+      setHoveredEdgeId(null);
+    }
+  }, [isMapInteractive, run.current_node_id]);
 
   const availableEdges = useMemo(
     () => getAvailableEdges(),
@@ -100,7 +110,7 @@ export function MapScreen() {
       />
 
       <MapNodeTooltip
-        target={hoveredTarget}
+        target={isMapInteractive ? hoveredTarget : null}
         run={run}
         isCurrent={
           hoveredTarget !== null &&

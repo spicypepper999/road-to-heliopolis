@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CARD_BY_ID } from '../data';
 import { useGameStore } from '../store/useGameStore';
 
@@ -9,13 +9,27 @@ export function BivouacModal() {
     run.deck[0]?.instance_id ?? '',
   );
 
+  // Keep selectedCardId synchronized with current deck (prevents stale IDs after unit deaths / pruning)
+  useEffect(() => {
+    if (run.deck.length === 0) {
+      setSelectedCardId('');
+      return;
+    }
+    const stillExists = run.deck.some((c) => c.instance_id === selectedCardId);
+    if (!stillExists) {
+      setSelectedCardId(run.deck[0]?.instance_id ?? '');
+    }
+  }, [run.deck, run.phase, selectedCardId]);
+
   if (run.phase !== 'BIVOUAC_STATE') {
     return null;
   }
 
+  const selectedCard = run.deck.find((c) => c.instance_id === selectedCardId);
+
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4 pt-16">
-      <div className="w-full max-w-lg rounded-lg border border-emerald-700/70 bg-stone-900 p-5 shadow-2xl space-y-4">
+    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/80 px-4 pt-20 pb-6">
+      <div className="my-auto max-h-[calc(100vh-6.5rem)] w-full max-w-lg overflow-y-auto rounded-lg border border-emerald-700/70 bg-stone-900 p-5 shadow-2xl space-y-4">
         <header className="border-b border-stone-800 pb-3">
           <p className="font-mono text-[11px] uppercase text-emerald-300">
             Oasis / Bivouac
@@ -68,16 +82,16 @@ export function BivouacModal() {
             <div className="flex gap-2">
               <button
                 type="button"
-                disabled={!selectedCardId}
+                disabled={!selectedCard || selectedCard.upgraded}
                 onClick={() =>
                   chooseBivouacAction({
                     type: 'UPGRADE_CARD',
                     cardInstanceId: selectedCardId,
                   })
                 }
-                className="flex-1 rounded bg-emerald-700 py-1.5 text-xs font-bold text-stone-950 hover:bg-emerald-600 cursor-pointer"
+                className="flex-1 rounded bg-emerald-700 py-1.5 text-xs font-bold text-stone-950 hover:bg-emerald-600 disabled:opacity-40 cursor-pointer"
               >
-                Upgrade Card
+                {selectedCard?.upgraded ? 'Already Upgraded' : 'Upgrade Card'}
               </button>
               <button
                 type="button"

@@ -1,6 +1,74 @@
 import { MOD_BY_ID, UNIT_BY_ID } from '../../data';
-import type { RunState, TerrainType, UnitInstance } from '../../types';
+import type { Resources, RunState, TerrainType, UnitInstance } from '../../types';
 import { TERRAIN_CONFIGS, type MapEdge } from '../map/types';
+
+/**
+ * Enforces Supply Truck Cargo Integrity out of combat (travel deficit or event damage):
+ * if any SUPPLY unit has reached 0 Hull while still carrying `cargo_assigned`,
+ * destroy its assigned Cargo and zero `cargo_assigned`.
+ */
+export function enforceOutOfCombatSupplyCargo(
+  roster: readonly UnitInstance[],
+  resources: Resources,
+): { roster: UnitInstance[]; resources: Resources; cargoDestroyed: number } {
+  let cargoDestroyed = 0;
+  const nextRoster = roster.map((unit) => {
+    if (unit.current_hull > 0 || unit.cargo_assigned <= 0) {
+      return unit;
+    }
+    const def = UNIT_BY_ID.get(unit.unit_id);
+    if (!def?.tags.includes('SUPPLY')) {
+      return unit;
+    }
+    cargoDestroyed += unit.cargo_assigned;
+    return {
+      ...unit,
+      cargo_assigned: 0,
+    };
+  });
+
+  if (cargoDestroyed <= 0) {
+    return { roster: nextRoster, resources, cargoDestroyed: 0 };
+  }
+
+  return {
+    roster: nextRoster,
+    resources: {
+      ...resources,
+      cargo: Math.max(0, resources.cargo - cargoDestroyed),
+    },
+    cargoDestroyed,
+  };
+}
+
+/**
+ * Decrements `cargo_assigned` across alive SUPPLY units when Cargo is voluntarily sold or traded
+ * so unit cargo assignments stay synchronized with `resources.cargo`.
+ */
+export function decrementAssignedSupplyCargo(
+  roster: readonly UnitInstance[],
+  amount: number,
+): UnitInstance[] {
+  let remaining = Math.max(0, amount);
+  if (remaining === 0) {
+    return roster.map((u) => ({ ...u }));
+  }
+  return roster.map((unit) => {
+    if (remaining <= 0 || unit.current_hull <= 0 || unit.cargo_assigned <= 0) {
+      return unit;
+    }
+    const def = UNIT_BY_ID.get(unit.unit_id);
+    if (!def?.tags.includes('SUPPLY')) {
+      return unit;
+    }
+    const take = Math.min(unit.cargo_assigned, remaining);
+    remaining -= take;
+    return {
+      ...unit,
+      cargo_assigned: unit.cargo_assigned - take,
+    };
+  });
+}
 
 export interface TravelUpkeepCost {
   base_fuel: number;
@@ -111,9 +179,15 @@ export function travelAlongEdge(
     return unit;
   });
 
-  const anyAlive = nextRoster.some((u) => u.current_hull > 0);
+  const cargoCheck = enforceOutOfCombatSupplyCargo(nextRoster, {
+    ...runState.resources,
+    fuel: nextFuel,
+    supplies: nextSupplies,
+  });
+
+  const anyAlive = cargoCheck.roster.some((u) => u.current_hull > 0);
   const nextPhase =
-    !anyAlive || runState.resources.cargo <= 0
+    !anyAlive || cargoCheck.resources.cargo <= 0
       ? 'GAME_OVER'
       : 'NODE_RESOLUTION';
 
@@ -122,12 +196,8 @@ export function travelAlongEdge(
       ...runState,
       current_node_id: edge.to_node_id,
       phase: nextPhase,
-      resources: {
-        ...runState.resources,
-        fuel: nextFuel,
-        supplies: nextSupplies,
-      },
-      roster: nextRoster,
+      resources: cargoCheck.resources,
+      roster: cargoCheck.roster,
     },
     upkeep,
     fuel_deficit_triggered: fuelDeficitTriggered,

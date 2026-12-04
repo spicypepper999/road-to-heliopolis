@@ -127,6 +127,7 @@ Each event presents 2–4 choices (mostly deterministic, with probabilistic roll
 2. **`evt_dust_storm` — Haboob Front** *(Sectors 1–3)*
    * *Option A (`hunker_down` — Hunker Down):* Spend `2 Supplies`. Take 0 damage.
    * *Option B (`push_through` — Push Through):* Spend `2 Fuel`. All `VEHICLE` units take 3 Health damage. Gain `+50 Score`.
+   * *Option C (`endure_storm` — Weather the Grit):* Free fallback. All `VEHICLE` units take 4 Health damage.
 3. **`evt_stranded_mechanic` — Stranded Diesel-Wright** *(Sectors 1–3)*
    * *Option A (`share_water` — Share Water):* Spend `2 Supplies`. Repair 6 Health on all vehicles and upgrade 1 random card.
    * *Option B (`rob_parts` — Rob Parts):* Gain `+40 Scrap` and `+2 Fuel`. `bounty += 1`.
@@ -143,6 +144,7 @@ Each event presents 2–4 choices (mostly deterministic, with probabilistic roll
 7. **`evt_merchant_caravan` — Broken-Down Trader** *(Sectors 1–3)*
    * *Option A (`tow_to_safety` — Tow to Safety):* Spend `2 Fuel`. Gain `+75 Scrap` and reduce `bounty` by 1.
    * *Option B (`trade_cargo` — Trade Cargo):* Lose `1 Cargo`. Gain `+4 Fuel`, `+4 Supplies`, `+4 Ammo`, and full Health repair.
+   * *Option C (`leave` — Move On):* No effect.
 8. **`evt_salt_sinkhole` — Salt-Crust Collapse** *(Sectors 1–3)*
    * *Option A (`winch_out` — Winch Out):* Spend `2 Fuel`. No damage.
    * *Option B1 (`lighten_load_supplies` — Lighten Load (Supplies)):* Discard `2 Supplies`. No damage.
@@ -151,6 +153,7 @@ Each event presents 2–4 choices (mostly deterministic, with probabilistic roll
 9. **`evt_gunsmith` — Desert Arms Dealer** *(Sectors 1–3)*
    * *Option A (`commission_mod` — Commission Mod):* Spend `50 Scrap`. Roll 3 roster-compatible Unit Mods, choose 1, and install it on a compatible unit.
    * *Option B (`remove_dead_weight` — Remove Dead Weight):* Spend `35 Scrap`. Permanently remove 1 card from your deck.
+   * *Option C (`leave` — Decline & Move On):* No effect.
 10. **`evt_signal_flare` — Distress Flare** *(Sectors 1–3)*
     * *Option A (`investigate` — Investigate):* `50%` chance: Rescued League crew joins (`unit_lg_rifles` + its 3 `default_cards`, or `+45 Scrap` if roster is full); `50%` chance: Raider trap (`enc_s1_infantry`, `enemy_acts_first: true` — enemies execute an opening ambush turn upon **Start Battle** before Player Turn 1).
     * *Option B (`ignore` — Ignore):* Move on safely.

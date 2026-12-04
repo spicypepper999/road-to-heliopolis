@@ -6,6 +6,7 @@ import type {
   UnitInstance,
 } from '../../types';
 import type { EnemyKillRecord } from '../combat/types';
+import { doesUnitMatchCard } from '../combat/cardResolver';
 import { isOrthogonallyAdjacent } from '../combat/grid';
 import { pickWeighted, shuffleArray, type Rng } from '../combat/rng';
 import { TERRAIN_CONFIGS } from '../map/types';
@@ -93,10 +94,13 @@ function isCardEligibleForRoster(
   card: (typeof CARDS)[number],
   roster?: readonly UnitInstance[],
 ): boolean {
-  if (!card.unit_id || !roster) {
+  if (!roster) {
     return true;
   }
-  return roster.some((u) => u.current_hull > 0 && u.unit_id === card.unit_id);
+  if (card.unit_tag === 'UNIVERSAL' || card.unit_tag === 'STATUS') {
+    return true;
+  }
+  return roster.some((u) => u.current_hull > 0 && doesUnitMatchCard(u, card));
 }
 
 function rollCardDraft(
@@ -362,6 +366,7 @@ export function applyCombatRewards(
   runState: RunState,
   rewards: CombatRewardBundle,
   selectedCardId: string | 'SKIP' = 'SKIP',
+  modTargetUnitId?: string | 'SKIP',
 ): RunState {
   const skipBonus =
     selectedCardId === 'SKIP' && rewards.card_draft_ids.length > 0
@@ -385,7 +390,7 @@ export function applyCombatRewards(
       ? [...runState.relics, rewards.relic_id]
       : runState.relics;
 
-  return {
+  let nextRun: RunState = {
     ...runState,
     resources: {
       ...runState.resources,
@@ -397,6 +402,31 @@ export function applyCombatRewards(
     deck: nextDeck,
     relics: nextRelics,
   };
+
+  // Install Elite Mod reward onto selected (or first compatible unmodded alive) unit
+  if (rewards.mod_id && modTargetUnitId !== 'SKIP') {
+    const modDef = MOD_BY_ID.get(rewards.mod_id);
+    if (modDef) {
+      const compatibleAlive = nextRun.roster.filter((u) => {
+        if (u.current_hull <= 0) return false;
+        const uDef = UNIT_BY_ID.get(u.unit_id);
+        return Boolean(
+          uDef && uDef.tags.some((t) => modDef.allowed_tags.includes(t)),
+        );
+      });
+      const targetUnit =
+        (modTargetUnitId
+          ? compatibleAlive.find((u) => u.instance_id === modTargetUnitId)
+          : undefined) ??
+        compatibleAlive.find((u) => !u.mod_id) ??
+        compatibleAlive[0];
+      if (targetUnit) {
+        nextRun = installModOnUnit(nextRun, rewards.mod_id, targetUnit.instance_id);
+      }
+    }
+  }
+
+  return nextRun;
 }
 
 export interface FinalScoreInput {
