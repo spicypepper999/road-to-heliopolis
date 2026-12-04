@@ -876,7 +876,7 @@ export function CombatScreen() {
           aria-hidden="true"
           decoding="async"
           onError={() => setBgFailed(true)}
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center select-none"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top select-none"
         />
       )}
       {/* Subtle Drifting Desert Dust Haze & Bottom Scrim for Card Legibility */}
