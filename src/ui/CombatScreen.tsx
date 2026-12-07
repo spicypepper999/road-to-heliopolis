@@ -194,36 +194,36 @@ function CrayonTileFrame({
       viewBox="0 0 320 140"
       preserveAspectRatio="none"
       aria-hidden="true"
-      className="pointer-events-none absolute -inset-[2px] z-[5] h-[calc(100%+4px)] w-[calc(100%+4px)] overflow-visible"
+      className="pointer-events-none absolute -inset-[3px] z-[5] h-[calc(100%+6px)] w-[calc(100%+6px)] overflow-visible"
       style={{ filter: 'url(#rth-crayon-stroke)' }}
     >
-      {/* Warm dark sepia crayon under-stroke for crisp hand-drawn contrast */}
-      <path
-        d={variant.main}
-        fill="none"
-        stroke={isFront ? 'rgba(52, 28, 10, 0.72)' : 'rgba(58, 32, 14, 0.56)'}
-        strokeWidth={isFront ? '6.2' : '5.4'}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        vectorEffect="non-scaling-stroke"
-      />
-      {/* Main chunky cream-white wax-crayon border */}
-      <path
-        d={variant.main}
-        fill="none"
-        stroke={isFront ? 'rgba(255, 252, 240, 0.96)' : 'rgba(255, 249, 234, 0.88)'}
-        strokeWidth={isFront ? '3.6' : '3.1'}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        vectorEffect="non-scaling-stroke"
-      />
-      {/* Secondary dry-crayon sketchy double-pass */}
+      {/* Subtle offset charcoal/sepia dry-crayon shadow stroke (not a uniform casing) */}
       <path
         d={variant.sketch}
         fill="none"
-        stroke={isFront ? 'rgba(255, 246, 222, 0.72)' : 'rgba(255, 244, 218, 0.55)'}
-        strokeWidth="1.9"
-        strokeDasharray="28 6 44 5 20 7"
+        stroke={isFront ? 'rgba(68, 36, 14, 0.58)' : 'rgba(72, 40, 18, 0.44)'}
+        strokeWidth={isFront ? '5.2' : '4.5'}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+      />
+      {/* Primary thick crumbly cream-white wax-crayon stroke */}
+      <path
+        d={variant.main}
+        fill="none"
+        stroke={isFront ? 'rgba(255, 251, 238, 0.98)' : 'rgba(255, 248, 232, 0.9)'}
+        strokeWidth={isFront ? '5.6' : '4.8'}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+      />
+      {/* Secondary dry-wax overlapping hand-sketched pass */}
+      <path
+        d={variant.sketch}
+        fill="none"
+        stroke={isFront ? 'rgba(255, 245, 218, 0.85)' : 'rgba(255, 242, 212, 0.68)'}
+        strokeWidth="3.2"
+        strokeDasharray="34 5 52 6 24 5"
         strokeLinecap="round"
         vectorEffect="non-scaling-stroke"
       />
@@ -942,7 +942,7 @@ export function CombatScreen() {
       className="relative flex flex-1 min-h-0 w-full flex-col justify-between overflow-hidden desert-stage-fallback"
       aria-label="Road to Heliopolis Combat Stage"
     >
-      {/* Shared SVG Wax-Crayon Displacement Filter for Hand-Drawn Unit Cell Borders */}
+      {/* Shared SVG Wax-Crayon Filter: organic edge displacement + paper-tooth wax grain punch-through */}
       <svg
         aria-hidden="true"
         className="pointer-events-none absolute h-0 w-0 overflow-hidden"
@@ -950,24 +950,42 @@ export function CombatScreen() {
         <defs>
           <filter
             id="rth-crayon-stroke"
-            x="-6%"
-            y="-12%"
-            width="112%"
-            height="124%"
+            x="-8%"
+            y="-14%"
+            width="116%"
+            height="128%"
           >
+            {/* 1. Organic hand-pressure edge roughness */}
             <feTurbulence
               type="fractalNoise"
-              baseFrequency="0.55"
+              baseFrequency="0.14 0.22"
               numOctaves="3"
               seed="14"
-              result="noise"
+              result="edgeNoise"
             />
             <feDisplacementMap
               in="SourceGraphic"
-              in2="noise"
-              scale="4.2"
+              in2="edgeNoise"
+              scale="4.5"
               xChannelSelector="R"
               yChannelSelector="G"
+              result="roughStroke"
+            />
+            {/* 2. High-frequency cold-press paper tooth mask to punch granular wax skips into the stroke */}
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.88"
+              numOctaves="4"
+              seed="42"
+              result="paperTooth"
+            />
+            <feComponentTransfer in="paperTooth" result="waxGrainMask">
+              <feFuncA type="linear" slope="2.6" intercept="-0.55" />
+            </feComponentTransfer>
+            <feComposite
+              in="roughStroke"
+              in2="waxGrainMask"
+              operator="in"
             />
           </filter>
         </defs>
