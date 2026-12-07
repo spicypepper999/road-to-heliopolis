@@ -876,7 +876,7 @@ export function CombatScreen() {
           aria-hidden="true"
           decoding="async"
           onError={() => setBgFailed(true)}
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top select-none"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[50%_42%] select-none"
         />
       )}
       {/* Subtle Drifting Desert Dust Haze & Bottom Scrim for Card Legibility */}
@@ -1117,8 +1117,8 @@ export function CombatScreen() {
         </div>
       )}
 
-      {/* CENTER STAGE: Grounded 3x2 Desert Battlefield (Top-anchored so grid never jumps when cards appear) */}
-      <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-[1460px] flex-1 items-start justify-center px-3 pt-[clamp(24px,7.5vh,108px)] pb-1 sm:px-6">
+      {/* CENTER STAGE: Grounded 3x2 Desert Battlefield (Top-anchored below horizon so L0 never floats) */}
+      <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-[1460px] flex-1 items-start justify-center px-3 pt-[clamp(30px,9.5vh,138px)] pb-1 sm:px-6">
         <section
           ref={battlefieldRef}
           data-testid="horizontal-battlefield"
