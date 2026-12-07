@@ -91,20 +91,14 @@
     );
 }
 
-/* Hand-Drawn Rough Wax-Crayon / Chalk Tactical Grid Markings on Desert Floor */
+/* Hand-Drawn Wax-Crayon Tile Surface (border rendered by CrayonTileFrame SVG) */
 .chalk-tile-base {
   background: linear-gradient(
     180deg,
-    rgba(255, 249, 236, 0.08) 0%,
+    rgba(255, 250, 238, 0.08) 0%,
     rgba(255, 245, 224, 0.16) 100%
   );
-  border: 4px solid transparent;
-  border-image-source: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120' fill='none'%3E%3Cdefs%3E%3Cfilter id='c' x='-10%25' y='-10%25' width='120%25' height='120%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.45' numOctaves='3' seed='7' result='n'/%3E%3CfeDisplacementMap in='SourceGraphic' in2='n' scale='2.8' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/defs%3E%3Cg filter='url(%23c)'%3E%3Cpath d='M7 6.5 C28 4.8, 56 7.4, 88 5.4 C100 4.8, 108 6.4, 113.5 7.2 C115.2 26, 113.4 58, 114.6 92 C115 103, 113.4 109.5, 112.8 113.4 C92 115, 60 113.2, 30 114.4 C18 114.8, 10.5 113.4, 6.6 112.8 C5.2 94, 6.8 62, 5.6 30 C5.2 18, 6.2 10.5, 7 6.5 Z' stroke='rgba(58,32,14,0.62)' stroke-width='5.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M6.8 6.8 C30 5.2, 58 7.2, 90 5.6 C101 5.1, 109 6.6, 113.2 7.4 C114.8 28, 113.2 60, 114.2 93 C114.6 104, 113.1 110, 112.5 113.1 C90 114.6, 58 113, 28 114.1 C17 114.5, 10 113.1, 6.8 112.5 C5.6 92, 7 60, 5.9 28 C5.6 17, 6.3 10.2, 6.8 6.8 Z' stroke='rgba(255,250,236,0.92)' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M8.5 8.2 C34 7.1, 66 8.6, 111.5 8.5 M112 10 C113 42, 111.5 78, 111.2 111 M110 111.8 C78 112.6, 44 111.4, 8.8 111.2 M8.2 110 C7.2 78, 8.6 42, 8.2 9.5' stroke='rgba(255,244,218,0.55)' stroke-width='1.5' stroke-dasharray='11 4 18 3' stroke-linecap='round'/%3E%3C/g%3E%3C/svg%3E");
-  border-image-slice: 18;
-  border-image-repeat: round;
-  box-shadow:
-    inset 0 0 14px rgba(48, 28, 12, 0.14),
-    0 2px 5px rgba(38, 22, 10, 0.25);
+  border: 2px solid transparent;
 }
 
 .chalk-tile-front {
@@ -113,9 +107,7 @@
     rgba(255, 250, 238, 0.12) 0%,
     rgba(255, 244, 220, 0.22) 100%
   );
-  border-image-source: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120' fill='none'%3E%3Cdefs%3E%3Cfilter id='c' x='-10%25' y='-10%25' width='120%25' height='120%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.45' numOctaves='3' seed='11' result='n'/%3E%3CfeDisplacementMap in='SourceGraphic' in2='n' scale='3.0' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/defs%3E%3Cg filter='url(%23c)'%3E%3Cpath d='M7 6.5 C28 4.8, 56 7.4, 88 5.4 C100 4.8, 108 6.4, 113.5 7.2 C115.2 26, 113.4 58, 114.6 92 C115 103, 113.4 109.5, 112.8 113.4 C92 115, 60 113.2, 30 114.4 C18 114.8, 10.5 113.4, 6.6 112.8 C5.2 94, 6.8 62, 5.6 30 C5.2 18, 6.2 10.5, 7 6.5 Z' stroke='rgba(54,28,10,0.72)' stroke-width='5.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M6.8 6.8 C30 5.2, 58 7.2, 90 5.6 C101 5.1, 109 6.6, 113.2 7.4 C114.8 28, 113.2 60, 114.2 93 C114.6 104, 113.1 110, 112.5 113.1 C90 114.6, 58 113, 28 114.1 C17 114.5, 10 113.1, 6.8 112.5 C5.6 92, 7 60, 5.9 28 C5.6 17, 6.3 10.2, 6.8 6.8 Z' stroke='rgba(255,252,240,0.98)' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M8.5 8.2 C34 7.1, 66 8.6, 111.5 8.5 M112 10 C113 42, 111.5 78, 111.2 111 M110 111.8 C78 112.6, 44 111.4, 8.8 111.2 M8.2 110 C7.2 78, 8.6 42, 8.2 9.5' stroke='rgba(255,244,218,0.68)' stroke-width='1.7' stroke-dasharray='12 4 19 3' stroke-linecap='round'/%3E%3C/g%3E%3C/svg%3E");
-  border-image-slice: 18;
-  border-image-repeat: round;
+  border: 2px solid transparent;
 }
 
 /* Grounded Diesel-Punk Card Frame */

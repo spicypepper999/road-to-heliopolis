@@ -157,6 +157,80 @@ function TargetCornerBrackets({ active }: { active: boolean }) {
   );
 }
 
+const CRAYON_TILE_VARIANTS: readonly {
+  main: string;
+  sketch: string;
+}[] = [
+  {
+    main: 'M4 8 C74 3.5, 168 9.2, 246 4.8 C278 3.6, 302 6.8, 316 5.5 M313 4 C317.5 38, 312.5 92, 315.8 135 M317 132.5 C242 136.8, 152 131.2, 74 135.4 C38 136.8, 16 133.2, 3.5 134.5 M6.8 136 C3.2 98, 8.2 46, 5.2 5',
+    sketch: 'M10 6.2 C96 8.4, 210 3.2, 309 7.8 M315.5 14 C312 52, 316.5 98, 313 128 M308 134.2 C226 130.8, 118 136.5, 11 132.4 M4.6 126 C8.4 84, 3.6 42, 7.6 12',
+  },
+  {
+    main: 'M3.5 6.2 C86 9.4, 174 3.8, 258 7.6 C286 8.6, 304 5.2, 316.5 7.2 M314.5 5.2 C311.8 46, 316.8 94, 313.2 136 M316.2 134.2 C232 130.6, 146 136.4, 62 132.6 C32 131.5, 14 135.2, 4 133.2 M5.4 135.5 C8.6 92, 3.8 48, 7.2 4.5',
+    sketch: 'M12 8.2 C104 4.2, 218 8.8, 308 5.4 M312.8 16 C316.4 58, 312.2 102, 315.4 126 M306 132.2 C214 136.2, 112 131.2, 12 134.6 M7.2 124 C3.8 82, 8.2 38, 5.2 14',
+  },
+  {
+    main: 'M5 7.4 C68 4.2, 154 8.6, 236 4.4 C274 3.2, 298 7.4, 315.5 6.2 M313.8 4.5 C316.6 42, 311.8 88, 315.2 135.2 M316.5 133.4 C248 136.2, 162 131.8, 84 135.8 C42 137, 18 132.6, 4.2 134.8 M6.2 135.2 C3.8 96, 7.8 44, 4.8 6',
+    sketch: 'M14 5.6 C98 9, 206 4.4, 306 8.2 M315.2 18 C312.4 60, 316.2 104, 313.6 128 M304 134.8 C222 131.4, 122 135.8, 14 132.8 M4.8 122 C8.2 80, 4.2 40, 7.4 15',
+  },
+  {
+    main: 'M4.2 5.8 C92 8.8, 182 4.2, 264 7.2 C290 8.2, 306 4.8, 316 6.8 M314.2 4.8 C312.2 44, 317 92, 313.6 135.5 M315.8 134.6 C236 131.2, 142 136.2, 58 132.8 C28 131.8, 12 135.4, 3.8 133.6 M5.8 135.8 C8.4 94, 4 46, 6.8 4.8',
+    sketch: 'M11 8.4 C108 4.6, 214 8.4, 307 5.8 M313.2 15 C316 56, 312.6 100, 315.2 127 M307 132.6 C218 136, 108 131.6, 13 134.4 M7.4 125 C4 84, 7.8 36, 5.4 13',
+  },
+];
+
+function CrayonTileFrame({
+  isFront,
+  seed,
+}: {
+  isFront: boolean;
+  seed: number;
+}) {
+  const variant =
+    CRAYON_TILE_VARIANTS[Math.abs(seed) % CRAYON_TILE_VARIANTS.length] ??
+    CRAYON_TILE_VARIANTS[0]!;
+  return (
+    <svg
+      viewBox="0 0 320 140"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      className="pointer-events-none absolute -inset-[2px] z-[5] h-[calc(100%+4px)] w-[calc(100%+4px)] overflow-visible"
+      style={{ filter: 'url(#rth-crayon-stroke)' }}
+    >
+      {/* Warm dark sepia crayon under-stroke for crisp hand-drawn contrast */}
+      <path
+        d={variant.main}
+        fill="none"
+        stroke={isFront ? 'rgba(52, 28, 10, 0.72)' : 'rgba(58, 32, 14, 0.56)'}
+        strokeWidth={isFront ? '6.2' : '5.4'}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+      />
+      {/* Main chunky cream-white wax-crayon border */}
+      <path
+        d={variant.main}
+        fill="none"
+        stroke={isFront ? 'rgba(255, 252, 240, 0.96)' : 'rgba(255, 249, 234, 0.88)'}
+        strokeWidth={isFront ? '3.6' : '3.1'}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+      />
+      {/* Secondary dry-crayon sketchy double-pass */}
+      <path
+        d={variant.sketch}
+        fill="none"
+        stroke={isFront ? 'rgba(255, 246, 222, 0.72)' : 'rgba(255, 244, 218, 0.55)'}
+        strokeWidth="1.9"
+        strokeDasharray="28 6 44 5 20 7"
+        strokeLinecap="round"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
+  );
+}
+
 export function CombatScreen() {
   const sector = useGameStore((s) => s.run.sector);
   const combat = useGameStore((s) => s.combat);
@@ -868,6 +942,37 @@ export function CombatScreen() {
       className="relative flex flex-1 min-h-0 w-full flex-col justify-between overflow-hidden desert-stage-fallback"
       aria-label="Road to Heliopolis Combat Stage"
     >
+      {/* Shared SVG Wax-Crayon Displacement Filter for Hand-Drawn Unit Cell Borders */}
+      <svg
+        aria-hidden="true"
+        className="pointer-events-none absolute h-0 w-0 overflow-hidden"
+      >
+        <defs>
+          <filter
+            id="rth-crayon-stroke"
+            x="-6%"
+            y="-12%"
+            width="112%"
+            height="124%"
+          >
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.55"
+              numOctaves="3"
+              seed="14"
+              result="noise"
+            />
+            <feDisplacementMap
+              in="SourceGraphic"
+              in2="noise"
+              scale="4.2"
+              xChannelSelector="R"
+              yChannelSelector="G"
+            />
+          </filter>
+        </defs>
+      </svg>
+
       {/* Full-Bleed Desert Backdrop (Scales edge-to-edge on both 16:9 and 21:9) */}
       {!bgFailed && (
         <img
@@ -1310,6 +1415,20 @@ export function CombatScreen() {
                                               : 'chalk-tile-base'
                         }`}
                       >
+                        {/* Hand-Drawn Wax-Crayon Cell Border */}
+                        {!isDragOver &&
+                          !isLogHighlighted &&
+                          !crossEffectLink &&
+                          !isDeploySelected &&
+                          !isHighlighted &&
+                          !isPrimaryFirer &&
+                          !isActiveCardOwner && (
+                            <CrayonTileFrame
+                              isFront={row === ROW_FRONT}
+                              seed={lane * 2 + row}
+                            />
+                          )}
+
                         {/* Diegetic Status Overlays (SMOKE, MARKED, SUPPRESSED, STUNNED, FORTIFIED, etc.) */}
                         <UnitStatusOverlay
                           side="PLAYER"
@@ -1637,6 +1756,16 @@ export function CombatScreen() {
                                     : 'chalk-tile-base'
                           }`}
                         >
+                          {/* Hand-Drawn Wax-Crayon Cell Border */}
+                          {!isLogHighlighted &&
+                            !crossEffectLink &&
+                            !isTargetable && (
+                              <CrayonTileFrame
+                                isFront={row === ROW_FRONT}
+                                seed={lane * 2 + row + 1}
+                              />
+                            )}
+
                           {/* Diegetic Status Overlays */}
                           <UnitStatusOverlay
                             side="ENEMY"
