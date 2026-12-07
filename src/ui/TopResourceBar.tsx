@@ -16,10 +16,40 @@ import {
   ScrapIcon,
   SuppliesIcon,
 } from './icons/DieselIcons';
+import { useMobileLayout } from './useMobileLayout';
 
 interface TopResourceBarProps {
   onOpenInspector: (tab: InspectorTab) => void;
 }
+
+type ResourceInfoKey = 'fuel' | 'supplies' | 'ammo' | 'scrap' | 'cargo' | 'bounty';
+
+const RESOURCE_INFO: Record<ResourceInfoKey, { title: string; body: string }> = {
+  fuel: {
+    title: 'Fuel',
+    body: 'Consumed by vehicles when traveling and moving in combat. At 0 Fuel: Vehicles cannot move, Escape Track stalls, and travel deals 2 Health damage per Vehicle.',
+  },
+  supplies: {
+    title: 'Supplies',
+    body: 'Consumed by infantry/crew when traveling. At 0 Supplies: travel deals 2 Health damage per Infantry/Crew and combat starts with 2 Exhaustion cards.',
+  },
+  ammo: {
+    title: 'Ammo',
+    body: 'Required to fire heavy ordnance, cannons, and artillery cards.',
+  },
+  scrap: {
+    title: 'Scrap',
+    body: 'Wasteland currency used at Settlements to buy fuel, supplies, ammo, repairs, cards, unit mods, and recruits.',
+  },
+  cargo: {
+    title: 'Cargo Crates',
+    body: 'Carried by your Supply Truck. Reaching 0 Cargo causes INSTANT DEFEAT! Dropping below 50% Health (25% with Reinforced Bed) destroys 1 Cargo.',
+  },
+  bounty: {
+    title: 'Bounty',
+    body: 'Increases ambush chance on Unknown/Raider routes. At 2+ Bounty, Settlement merchants lock trading.',
+  },
+};
 
 export function TopResourceBar({ onOpenInspector }: TopResourceBarProps) {
   const run = useGameStore((s) => s.run);
@@ -28,9 +58,14 @@ export function TopResourceBar({ onOpenInspector }: TopResourceBarProps) {
   const statusBanner = useGameStore((s) => s.statusBanner);
   const resetRun = useGameStore((s) => s.resetRun);
   const [seedInput, setSeedInput] = useState('');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeResourceInfo, setActiveResourceInfo] =
+    useState<ResourceInfoKey | null>(null);
+  const { isMobile, isMobilePortrait } = useMobileLayout();
 
   const handleStartNewRun = () => {
     resetRun(parseRunSeed(seedInput));
+    setMobileMenuOpen(false);
   };
 
   const activeResources =
@@ -41,6 +76,269 @@ export function TopResourceBar({ onOpenInspector }: TopResourceBarProps) {
   const activeUnits =
     run.phase === 'COMBAT_STATE' && combat ? combat.player_units : run.roster;
   const aliveUnitCount = activeUnits.filter((u) => u.current_hull > 0).length;
+
+  const toggleResourceInfo = (key: ResourceInfoKey) => {
+    setMobileMenuOpen(false);
+    setActiveResourceInfo((prev) => (prev === key ? null : key));
+  };
+
+  if (isMobile) {
+    const info = activeResourceInfo ? RESOURCE_INFO[activeResourceInfo] : null;
+    return (
+      <header className="safe-area-top relative sticky top-0 z-[60] shrink-0 border-b border-[#6e573b] bg-gradient-to-b from-[#2f2822] via-[#1f1b18] to-[#161311] shadow-[0_4px_12px_rgba(0,0,0,0.65)]">
+        <div
+          className={`flex items-center justify-between gap-1 px-2 py-1 ${
+            isMobilePortrait ? 'flex-wrap' : 'flex-nowrap'
+          }`}
+        >
+          {/* Left: Compact Crest + Sector */}
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              data-testid="faction-badge"
+              onClick={() => onOpenInspector('FACTION')}
+              aria-label="Inspect Faction"
+              className="flex h-7 items-center gap-1 rounded border border-[#a97b36] bg-stone-900/95 px-1.5 font-mono text-[10px] font-extrabold text-amber-200 active:scale-95"
+            >
+              <RelicCompassIcon className="h-3.5 w-3.5 shrink-0" />
+              <span>S{run.sector}</span>
+            </button>
+          </div>
+
+          {/* Center: Compact 6-Resource Readout (full second row on narrow portrait so nothing clips) */}
+          <div
+            className={`rth-touch-scroll flex items-center gap-1 font-mono text-[11px] ${
+              isMobilePortrait
+                ? 'order-3 w-full justify-between pt-0.5'
+                : 'min-w-0 flex-1 overflow-x-auto'
+            }`}
+            aria-label="Caravan Resources"
+          >
+            <button
+              type="button"
+              onClick={() => toggleResourceInfo('fuel')}
+              className={`flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 ${
+                fuel === 0
+                  ? 'border-red-500 bg-red-950/85 text-red-200 animate-pulse'
+                  : 'border-[#5c4c39] bg-stone-950/90 text-amber-100'
+              }`}
+            >
+              <FuelIcon className="h-3.5 w-3.5 shrink-0" />
+              <strong>{fuel}</strong>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => toggleResourceInfo('supplies')}
+              className={`flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 ${
+                supplies === 0
+                  ? 'border-red-500 bg-red-950/85 text-red-200 animate-pulse'
+                  : 'border-[#5c4c39] bg-stone-950/90 text-emerald-200'
+              }`}
+            >
+              <SuppliesIcon className="h-3.5 w-3.5 shrink-0" />
+              <strong>{supplies}</strong>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => toggleResourceInfo('ammo')}
+              className="flex shrink-0 items-center gap-1 rounded border border-[#5c4c39] bg-stone-950/90 px-1.5 py-0.5 text-amber-200"
+            >
+              <AmmoIcon className="h-3.5 w-3.5 shrink-0" />
+              <strong>{ammo}</strong>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => toggleResourceInfo('scrap')}
+              className="flex shrink-0 items-center gap-1 rounded border border-[#5c4c39] bg-stone-950/90 px-1.5 py-0.5 text-stone-200"
+            >
+              <ScrapIcon className="h-3.5 w-3.5 shrink-0" />
+              <strong>{scrap}</strong>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => toggleResourceInfo('cargo')}
+              className={`flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 ${
+                cargo <= 1
+                  ? 'border-red-500 bg-red-950/85 text-red-200 animate-pulse'
+                  : 'border-[#a97b36]/80 bg-amber-950/55 text-amber-200'
+              }`}
+            >
+              <CargoIcon className="h-3.5 w-3.5 shrink-0" />
+              <strong>
+                {cargo}/{max_cargo}
+              </strong>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => toggleResourceInfo('bounty')}
+              className={`flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 ${
+                bounty >= 2
+                  ? 'border-red-500 bg-red-950/85 text-red-200'
+                  : 'border-[#5c4c39] bg-stone-950/90 text-rose-200'
+              }`}
+            >
+              <BountyIcon className="h-3.5 w-3.5 shrink-0" />
+              <strong>{bounty}/3</strong>
+            </button>
+          </div>
+
+          {/* Right: Compact Drawers + Settings Menu */}
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              data-testid="open-units-btn"
+              onClick={() => onOpenInspector('UNITS')}
+              className="plate-brass rounded px-1.5 py-1 font-mono text-[10px] font-bold text-amber-100 active:scale-95"
+            >
+              U:{aliveUnitCount}/6
+            </button>
+            <button
+              type="button"
+              data-testid="open-deck-btn"
+              onClick={() => onOpenInspector('DECK')}
+              className="plate-brass flex items-center gap-0.5 rounded px-1.5 py-1 font-mono text-[10px] font-bold text-amber-100 active:scale-95"
+            >
+              <DeckStackIcon className="h-3 w-3" />
+              <span>{run.deck.length}</span>
+            </button>
+            <button
+              type="button"
+              data-testid="open-relics-btn"
+              onClick={() => onOpenInspector('RELICS')}
+              className="plate-brass flex items-center gap-0.5 rounded px-1.5 py-1 font-mono text-[10px] font-bold text-amber-100 active:scale-95"
+            >
+              <RelicCompassIcon className="h-3 w-3" />
+              <span>{run.relics.length}</span>
+            </button>
+            <button
+              type="button"
+              data-testid="mobile-settings-btn"
+              aria-label="Settings and New Run"
+              onClick={() => {
+                setActiveResourceInfo(null);
+                setMobileMenuOpen((v) => !v);
+              }}
+              className={`rounded border px-2 py-1 font-mono text-[11px] font-bold ${
+                mobileMenuOpen
+                  ? 'border-amber-400 bg-amber-950/70 text-amber-200'
+                  : 'border-stone-600 bg-stone-900 text-stone-200'
+              }`}
+            >
+              ⚙
+            </button>
+          </div>
+        </div>
+
+        {/* Tappable Resource Info Popover */}
+        {info && (
+          <>
+            <div
+              aria-hidden="true"
+              onClick={() => setActiveResourceInfo(null)}
+              className="fixed inset-0 z-[65]"
+            />
+            <div
+              data-testid="mobile-resource-popover"
+              className="absolute left-1/2 top-full z-[70] mt-1 w-[min(320px,92vw)] -translate-x-1/2 rounded-md border border-amber-500/80 bg-stone-950/98 p-2.5 text-xs text-stone-200 shadow-2xl"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-stone-800 pb-1">
+                <strong className="font-mono text-amber-300">{info.title}</strong>
+                <button
+                  type="button"
+                  onClick={() => setActiveResourceInfo(null)}
+                  className="px-1 text-stone-400"
+                >
+                  ✕
+                </button>
+              </div>
+              <p className="mt-1 leading-snug text-stone-300">{info.body}</p>
+            </div>
+          </>
+        )}
+
+        {/* Mobile Settings / Audio / FX / New Run Popover */}
+        {mobileMenuOpen && (
+          <>
+            <div
+              aria-hidden="true"
+              onClick={() => setMobileMenuOpen(false)}
+              className="fixed inset-0 z-[65] bg-black/40"
+            />
+            <div
+              data-testid="mobile-settings-menu"
+              className="absolute right-2 top-full z-[70] mt-1 w-[min(290px,92vw)] rounded-lg border border-amber-700/80 bg-stone-950/98 p-3 shadow-2xl space-y-2.5 text-xs"
+            >
+              <div className="flex items-center justify-between border-b border-stone-800 pb-1.5">
+                <div>
+                  <div className="stencil-heading text-xs font-extrabold text-amber-300">
+                    Road to Heliopolis
+                  </div>
+                  <div className="font-mono text-[10px] text-stone-400">
+                    Sector {run.sector}: {sectorMap.name}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded border border-stone-700 px-1.5 py-0.5 font-mono text-[10px] text-stone-300"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[11px] text-stone-300">
+                  Graphics &amp; Audio
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <GraphicsControls />
+                  <AudioControls />
+                </div>
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleStartNewRun();
+                }}
+                className="flex items-center gap-1.5 border-t border-stone-800 pt-2"
+              >
+                <input
+                  type="text"
+                  data-testid="custom-seed-input"
+                  value={seedInput}
+                  onChange={(e) => setSeedInput(e.target.value)}
+                  placeholder="Random seed"
+                  aria-label="Custom run seed (leave blank for random)"
+                  className="min-w-0 flex-1 rounded border border-stone-700 bg-stone-900 px-2 py-1 font-mono text-xs text-amber-100 placeholder:text-stone-500 focus:border-amber-500 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  data-testid="new-run-btn"
+                  className="shrink-0 rounded border border-amber-600 bg-amber-950/60 px-2.5 py-1 font-mono text-xs font-bold text-amber-200"
+                >
+                  New Run
+                </button>
+              </form>
+            </div>
+          </>
+        )}
+
+        {statusBanner && (
+          <div className="pointer-events-none absolute inset-x-0 top-full z-[55] flex justify-center px-2 pt-0.5">
+            <div className="max-w-[92vw] truncate rounded border border-amber-700/75 bg-stone-950/92 px-2.5 py-0.5 font-mono text-[10px] text-amber-200 shadow-lg">
+              {statusBanner}
+            </div>
+          </div>
+        )}
+      </header>
+    );
+  }
 
   return (
     <header className="sticky top-0 z-[60] border-b-2 border-[#6e573b] bg-gradient-to-b from-[#2f2822] via-[#1f1b18] to-[#161311] shadow-[0_6px_18px_rgba(0,0,0,0.65)]">

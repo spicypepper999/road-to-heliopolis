@@ -54,7 +54,7 @@ export function EventModal() {
     : [];
 
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto px-4 pt-36 pb-6">
+    <div className="fixed inset-0 z-40 flex items-center lg:items-start justify-center overflow-y-auto px-3 pt-12 pb-3 lg:px-4 lg:pt-32 lg:pb-6">
       {/* Full-bleed atmospheric Event background */}
       {eventBgPath && (
         <img
@@ -67,9 +67,9 @@ export function EventModal() {
       )}
       <div className="pointer-events-none fixed inset-0 bg-gradient-to-b from-stone-950/80 via-stone-950/65 to-stone-950/90" />
 
-      <div className="relative z-10 w-full max-w-xl max-h-[calc(100vh-10.5rem)] overflow-y-auto rounded-lg border border-purple-700/75 bg-stone-900/95 p-5 shadow-2xl space-y-4 backdrop-blur-sm">
+      <div className="rth-touch-scroll relative z-10 w-full max-w-xl max-h-[calc(100dvh-3.75rem)] lg:max-h-[calc(100vh-10rem)] overflow-y-auto rounded-lg border border-purple-700/75 bg-stone-900/95 p-4 sm:p-5 shadow-2xl space-y-3 sm:space-y-4 backdrop-blur-sm">
         {eventBgPath && (
-          <div className="relative -mx-5 -mt-5 h-44 sm:h-52 overflow-hidden rounded-t-lg border-b border-purple-700/50">
+          <div className="relative -mx-4 -mt-4 sm:-mx-5 sm:-mt-5 h-28 sm:h-40 lg:h-52 overflow-hidden rounded-t-lg border-b border-purple-700/50">
             <img
               src={eventBgPath}
               alt={event.name}

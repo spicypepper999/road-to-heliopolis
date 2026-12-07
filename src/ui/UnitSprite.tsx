@@ -5,6 +5,7 @@ interface UnitSpriteProps {
   id: string;
   side: 'PLAYER' | 'ENEMY';
   size?: 'sm' | 'battle';
+  compact?: boolean;
   isVehicle?: boolean;
   className?: string;
 }
@@ -13,16 +14,20 @@ function SilhouetteSvg({
   archetype,
   side,
   size,
+  compact = false,
 }: {
   archetype: SilhouetteArchetype;
   side: 'PLAYER' | 'ENEMY';
   size: 'sm' | 'battle';
+  compact?: boolean;
 }) {
   const fill = side === 'PLAYER' ? '#70784e' : '#8c3b2f';
   const stroke = side === 'PLAYER' ? '#e7c288' : '#fda4af';
   const dims =
     size === 'battle'
-      ? 'h-16 w-28 sm:h-20 sm:w-32 lg:h-24 lg:w-36 shrink-0 sprite-grounded'
+      ? compact
+        ? 'h-9 w-16 sm:h-12 sm:w-20 shrink-0 sprite-grounded'
+        : 'h-16 w-28 sm:h-20 sm:w-32 lg:h-24 lg:w-36 shrink-0 sprite-grounded'
       : 'h-7 w-14 shrink-0';
 
   switch (archetype) {
@@ -112,6 +117,7 @@ export const UnitSprite = memo(function UnitSprite({
   id,
   side,
   size = 'sm',
+  compact = false,
   isVehicle = false,
   className,
 }: UnitSpriteProps) {
@@ -128,7 +134,9 @@ export const UnitSprite = memo(function UnitSprite({
 
   const defaultImgClass =
     size === 'battle'
-      ? 'relative z-10 h-full max-h-[clamp(54px,10.5vh,116px)] w-auto max-w-[92%] object-contain select-none pointer-events-none'
+      ? compact
+        ? 'relative z-10 h-full max-h-[clamp(30px,9.5vh,68px)] w-auto max-w-[92%] object-contain select-none pointer-events-none'
+        : 'relative z-10 h-full max-h-[clamp(54px,10.5vh,116px)] w-auto max-w-[92%] object-contain select-none pointer-events-none'
       : 'h-7 w-14 object-contain select-none pointer-events-none';
 
   const activeSrc =
@@ -173,7 +181,12 @@ export const UnitSprite = memo(function UnitSprite({
           className="pointer-events-none absolute -bottom-1 left-1/2 h-3 w-[82%] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(24,14,6,0.52)_0%,transparent_75%)]"
         />
       )}
-      <SilhouetteSvg archetype={asset.archetype} side={side} size={size} />
+      <SilhouetteSvg
+        archetype={asset.archetype}
+        side={side}
+        size={size}
+        compact={compact}
+      />
     </span>
   );
 });

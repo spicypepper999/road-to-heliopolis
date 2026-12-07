@@ -61,7 +61,7 @@ export function SettlementModal() {
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto px-4 pt-36 pb-6">
+    <div className="fixed inset-0 z-40 flex items-center lg:items-start justify-center overflow-y-auto px-3 pt-12 pb-3 lg:px-4 lg:pt-32 lg:pb-6">
       {/* Full-bleed atmospheric Settlement background */}
       <img
         src={SETTLEMENT_BACKGROUND_PATH}
@@ -72,9 +72,9 @@ export function SettlementModal() {
       />
       <div className="pointer-events-none fixed inset-0 bg-gradient-to-b from-stone-950/80 via-stone-950/60 to-stone-950/90" />
 
-      <div className="relative z-10 max-h-[calc(100vh-10.5rem)] w-full max-w-3xl overflow-y-auto rounded-lg border border-amber-700/80 bg-stone-900/95 p-4 shadow-2xl space-y-3 backdrop-blur-sm">
+      <div className="rth-touch-scroll relative z-10 max-h-[calc(100dvh-3.75rem)] lg:max-h-[calc(100vh-10rem)] w-full max-w-3xl overflow-y-auto rounded-lg border border-amber-700/80 bg-stone-900/95 p-3.5 sm:p-4 shadow-2xl space-y-3 backdrop-blur-sm">
         {/* Panoramic Settlement Header Art Banner */}
-        <div className="relative -mx-4 -mt-4 h-36 sm:h-44 overflow-hidden rounded-t-lg border-b border-amber-700/50">
+        <div className="relative -mx-3.5 -mt-3.5 sm:-mx-4 sm:-mt-4 h-24 sm:h-36 lg:h-44 overflow-hidden rounded-t-lg border-b border-amber-700/50">
           <img
             src={SETTLEMENT_BACKGROUND_PATH}
             alt="Desert Settlement Outpost"
@@ -330,7 +330,12 @@ export function SettlementModal() {
                         {mod && (
                           <>
                             <div className="font-mono text-[10px] text-stone-400">
-                              Tags: {mod.allowed_tags.join(' / ')}
+                              Tags: {mod.allowed_tags.join(' / ')} · Compatible:{' '}
+                              <span className="text-emerald-300/90">
+                                {compatibleUnits.length > 0
+                                  ? compatibleUnits.join(', ')
+                                  : 'None'}
+                              </span>
                             </div>
                             <CardDescription text={mod.description} />
                           </>
@@ -341,7 +346,7 @@ export function SettlementModal() {
                         <div
                           role="tooltip"
                           data-testid={`shop-mod-tooltip-${offer.mod_id}`}
-                          className="pointer-events-none invisible absolute bottom-full right-0 z-50 mb-1.5 w-64 rounded-md border border-amber-700/80 bg-stone-950 p-2.5 text-left font-sans text-[11px] leading-snug text-stone-200 opacity-0 shadow-2xl transition-opacity group-hover/mod:visible group-hover/mod:opacity-100"
+                          className="rth-hover-only pointer-events-none invisible absolute bottom-full right-0 z-50 mb-1.5 w-64 rounded-md border border-amber-700/80 bg-stone-950 p-2.5 text-left font-sans text-[11px] leading-snug text-stone-200 opacity-0 shadow-2xl transition-opacity group-hover/mod:visible group-hover/mod:opacity-100"
                         >
                           <div className="font-bold text-amber-300">
                             Mod: {mod.name} ({offer.price} Scrap)

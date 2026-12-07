@@ -15,6 +15,11 @@
     --rth-olive: #5e6642;
   }
 
+  html {
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
     background-color: #120e0b;
     background-image:
@@ -22,7 +27,48 @@
       radial-gradient(circle at 82% 100%, rgba(153, 27, 27, 0.14), transparent 46%);
     color: #f5f2eb;
     overflow-x: hidden;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    user-select: none;
   }
+
+  input,
+  textarea,
+  select {
+    user-select: text;
+    -webkit-touch-callout: default;
+  }
+
+  button,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+}
+
+/* Mobile Safe-Area Insets (Samsung S25 Ultra camera cutout + gesture nav bar) */
+.safe-area-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.safe-area-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.safe-area-x {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* Smooth momentum touch scrolling without visible scrollbars for horizontal card hands */
+.rth-touch-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.rth-touch-scroll::-webkit-scrollbar {
+  display: none;
 }
 
 /* Riveted Diesel-Punk Gunmetal Panels */
@@ -406,6 +452,16 @@
 .perf-low .map-board-clamp,
 .perf-low .map-tactical-chart {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+.perf-low .rth-crayon-svg {
+  filter: none !important;
+}
+
+@media (hover: none) {
+  .rth-hover-only {
+    display: none !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

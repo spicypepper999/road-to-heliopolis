@@ -47,8 +47,8 @@ export function RewardsModal() {
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/80 px-4 pt-36 pb-6">
-      <div className="max-h-[calc(100vh-10.5rem)] w-full max-w-3xl overflow-y-auto rounded-lg border border-amber-600/80 bg-stone-900 p-5 shadow-2xl space-y-4">
+    <div className="fixed inset-0 z-40 flex items-center lg:items-start justify-center overflow-y-auto bg-black/80 px-3 pt-12 pb-3 lg:px-4 lg:pt-32 lg:pb-6">
+      <div className="rth-touch-scroll max-h-[calc(100dvh-3.75rem)] lg:max-h-[calc(100vh-10rem)] w-full max-w-3xl overflow-y-auto rounded-lg border border-amber-600/80 bg-stone-900 p-3.5 sm:p-5 shadow-2xl space-y-3 sm:space-y-4">
         <header className="border-b border-stone-800 pb-3">
           <h2 className="text-lg font-bold text-amber-300">Combat Salvage</h2>
           <p className="font-mono text-xs text-stone-300">

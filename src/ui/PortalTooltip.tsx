@@ -47,25 +47,31 @@ export function PortalTooltip({
       return;
     }
     const rect = el.getBoundingClientRect();
-    const margin = 12;
+    const margin = 10;
     const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const effectiveWidth = Math.min(tooltipWidth, vw - margin * 2);
 
     // Anchor above the card/trigger border when inside a TacticalCard so the
     // tooltip cleanly clears the card frame and doesn't cover the card text.
     const cardRoot = el.closest<HTMLElement>('.tactical-card-frame');
     const anchorRect = cardRoot ? cardRoot.getBoundingClientRect() : rect;
 
-    const idealLeft = rect.left + rect.width / 2 - tooltipWidth / 2;
+    const idealLeft = rect.left + rect.width / 2 - effectiveWidth / 2;
     const clampedLeft = Math.max(
       margin,
-      Math.min(vw - tooltipWidth - margin, idealLeft),
+      Math.min(vw - effectiveWidth - margin, idealLeft),
     );
 
-    const placeAbove = anchorRect.top >= 120;
-    const aboveGap = cardRoot ? 22 : 10;
+    const placeAbove = anchorRect.top >= 110 || anchorRect.bottom + 110 > vh;
+    const aboveGap = cardRoot ? 18 : 8;
+    const rawTop = placeAbove ? anchorRect.top - aboveGap : anchorRect.bottom + 8;
+    const clampedTop = placeAbove
+      ? Math.max(76, rawTop)
+      : Math.min(vh - 76, rawTop);
     setCoords({
       left: clampedLeft,
-      top: placeAbove ? anchorRect.top - aboveGap : anchorRect.bottom + 10,
+      top: clampedTop,
       placement: placeAbove ? 'above' : 'below',
     });
   }, [tooltipWidth]);
@@ -76,11 +82,19 @@ export function PortalTooltip({
     }
     updatePosition();
     const onScrollOrResize = () => updatePosition();
+    const onOutsidePointer = (evt: PointerEvent) => {
+      const target = evt.target as Node | null;
+      if (triggerRef.current && target && !triggerRef.current.contains(target)) {
+        setOpen(false);
+      }
+    };
     window.addEventListener('resize', onScrollOrResize);
     window.addEventListener('scroll', onScrollOrResize, true);
+    document.addEventListener('pointerdown', onOutsidePointer, true);
     return () => {
       window.removeEventListener('resize', onScrollOrResize);
       window.removeEventListener('scroll', onScrollOrResize, true);
+      document.removeEventListener('pointerdown', onOutsidePointer, true);
     };
   }, [open, updatePosition]);
 
@@ -89,6 +103,18 @@ export function PortalTooltip({
       ref={triggerRef}
       data-testid={triggerTestId}
       title={title}
+      onClick={(evt) => {
+        // On touchscreens, tapping a status badge or underlined keyword toggles its tooltip
+        if (
+          typeof window !== 'undefined' &&
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(pointer: coarse)').matches
+        ) {
+          evt.stopPropagation();
+          updatePosition();
+          setOpen((prev) => !prev);
+        }
+      }}
       onMouseEnter={() => {
         updatePosition();
         setOpen(true);
@@ -113,7 +139,7 @@ export function PortalTooltip({
               position: 'fixed',
               left: `${coords.left}px`,
               top: `${coords.top}px`,
-              width: `${tooltipWidth}px`,
+              width: `${Math.min(tooltipWidth, typeof window !== 'undefined' ? window.innerWidth - 20 : tooltipWidth)}px`,
               transform:
                 coords.placement === 'above'
                   ? 'translateY(-100%)'

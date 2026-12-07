@@ -232,6 +232,42 @@ export class SoundManager {
     return this.updateSettings({ muted: !this.settings.muted });
   }
 
+  /**
+   * Unlocks Web Audio / Howler cleanly on first mobile touch gesture.
+   */
+  public unlock(): void {
+    const ctx = this.getAudioContext();
+    if (ctx && ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {});
+    }
+    if (typeof window !== 'undefined' && Howler.ctx && Howler.ctx.state === 'suspended') {
+      void Howler.ctx.resume().catch(() => {});
+    }
+    if (this.currentMusicTrack && this.missingMusicTracks.has(this.currentMusicTrack)) {
+      this.ensureDesertAmbientFallback();
+    }
+  }
+
+  /**
+   * Pauses/resumes audio cleanly when the mobile app goes to background or screen locks.
+   */
+  public setBackgroundPaused(paused: boolean): void {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    if (paused) {
+      Howler.mute(true);
+      if (this.audioCtx && this.audioCtx.state === 'running') {
+        void this.audioCtx.suspend().catch(() => {});
+      }
+    } else {
+      Howler.mute(this.settings.muted);
+      if (this.audioCtx && this.audioCtx.state === 'suspended') {
+        void this.audioCtx.resume().catch(() => {});
+      }
+    }
+  }
+
   private getAudioContext(): AudioContext | null {
     if (typeof window === 'undefined') {
       return null;

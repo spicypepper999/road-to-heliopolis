@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Road to Heliopolis</string>
+    <string name="title_activity_main">Road to Heliopolis</string>
+    <string name="package_name">com.roadtoheliopolis.game</string>
+    <string name="custom_url_scheme">com.roadtoheliopolis.game</string>
+</resources>

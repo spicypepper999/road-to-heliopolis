@@ -40,7 +40,7 @@ export function FactionBadge({ onOpenFactionTab }: FactionBadgeProps) {
       <div
         role="tooltip"
         data-testid="faction-tooltip"
-        className="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-80 rounded-lg border border-amber-700/80 bg-stone-950 p-3 text-left opacity-0 shadow-2xl transition-opacity group-hover:visible group-hover:opacity-100"
+        className="rth-hover-only pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-80 rounded-lg border border-amber-700/80 bg-stone-950 p-3 text-left opacity-0 shadow-2xl transition-opacity group-hover:visible group-hover:opacity-100"
       >
         <div className="border-b border-stone-800 pb-2">
           <div className="flex items-center justify-between">

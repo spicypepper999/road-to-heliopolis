@@ -5,3 +5,5 @@ release/
 coverage/
 *.log
 .DS_Store
+android/app/release-keystore.jks
+release-apk/

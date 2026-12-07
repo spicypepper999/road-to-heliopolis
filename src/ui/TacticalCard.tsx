@@ -1,9 +1,17 @@
 import { motion } from 'framer-motion';
-import { memo, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
+import {
+  memo,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import type { CardDefinition } from '../types';
 import { getCardArtPath } from './assets';
 import { CARD_UNIT_TAG_STYLES, CardDescription } from './CardDescription';
 import { AmmoIcon, FuelIcon, StatusEffectIcon } from './icons/DieselIcons';
+import { classifyCardSwipeGesture } from './useMobileLayout';
 
 interface TacticalCardProps {
   def: CardDefinition;
@@ -17,13 +25,19 @@ interface TacticalCardProps {
   disabledReason?: string;
   fanIndex: number;
   fanTotal: number;
+  compact?: boolean;
   draggable?: boolean;
   isDragging?: boolean;
   showConfirmCheckmark?: boolean;
   onSelect: () => void;
+  onDisabledTap?: () => void;
   onConfirmActivate?: () => void;
   onDragStart?: (e: DragEvent<HTMLButtonElement>) => void;
   onDragEnd?: () => void;
+  onTouchDragStart?: (clientX: number, clientY: number) => void;
+  onTouchDragMove?: (clientX: number, clientY: number) => void;
+  onTouchDragEnd?: (clientX: number, clientY: number) => void;
+  onTouchDragCancel?: () => void;
   onHoverStart: () => void;
   onHoverEnd: () => void;
 }
@@ -147,32 +161,125 @@ export const TacticalCard = memo(function TacticalCard({
   disabledReason,
   fanIndex,
   fanTotal,
+  compact = false,
   draggable = false,
   isDragging = false,
   showConfirmCheckmark = false,
   onSelect,
+  onDisabledTap,
   onConfirmActivate,
   onDragStart,
   onDragEnd,
+  onTouchDragStart,
+  onTouchDragMove,
+  onTouchDragEnd,
+  onTouchDragCancel,
   onHoverStart,
   onHoverEnd,
 }: TacticalCardProps) {
   const [artFailed, setArtFailed] = useState(false);
+  const touchGestureRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    mode: 'pending' | 'drag' | 'scroll';
+  } | null>(null);
+  const suppressNextClickRef = useRef(false);
+
   const tagStyle = CARD_UNIT_TAG_STYLES[def.unit_tag];
   const artPath = getCardArtPath(def.id, def.unit_tag);
   const statusTheme = STATUS_CARD_THEMES[def.id];
   const isDeadWeight = def.id === 'card_dead_weight';
 
-  // Subtle Slay-the-Spire style fan arc scaled for larger ~1.5x cards
+  // Subtle Slay-the-Spire style fan arc (flattened in compact mobile carousel for clean swiping)
   const mid = (fanTotal - 1) / 2;
   const offset = fanIndex - mid;
-  const maxAngle = Math.min(3.5, 13 / Math.max(1, fanTotal));
+  const maxAngle = compact ? 0 : Math.min(3.5, 13 / Math.max(1, fanTotal));
   const rotateDeg = isSelected || isHovered ? 0 : offset * maxAngle;
-  const arcDropY = isSelected
-    ? -16
-    : isHovered
+  const arcDropY = compact
+    ? isSelected
       ? -10
-      : Math.abs(offset) * Math.abs(offset) * 1.4;
+      : 0
+    : isSelected
+      ? -16
+      : isHovered
+        ? -10
+        : Math.abs(offset) * Math.abs(offset) * 1.4;
+
+  const handlePointerDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (e.pointerType !== 'touch' && e.pointerType !== 'pen') {
+      return;
+    }
+    if (disabled || !onTouchDragStart) {
+      return;
+    }
+    touchGestureRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      mode: 'pending',
+    };
+  };
+
+  const handlePointerMove = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const gesture = touchGestureRef.current;
+    if (!gesture || gesture.pointerId !== e.pointerId) {
+      return;
+    }
+    if (gesture.mode === 'scroll') {
+      return;
+    }
+    if (gesture.mode === 'pending') {
+      const nextMode = classifyCardSwipeGesture(
+        e.clientX - gesture.startX,
+        e.clientY - gesture.startY,
+        14,
+      );
+      if (nextMode === 'pending') {
+        return;
+      }
+      gesture.mode = nextMode;
+      if (nextMode === 'drag') {
+        suppressNextClickRef.current = true;
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // Ignore if capture is unsupported in synthetic tests
+        }
+        onTouchDragStart?.(e.clientX, e.clientY);
+      }
+      return;
+    }
+    e.preventDefault();
+    onTouchDragMove?.(e.clientX, e.clientY);
+  };
+
+  const handlePointerUp = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const gesture = touchGestureRef.current;
+    if (!gesture || gesture.pointerId !== e.pointerId) {
+      return;
+    }
+    touchGestureRef.current = null;
+    if (gesture.mode === 'drag') {
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // Ignore
+      }
+      onTouchDragEnd?.(e.clientX, e.clientY);
+    }
+  };
+
+  const handlePointerCancel = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const gesture = touchGestureRef.current;
+    if (!gesture || gesture.pointerId !== e.pointerId) {
+      return;
+    }
+    touchGestureRef.current = null;
+    if (gesture.mode === 'drag') {
+      onTouchDragCancel?.();
+    }
+  };
 
   const borderClass = isSelected
     ? 'border-amber-300 ring-2 ring-amber-300/90 shadow-[0_0_26px_rgba(251,191,36,0.6)]'
@@ -223,7 +330,11 @@ export const TacticalCard = memo(function TacticalCard({
           }}
           title={`Activate ${def.name}${upgraded ? '+' : ''}`}
           aria-label={`Activate ${def.name}${upgraded ? '+' : ''}`}
-          className="absolute -top-5 left-1/2 z-50 flex h-9 w-9 -translate-x-1/2 items-center justify-center rounded-full border-2 border-emerald-200 bg-gradient-to-b from-emerald-500 to-emerald-700 text-lg font-black text-stone-950 shadow-[0_0_18px_rgba(16,185,129,0.8)] transition hover:scale-110 hover:brightness-110 active:scale-95 cursor-pointer"
+          className={`absolute z-50 flex items-center justify-center rounded-full border-2 border-emerald-200 bg-gradient-to-b from-emerald-500 to-emerald-700 font-black text-stone-950 shadow-[0_0_18px_rgba(16,185,129,0.8)] transition hover:scale-110 hover:brightness-110 active:scale-95 cursor-pointer ${
+            compact
+              ? 'right-0.5 top-0.5 h-6 w-6 text-xs'
+              : '-top-5 left-1/2 h-9 w-9 -translate-x-1/2 text-lg'
+          }`}
         >
           ✓
         </button>
@@ -231,13 +342,31 @@ export const TacticalCard = memo(function TacticalCard({
       <button
         type="button"
         data-testid={`hand-card-${def.id}`}
-        disabled={disabled}
+        aria-disabled={disabled}
         title={disabled && disabledReason ? disabledReason : undefined}
-        draggable={draggable && !disabled}
+        draggable={draggable && !disabled && !compact}
         onDragStart={onDragStart}
         onDragEnd={onDragEnd}
-        onClick={onSelect}
-        className={`tactical-card-frame relative flex h-[clamp(204px,28vh,292px)] w-[clamp(166px,21.5vh,228px)] flex-col justify-between rounded-lg border-2 p-2 text-left transition-colors ${borderClass} ${
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
+        onClick={() => {
+          if (suppressNextClickRef.current) {
+            suppressNextClickRef.current = false;
+            return;
+          }
+          if (disabled) {
+            onDisabledTap?.();
+            return;
+          }
+          onSelect();
+        }}
+        className={`tactical-card-frame relative flex flex-col justify-between rounded-lg border-2 text-left transition-colors ${
+          compact
+            ? 'h-[92px] w-[118px] p-1'
+            : 'h-[clamp(204px,28vh,292px)] w-[clamp(166px,21.5vh,228px)] p-2'
+        } ${borderClass} ${
           disabled
             ? 'cursor-not-allowed'
             : draggable
@@ -248,7 +377,11 @@ export const TacticalCard = memo(function TacticalCard({
         {/* Top-left Protruding Brass CP Cost Dial */}
         <div
           data-testid={`card-cp-cost-${def.id}`}
-          className={`absolute -left-2.5 -top-2.5 z-20 flex h-8 w-8 items-center justify-center rounded-full border-2 font-mono text-sm font-black shadow-lg transition-colors ${
+          className={`absolute z-20 flex items-center justify-center rounded-full border-2 font-mono font-black shadow-lg transition-colors ${
+            compact
+              ? 'left-0.5 top-0.5 h-5 w-5 text-[10px]'
+              : '-left-2.5 -top-2.5 h-8 w-8 text-sm'
+          } ${
             effectiveCpCost === null
               ? 'border-stone-500 bg-stone-800 text-stone-400'
               : def.cp_cost !== null && effectiveCpCost > def.cp_cost
@@ -266,7 +399,11 @@ export const TacticalCard = memo(function TacticalCard({
 
         {/* Resource Cost Chips (Top Right) */}
         {(effectiveAmmoCost > 0 || (def.resource_cost.fuel ?? 0) > 0) && (
-          <div className="absolute -right-1.5 -top-2 z-20 flex items-center gap-1">
+          <div
+            className={`absolute z-20 flex items-center gap-0.5 ${
+              compact ? 'right-0.5 top-0.5' : '-right-1.5 -top-2 gap-1'
+            }`}
+          >
             {effectiveAmmoCost > 0 && (
               <span
                 className="flex items-center gap-0.5 rounded-full border border-sky-400/80 bg-stone-950/95 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-200 shadow"
@@ -289,11 +426,15 @@ export const TacticalCard = memo(function TacticalCard({
         )}
 
         {/* Title Banner */}
-        <div className="mt-0.5 shrink-0 rounded border border-[#7c6340]/60 bg-gradient-to-r from-stone-900/95 via-[#352b20] to-stone-900/95 px-2 py-0.5 pl-5">
+        <div
+          className={`mt-0.5 shrink-0 rounded border border-[#7c6340]/60 bg-gradient-to-r from-stone-900/95 via-[#352b20] to-stone-900/95 py-0.5 ${
+            compact ? 'px-1.5 pl-4' : 'px-2 pl-5'
+          }`}
+        >
           <div
-            className={`truncate text-[clamp(11px,1.45vh,14px)] font-bold tracking-tight ${
-              upgraded ? 'text-emerald-300' : 'text-amber-100'
-            }`}
+            className={`truncate font-bold tracking-tight ${
+              compact ? 'text-[10px]' : 'text-[clamp(11px,1.45vh,14px)]'
+            } ${upgraded ? 'text-emerald-300' : 'text-amber-100'}`}
           >
             {def.name}
             {upgraded ? '+' : ''}
@@ -301,7 +442,11 @@ export const TacticalCard = memo(function TacticalCard({
         </div>
 
         {/* Illustrated Card Art Window */}
-        <div className="relative my-1 h-[clamp(56px,8.4vh,94px)] w-full shrink-0 overflow-hidden rounded border border-[#755b39] bg-stone-900">
+        <div
+          className={`relative w-full shrink-0 overflow-hidden rounded border border-[#755b39] bg-stone-900 ${
+            compact ? 'my-0.5 h-[22px]' : 'my-1 h-[clamp(56px,8.4vh,94px)]'
+          }`}
+        >
           {artPath && !artFailed ? (
             <img
               src={artPath}
@@ -314,16 +459,23 @@ export const TacticalCard = memo(function TacticalCard({
           ) : (
             <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-stone-800 via-[#382b1e] to-stone-950">
               {statusTheme ? (
-                <StatusEffectIcon statusId={statusTheme.badge} className="h-10 w-10" />
+                <StatusEffectIcon
+                  statusId={statusTheme.badge}
+                  className={compact ? 'h-5 w-5' : 'h-10 w-10'}
+                />
               ) : (
-                <span className="text-2xl opacity-70">{tagStyle.icon}</span>
+                <span className={compact ? 'text-sm opacity-70' : 'text-2xl opacity-70'}>
+                  {tagStyle.icon}
+                </span>
               )}
             </div>
           )}
 
           {/* Unit Tag Ribbon */}
           <span
-            className={`absolute bottom-0.5 left-0.5 rounded px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase leading-tight shadow-sm ${tagStyle.badgeClass}`}
+            className={`absolute bottom-0.5 left-0.5 rounded px-1 py-0.2 font-mono font-bold uppercase leading-tight shadow-sm ${
+              compact ? 'text-[7.5px]' : 'px-1.5 text-[9px]'
+            } ${tagStyle.badgeClass}`}
           >
             {tagStyle.label}
           </span>
@@ -335,13 +487,19 @@ export const TacticalCard = memo(function TacticalCard({
         </div>
 
         {/* Auto-Fitting Description Box */}
-        <div className="flex min-h-0 flex-1 flex-col justify-between gap-1 rounded border border-stone-800/90 bg-stone-950/92 px-2 py-1.5">
+        <div
+          className={`flex min-h-0 flex-1 flex-col justify-between rounded border border-stone-800/90 bg-stone-950/92 ${
+            compact ? 'gap-0.5 px-1.5 py-0.5' : 'gap-1 px-2 py-1.5'
+          }`}
+        >
           <AutoFitCardDescription text={def.description} />
-          <div className="shrink-0 flex items-center justify-between gap-1 border-t border-stone-800/80 pt-0.5 font-mono text-[clamp(8.5px,1.1vh,10.5px)] text-amber-300/85">
-            <span className="truncate">
-              {matchingUnits.length > 0 ? matchingUnits.join(', ') : 'No unit'}
-            </span>
-          </div>
+          {!compact && (
+            <div className="shrink-0 flex items-center justify-between gap-1 border-t border-stone-800/80 pt-0.5 font-mono text-[clamp(8.5px,1.1vh,10.5px)] text-amber-300/85">
+              <span className="truncate">
+                {matchingUnits.length > 0 ? matchingUnits.join(', ') : 'No unit'}
+              </span>
+            </div>
+          )}
         </div>
       </button>
     </motion.div>

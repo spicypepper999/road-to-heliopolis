@@ -35,6 +35,7 @@ import {
   CardDescription,
   getMatchingUnitNames,
 } from './CardDescription';
+import { CombatUnitInspector } from './CombatUnitInspector';
 import { CombatVfxOverlay } from './CombatVfxOverlay';
 import {
   formatCombatLogEntry,
@@ -60,9 +61,53 @@ import {
 import { TacticalCard } from './TacticalCard';
 import type { TargetingPreviewState } from './TargetingArrow';
 import { UnitSprite } from './UnitSprite';
+import { useMobileLayout } from './useMobileLayout';
 
 const LANES: readonly LaneIndex[] = [0, 1, 2];
 const PLAYBACK_SPEEDS: readonly PlaybackSpeed[] = ['1x', '2x', 'INSTANT'];
+
+interface ResolvedHitTile {
+  side: 'PLAYER' | 'ENEMY';
+  lane: LaneIndex;
+  row: RowIndex;
+}
+
+function resolveTileAtPoint(
+  clientX: number,
+  clientY: number,
+): ResolvedHitTile | null {
+  if (typeof document === 'undefined' || !document.elementsFromPoint) {
+    return null;
+  }
+  const elements = document.elementsFromPoint(clientX, clientY);
+  for (const el of elements) {
+    const tileEl = el.closest<HTMLElement>(
+      '[data-testid^="player-tile-"], [data-testid^="enemy-tile-"]',
+    );
+    const testId = tileEl?.getAttribute('data-testid');
+    if (!testId) {
+      continue;
+    }
+    const isPlayer = testId.startsWith('player-tile-');
+    const rest = isPlayer
+      ? testId.slice('player-tile-'.length)
+      : testId.slice('enemy-tile-'.length);
+    const [laneStr, rowStr] = rest.split('-');
+    const laneNum = Number(laneStr);
+    const rowNum = Number(rowStr);
+    if (
+      (laneNum === 0 || laneNum === 1 || laneNum === 2) &&
+      (rowNum === 0 || rowNum === 1)
+    ) {
+      return {
+        side: isPlayer ? 'PLAYER' : 'ENEMY',
+        lane: laneNum,
+        row: rowNum,
+      };
+    }
+  }
+  return null;
+}
 
 function isAdjacentIncludingDiagonal(
   a: RelativeTileCoordinate,
@@ -79,12 +124,14 @@ function DieselHealthBar({
   shield,
   side,
   previewDamage = 0,
+  compact = false,
 }: {
   current: number;
   max: number;
   shield: number;
   side: 'PLAYER' | 'ENEMY';
   previewDamage?: number;
+  compact?: boolean;
 }) {
   const safeMax = Math.max(1, max);
   const safeCurrent = Math.max(0, current);
@@ -102,7 +149,9 @@ function DieselHealthBar({
   return (
     <div
       data-testid="diesel-health-bar"
-      className="relative h-4 w-full overflow-hidden rounded-sm border border-[#1a1410] bg-[#1e1713] shadow-[0_2px_4px_rgba(0,0,0,0.65)]"
+      className={`relative w-full overflow-hidden rounded-sm border border-[#1a1410] bg-[#1e1713] shadow-[0_2px_4px_rgba(0,0,0,0.65)] ${
+        compact ? 'h-3' : 'h-4'
+      }`}
     >
       {/* Hull Fill (Left to Right) — GPU-composited scaleX avoids layout/paint per frame */}
       <div
@@ -131,7 +180,11 @@ function DieselHealthBar({
           style={{ left: `${previewLeftPct}%`, width: `${previewPct}%` }}
         />
       )}
-      <div className="pointer-events-none absolute inset-0 flex items-center justify-center font-mono text-[10px] font-black text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95)]">
+      <div
+        className={`pointer-events-none absolute inset-0 flex items-center justify-center font-mono font-black text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95)] ${
+          compact ? 'text-[8.5px]' : 'text-[10px]'
+        }`}
+      >
         {current}/{max}
         {shield > 0 ? ` (+${shield})` : ''}
       </div>
@@ -194,7 +247,7 @@ function CrayonTileFrame({
       viewBox="0 0 320 140"
       preserveAspectRatio="none"
       aria-hidden="true"
-      className="pointer-events-none absolute -inset-[3px] z-[5] h-[calc(100%+6px)] w-[calc(100%+6px)] overflow-visible"
+      className="rth-crayon-svg pointer-events-none absolute -inset-[3px] z-[5] h-[calc(100%+6px)] w-[calc(100%+6px)] overflow-visible"
       style={{ filter: 'url(#rth-crayon-stroke)' }}
     >
       {/* Subtle offset charcoal/sepia dry-crayon shadow stroke (not a uniform casing) */}
@@ -276,14 +329,74 @@ export function CombatScreen() {
   const [pendingDiscardCardId, setPendingDiscardCardId] = useState<
     string | null
   >(null);
+  const [inspectedUnit, setInspectedUnit] = useState<{
+    side: 'PLAYER' | 'ENEMY';
+    instanceId: string;
+  } | null>(null);
+  const [selectedLogIndex, setSelectedLogIndex] = useState<number | null>(null);
+  const [disabledToast, setDisabledToast] = useState<string | null>(null);
+  const [touchDrag, setTouchDrag] = useState<{
+    cardInstanceId: string;
+    cardName: string;
+    cpLabel: string;
+    clientX: number;
+    clientY: number;
+    overActivateZone: boolean;
+  } | null>(null);
+  const deployTouchRef = useRef<{
+    unitId: string;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    moved: boolean;
+  } | null>(null);
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressFiredRef = useRef(false);
 
+  const mobile = useMobileLayout();
   const battlefieldRef = useRef<HTMLElement | null>(null);
   const playback = useCombatPlayback();
 
   useEffect(() => {
     setLogExpanded(false);
+    setSelectedLogIndex(null);
     setPendingDiscardCardId(null);
+    setInspectedUnit(null);
+    setTouchDrag(null);
   }, [combat?.turn, combat?.phase]);
+
+  // Auto-clear disabled card toast after 2.4s
+  useEffect(() => {
+    if (!disabledToast) {
+      return;
+    }
+    const timer = window.setTimeout(() => setDisabledToast(null), 2400);
+    return () => window.clearTimeout(timer);
+  }, [disabledToast]);
+
+  // Handle Android hardware Back button for combat overlays
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    const handleBack = (evt: Event) => {
+      if (openPile !== null) {
+        evt.preventDefault();
+        setOpenPile(null);
+      } else if (pendingDiscardCardId !== null) {
+        evt.preventDefault();
+        setPendingDiscardCardId(null);
+      } else if (inspectedUnit !== null) {
+        evt.preventDefault();
+        setInspectedUnit(null);
+      } else if (logExpanded) {
+        evt.preventDefault();
+        setLogExpanded(false);
+      }
+    };
+    window.addEventListener('rth:back-button', handleBack);
+    return () => window.removeEventListener('rth:back-button', handleBack);
+  }, [openPile, pendingDiscardCardId, inspectedUnit, logExpanded]);
 
   useEffect(() => {
     if (combat && combatEventBatchId > 0 && combat.last_events.length > 0) {
@@ -508,6 +621,9 @@ export function CombatScreen() {
           originSide: 'PLAYER',
           originCoord: activeSourceUnit.position,
           followPointer: true,
+          pointerClient: touchDrag
+            ? { x: touchDrag.clientX, y: touchDrag.clientY }
+            : null,
           arcStyle,
         };
       } else if (validEnemyTargets.length > 0) {
@@ -546,6 +662,9 @@ export function CombatScreen() {
           originSide: 'PLAYER',
           originCoord: activeMover.position,
           followPointer: true,
+          pointerClient: touchDrag
+            ? { x: touchDrag.clientX, y: touchDrag.clientY }
+            : null,
           arcStyle: 'move',
         };
       }
@@ -563,6 +682,9 @@ export function CombatScreen() {
           originSide: 'PLAYER',
           originCoord: activeSourceUnit.position,
           followPointer: true,
+          pointerClient: touchDrag
+            ? { x: touchDrag.clientX, y: touchDrag.clientY }
+            : null,
           arcStyle: 'indirect',
         };
       }
@@ -570,9 +692,10 @@ export function CombatScreen() {
   }
 
   const recentLogs = combat.log.slice(-8);
+  const activeLogIndex = hoveredLogIndex ?? selectedLogIndex;
   const hoveredLogMeta =
-    hoveredLogIndex !== null && recentLogs[hoveredLogIndex] !== undefined
-      ? resolveCombatLogEntryMeta(recentLogs[hoveredLogIndex], combat)
+    activeLogIndex !== null && recentLogs[activeLogIndex] !== undefined
+      ? resolveCombatLogEntryMeta(recentLogs[activeLogIndex], combat)
       : null;
   const logHighlightedUnitIds = new Set(
     hoveredLogMeta?.affectedUnits
@@ -580,8 +703,13 @@ export function CombatScreen() {
       .map((u) => u.instanceId) ?? [],
   );
 
-  const hoveredUnitLinks = hoveredUnit
-    ? getUnitCrossEffects(combat, hoveredUnit.side, hoveredUnit.instanceId)
+  const effectiveInspectUnit = inspectedUnit ?? hoveredUnit;
+  const hoveredUnitLinks = effectiveInspectUnit
+    ? getUnitCrossEffects(
+        combat,
+        effectiveInspectUnit.side,
+        effectiveInspectUnit.instanceId,
+      )
     : [];
   const crossEffectByInstanceId = new Map<string, UnitCrossEffectLink>();
   for (const link of hoveredUnitLinks) {
@@ -599,6 +727,8 @@ export function CombatScreen() {
     }
 
     soundManager.play('ui_click');
+    setInspectedUnit(null);
+    setDisabledToast(null);
 
     if (selectedCardInstanceId === cardInstanceId) {
       selectCard(null);
@@ -611,6 +741,222 @@ export function CombatScreen() {
     selectCard(cardInstanceId);
     setSelectedMoverId(null);
     setSelectedSourceUnitId(null);
+  }
+
+  function clearLongPressTimer() {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  }
+
+  function startUnitLongPress(
+    side: 'PLAYER' | 'ENEMY',
+    instanceId: string,
+    pointerType: string,
+  ) {
+    if (pointerType !== 'touch' && pointerType !== 'pen') {
+      return;
+    }
+    clearLongPressTimer();
+    longPressFiredRef.current = false;
+    longPressTimerRef.current = window.setTimeout(() => {
+      longPressTimerRef.current = null;
+      longPressFiredRef.current = true;
+      soundManager.play('ui_click');
+      setInspectedUnit({ side, instanceId });
+    }, 420);
+  }
+
+  function isAboveHandDock(clientY: number): boolean {
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+    const dockCutoff = mobile.isCompactHeight ? vh - 122 : vh - 210;
+    return clientY < dockCutoff;
+  }
+
+  function handleCardTouchDragStart(
+    cardInstanceId: string,
+    cardName: string,
+    cpLabel: string,
+    clientX: number,
+    clientY: number,
+  ) {
+    if (!combat || inputLocked) {
+      return;
+    }
+    setInspectedUnit(null);
+    setDisabledToast(null);
+    selectCard(cardInstanceId);
+    setSelectedMoverId(null);
+    setSelectedSourceUnitId(null);
+    setDraggingCardInstanceId(cardInstanceId);
+    setTouchDrag({
+      cardInstanceId,
+      cardName,
+      cpLabel,
+      clientX,
+      clientY,
+      overActivateZone: isAboveHandDock(clientY),
+    });
+  }
+
+  function handleCardTouchDragMove(clientX: number, clientY: number) {
+    const hit = resolveTileAtPoint(clientX, clientY);
+    if (hit?.side === 'ENEMY') {
+      setHoveredEnemyTile({ lane: hit.lane, row: hit.row });
+      setHoveredPlayerTile(null);
+      setDragOverTileKey(null);
+    } else if (hit?.side === 'PLAYER') {
+      setHoveredPlayerTile({ lane: hit.lane, row: hit.row });
+      setHoveredEnemyTile(null);
+      setDragOverTileKey(`${hit.lane}-${hit.row}`);
+    } else {
+      setHoveredEnemyTile(null);
+      setHoveredPlayerTile(null);
+      setDragOverTileKey(null);
+    }
+    setTouchDrag((prev) =>
+      prev
+        ? {
+            ...prev,
+            clientX,
+            clientY,
+            overActivateZone: isAboveHandDock(clientY),
+          }
+        : null,
+    );
+  }
+
+  function handleCardTouchDragCancel() {
+    setTouchDrag(null);
+    setDraggingCardInstanceId(null);
+    setDragOverTileKey(null);
+    setHoveredEnemyTile(null);
+    setHoveredPlayerTile(null);
+  }
+
+  function handleCardTouchDragEnd(
+    cardInstanceId: string,
+    clientX: number,
+    clientY: number,
+  ) {
+    const hit = resolveTileAtPoint(clientX, clientY);
+    const overZone = isAboveHandDock(clientY);
+    handleCardTouchDragCancel();
+    if (!combat || inputLocked) {
+      return;
+    }
+    const cardInst = combat.hand.find((c) => c.instance_id === cardInstanceId);
+    const baseDef = cardInst ? CARD_BY_ID.get(cardInst.card_id) : null;
+    const cardDef =
+      cardInst && baseDef
+        ? getEffectiveCardDef(baseDef, cardInst.upgraded)
+        : null;
+    if (!cardDef) {
+      return;
+    }
+
+    if (needsCheckmarkConfirm(cardDef) && overZone) {
+      if (
+        cardDef.effects.some((e) => e.type === 'DISCARD') &&
+        combat.hand.length > 1
+      ) {
+        setPendingDiscardCardId(cardInstanceId);
+        return;
+      }
+      soundManager.play('card_play');
+      selectCard(cardInstanceId);
+      playSelectedCard();
+      setSelectedMoverId(null);
+      setSelectedSourceUnitId(null);
+      setHoveredCardInstanceId(null);
+      return;
+    }
+
+    if (hit?.side === 'ENEMY') {
+      const owners = combat.player_units.filter(
+        (u) => u.current_hull > 0 && doesUnitMatchCard(u, cardDef),
+      );
+      const source =
+        (selectedSourceUnitId
+          ? owners.find((u) => u.instance_id === selectedSourceUnitId)
+          : null) ??
+        owners[0] ??
+        null;
+      const targets = cardDef.targeting
+        ? getValidEnemyTargets(
+            combat,
+            cardDef.targeting,
+            source ? source.position.lane : 1,
+          )
+        : [];
+      const isValid = targets.some(
+        (t) => t.lane === hit.lane && t.row === hit.row,
+      );
+      if (isValid) {
+        soundManager.play('card_play');
+        selectCard(cardInstanceId);
+        playSelectedCard({
+          sourceUnitId: source?.instance_id,
+          targetTile: { lane: hit.lane, row: hit.row },
+        });
+        setSelectedMoverId(null);
+        setSelectedSourceUnitId(null);
+        setHoveredCardInstanceId(null);
+        return;
+      }
+    }
+
+    if (hit?.side === 'PLAYER') {
+      if (isDragToUnitCard(cardDef)) {
+        handlePlayerTileDrop(hit.lane, hit.row, cardInstanceId);
+        return;
+      }
+      if (isMovementCard(cardDef)) {
+        const owners = combat.player_units.filter(
+          (u) =>
+            u.current_hull > 0 &&
+            (cardDef.unit_tag === 'UNIVERSAL' || doesUnitMatchCard(u, cardDef)),
+        );
+        const mover =
+          (selectedMoverId
+            ? combat.player_units.find((u) => u.instance_id === selectedMoverId)
+            : null) ??
+          owners[0] ??
+          null;
+        if (mover) {
+          const occ = getPlayerUnitAt(combat, hit.lane, hit.row);
+          const allowsSwap = cardDef.effects.some((e) => e.type === 'SWAP');
+          const canReach =
+            occ && allowsSwap
+              ? isAdjacentIncludingDiagonal(mover.position, {
+                  lane: hit.lane,
+                  row: hit.row,
+                })
+              : !occ &&
+                isOrthogonallyAdjacent(mover.position, {
+                  lane: hit.lane,
+                  row: hit.row,
+                });
+          if (canReach) {
+            soundManager.play('card_play');
+            selectCard(cardInstanceId);
+            playSelectedCard({
+              sourceUnitId: mover.instance_id,
+              targetUnitId: mover.instance_id,
+              destinationTile: { lane: hit.lane, row: hit.row },
+            });
+            setSelectedMoverId(null);
+            return;
+          }
+        }
+      }
+    }
+
+    // If dropped back down over the hand area, deselect smoothly
+    if (!overZone) {
+      selectCard(null);
+    }
   }
 
   function handleConfirmActivateSelectedCard() {
@@ -707,16 +1053,37 @@ export function CombatScreen() {
   }
 
   function handleEnemyTileClick(lane: LaneIndex, row: RowIndex) {
-    if (inputLocked || !isSelectedEnemyTargeting || !selectedCardDef) {
+    if (longPressFiredRef.current) {
+      longPressFiredRef.current = false;
+      return;
+    }
+    const enemy = combat ? getEnemyUnitAt(combat, lane, row) : null;
+    if (inputLocked) {
+      return;
+    }
+    if (!isSelectedEnemyTargeting || !selectedCardDef) {
+      if (enemy) {
+        soundManager.play('ui_click');
+        setInspectedUnit((prev) =>
+          prev?.instanceId === enemy.instance_id
+            ? null
+            : { side: 'ENEMY', instanceId: enemy.instance_id },
+        );
+      }
       return;
     }
     const isValid = validEnemyTargets.some(
       (t) => t.lane === lane && t.row === row,
     );
     if (!isValid) {
+      if (enemy) {
+        soundManager.play('ui_click');
+        setInspectedUnit({ side: 'ENEMY', instanceId: enemy.instance_id });
+      }
       return;
     }
     soundManager.play('card_play');
+    setInspectedUnit(null);
     playSelectedCard({
       sourceUnitId: activeSourceUnit?.instance_id,
       targetTile: { lane, row },
@@ -727,6 +1094,10 @@ export function CombatScreen() {
   }
 
   function handlePlayerTileClick(lane: LaneIndex, row: RowIndex) {
+    if (longPressFiredRef.current) {
+      longPressFiredRef.current = false;
+      return;
+    }
     if (!combat || inputLocked) {
       return;
     }
@@ -750,6 +1121,14 @@ export function CombatScreen() {
     }
 
     if (!selectedCardDef) {
+      if (occupant) {
+        soundManager.play('ui_click');
+        setInspectedUnit((prev) =>
+          prev?.instanceId === occupant.instance_id
+            ? null
+            : { side: 'PLAYER', instanceId: occupant.instance_id },
+        );
+      }
       return;
     }
 
@@ -868,7 +1247,9 @@ export function CombatScreen() {
       <div
         data-testid={`enemy-intent-${enemy.instance_id}`}
         title={titleNotes.join(' ')}
-        className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border border-rose-500/80 bg-stone-950/92 px-2 py-0.5 font-mono text-[11px] font-black text-rose-100 shadow-[0_2px_8px_rgba(0,0,0,0.85)]"
+        className={`inline-flex shrink-0 whitespace-nowrap items-center gap-0.5 sm:gap-1 rounded-full border border-rose-500/80 bg-stone-950/92 font-mono font-black text-rose-100 shadow-[0_2px_8px_rgba(0,0,0,0.85)] ${
+          mobile.isMobile ? 'px-1.5 py-0.2 text-[9px]' : 'px-2 py-0.5 text-[11px]'
+        }`}
       >
         {preview.isStunned ? (
           <span className="text-[10px] font-bold text-stone-400">STUNNED</span>
@@ -1016,17 +1397,129 @@ export function CombatScreen() {
         aria-hidden="true"
       />
 
-      {/* TOP STAGE RIBBON: Encounter Name, Escape Track, Playback Speed & Combat Log Toggle */}
-      <div className="relative z-20 mx-auto flex w-full max-w-[1780px] flex-wrap items-center justify-between gap-2 px-3 pt-2 sm:px-6">
-        <div className="panel-riveted flex items-center gap-3 rounded-md px-3 py-1">
-          <div>
-            <h2 className="stencil-heading text-xs sm:text-sm font-extrabold text-amber-200 leading-tight">
+      {/* TOP STAGE RIBBON: On compact mobile, swaps cleanly in-flow with Selected Card / Outcome bar so Lane 0 is NEVER overlapped */}
+      {mobile.isMobile && (isCombatEnded || (selectedCardDef && !touchDrag)) ? (
+        <div className="relative z-30 mx-auto flex w-full max-w-[1780px] shrink-0 items-center justify-between gap-2 px-2 pt-0.5">
+          {isCombatEnded ? (
+            <div
+              data-testid="combat-outcome-banner"
+              className={`flex w-full items-center justify-between gap-2 rounded-md border px-2.5 py-0.5 text-[11px] shadow-lg ${
+                combat.phase === 'DEFEAT'
+                  ? 'border-rose-400/80 bg-stone-950/95 text-rose-100'
+                  : 'border-amber-400/85 bg-stone-950/95 text-amber-100'
+              }`}
+            >
+              <span className="truncate">
+                <strong
+                  className={
+                    combat.phase === 'DEFEAT'
+                      ? 'text-rose-300'
+                      : 'text-amber-300'
+                  }
+                >
+                  {combat.phase === 'DEFEAT'
+                    ? 'Caravan Lost'
+                    : combat.phase === 'VICTORY_ESCAPED'
+                      ? 'Convoy Escaped!'
+                      : 'Hostiles Eliminated!'}
+                </strong>
+              </span>
+              <button
+                type="button"
+                data-testid="combat-outcome-continue-btn"
+                onClick={() => finalizeCombatOutcome()}
+                className="shrink-0 rounded border border-amber-400 bg-amber-500 px-2.5 py-0.5 text-[10px] font-black text-stone-950 cursor-pointer"
+              >
+                {combat.phase === 'DEFEAT'
+                  ? 'Summary'
+                  : combat.phase === 'VICTORY_ESCAPED'
+                    ? 'Map'
+                    : 'Rewards'}
+              </button>
+            </div>
+          ) : (
+            selectedCardDef && (
+              <div
+                data-testid="selected-card-banner"
+                className="flex w-full items-center justify-between gap-2 rounded-md border border-amber-400/85 bg-stone-950/96 px-2.5 py-0.5 text-[10.5px] text-amber-100 shadow-lg"
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
+                  <strong className="shrink-0 text-amber-300">
+                    {selectedCardDef.name}
+                    {selectedCardInst?.upgraded ? '+' : ''}:
+                  </strong>
+                  <span className="truncate text-stone-200">
+                    {selectedCardDef.description}
+                  </span>
+                  <span className="hidden sm:inline shrink-0 font-mono text-[9.5px] text-amber-300/90">
+                    ·{' '}
+                    {isSelectedCheckmarkCard
+                      ? 'Tap ✓ or swipe up'
+                      : isSelectedEnemyTargeting
+                        ? 'Tap/drag Raider'
+                        : isMoveMode
+                          ? 'Tap adjacent tile'
+                          : 'Tap/drag ally tile'}
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {isSelectedCheckmarkCard && (
+                    <button
+                      type="button"
+                      data-testid="banner-confirm-activate-btn"
+                      onClick={handleConfirmActivateSelectedCard}
+                      className="rounded border border-emerald-400 bg-emerald-600 px-2 py-0.5 text-[10px] font-black text-stone-950 cursor-pointer"
+                    >
+                      ✓ Activate
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      selectCard(null);
+                      setSelectedMoverId(null);
+                      setSelectedSourceUnitId(null);
+                    }}
+                    className="rounded border border-amber-500 px-2 py-0.5 text-[10px] font-bold text-amber-200 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )
+          )}
+        </div>
+      ) : (
+      <div
+        className={`relative z-20 mx-auto flex w-full max-w-[1780px] shrink-0 flex-wrap items-center justify-between ${
+          mobile.isMobile
+            ? 'gap-1 px-2 pt-0.5'
+            : 'gap-2 px-3 pt-2 sm:px-6'
+        }`}
+      >
+        <div
+          className={`panel-riveted flex items-center rounded-md ${
+            mobile.isMobile ? 'gap-1.5 px-2 py-0.5' : 'gap-3 px-3 py-1'
+          }`}
+        >
+          <div className={mobile.isMobile ? 'flex items-center gap-1.5' : ''}>
+            <h2
+              className={`stencil-heading font-extrabold text-amber-200 leading-tight ${
+                mobile.isMobile ? 'text-[11px]' : 'text-xs sm:text-sm'
+              }`}
+            >
               {encounter?.name ?? combat.encounter_id}
             </h2>
-            <p className="font-mono text-[10px] text-stone-300">
-              Turn {combat.turn} · {formatCombatPhase(combat.phase)}
+            <p
+              className={`font-mono text-stone-300 ${
+                mobile.isMobile ? 'text-[9.5px]' : 'text-[10px]'
+              }`}
+            >
+              {mobile.isMobile
+                ? `T${combat.turn} · ${isDeployment ? 'DEPLOY' : formatCombatPhase(combat.phase)}`
+                : `Turn ${combat.turn} · ${formatCombatPhase(combat.phase)}`}
               {inputLocked && (
-                <span className="ml-1.5 text-amber-400">· Resolving...</span>
+                <span className="ml-1 text-amber-400">· ...</span>
               )}
             </p>
           </div>
@@ -1034,43 +1527,47 @@ export function CombatScreen() {
             <span
               data-testid="battle-escalation-badge"
               title="Battle Escalation: Enemies deal stacking bonus damage from Turn 15+ and bypass Smoke starting Turn 18."
-              className="rounded border border-rose-500/80 bg-rose-950/90 px-1.5 py-0.5 font-mono text-[10px] font-bold text-rose-200 animate-pulse"
+              className="rounded border border-rose-500/80 bg-rose-950/90 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-rose-200 animate-pulse"
             >
-              ESCALATION +{getBattleEscalationBonus(combat.turn)} DMG
+              ESC +{getBattleEscalationBonus(combat.turn)}
             </span>
           )}
           {combat.next_artillery_discount && (
             <span
               data-testid="spotter-discount-badge"
-              className="rounded border border-orange-500/80 bg-orange-950/85 px-1.5 py-0.5 font-mono text-[10px] font-bold text-orange-200"
+              className="rounded border border-orange-500/80 bg-orange-950/85 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-orange-200"
             >
-              SPOTTER -{combat.next_artillery_discount.cp} CP / -
-              {combat.next_artillery_discount.ammo} Ammo
+              SPOTTER -{combat.next_artillery_discount.cp}CP/-
+              {combat.next_artillery_discount.ammo}A
             </span>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={`flex flex-wrap items-center ${mobile.isMobile ? 'gap-1' : 'gap-2'}`}>
           {/* Escape Track Gauge */}
           <div
             data-testid="escape-track"
-            className="panel-riveted rounded-md px-2.5 py-1 font-mono text-[11px] text-stone-200"
+            className={`panel-riveted rounded-md font-mono text-stone-200 ${
+              mobile.isMobile ? 'px-1.5 py-0.5 text-[10px]' : 'px-2.5 py-1 text-[11px]'
+            }`}
           >
             {combat.escape_target !== null ? (
-              <span className="flex items-center gap-1.5">
-                <span className="text-stone-400">ESCAPE</span>
+              <span className="flex items-center gap-1">
+                <span className="text-stone-400">{mobile.isMobile ? 'ESC' : 'ESCAPE'}</span>
                 <strong className="text-sky-300">
                   {combat.escape_progress}/{combat.escape_target}
                 </strong>
               </span>
             ) : (
-              <span className="font-bold text-rose-300">BOSS · NO ESCAPE</span>
+              <span className="font-bold text-rose-300">
+                {mobile.isMobile ? 'BOSS' : 'BOSS · NO ESCAPE'}
+              </span>
             )}
           </div>
 
           {/* Playback Speed Controls */}
           <div
-            className="panel-riveted flex items-center rounded-md p-0.5 font-mono text-[10px]"
+            className="panel-riveted flex items-center rounded-md p-0.5 font-mono text-[9.5px] sm:text-[10px]"
             aria-label="Combat Playback Speed"
           >
             {PLAYBACK_SPEEDS.map((spd) => (
@@ -1088,7 +1585,7 @@ export function CombatScreen() {
                     : 'text-stone-300 hover:text-amber-200'
                 }`}
               >
-                {spd}
+                {mobile.isMobile && spd === 'INSTANT' ? 'MAX' : spd}
               </button>
             ))}
           </div>
@@ -1098,15 +1595,81 @@ export function CombatScreen() {
             type="button"
             data-testid="toggle-combat-log-btn"
             onClick={() => setLogExpanded((v) => !v)}
-            className="panel-riveted rounded-md px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-amber-200 transition hover:border-amber-400 cursor-pointer"
+            className={`panel-riveted rounded-md font-mono font-bold uppercase text-amber-200 transition hover:border-amber-400 cursor-pointer ${
+              mobile.isMobile ? 'px-2 py-0.5 text-[9.5px]' : 'px-2.5 py-1 text-[10px]'
+            }`}
           >
             Log ({combat.log.length}) {logExpanded ? '▲' : '▼'}
           </button>
         </div>
       </div>
+      )}
 
-      {/* Floating Contextual Deployment / Outcome / Targeting Pill (Zero vertical layout shift!) */}
-      {(isCombatEnded || isDeployment || selectedCardDef) && (
+      {/* Disabled Card Reason Toast (Tap-friendly mobile feedback) */}
+      {disabledToast && (
+        <div
+          role="status"
+          data-testid="disabled-card-toast"
+          className="pointer-events-none fixed inset-x-0 bottom-32 z-50 flex justify-center px-3"
+        >
+          <div className="rounded-md border border-rose-500/85 bg-stone-950/96 px-3 py-1.5 font-mono text-[11px] font-bold text-rose-200 shadow-2xl">
+            {disabledToast}
+          </div>
+        </div>
+      )}
+
+      {/* Touch-Drag Floating Card Indicator & Swipe-Up Activate Zone */}
+      {touchDrag && (
+        <>
+          {selectedCardDef && needsCheckmarkConfirm(selectedCardDef) && (
+            <div
+              data-testid="touch-activate-zone"
+              className={`pointer-events-none fixed inset-x-0 top-14 z-40 flex justify-center px-4 transition-opacity ${
+                touchDrag.overActivateZone ? 'opacity-100' : 'opacity-60'
+              }`}
+            >
+              <div
+                className={`rounded-lg border-2 px-4 py-1.5 font-mono text-xs font-black uppercase tracking-wider shadow-2xl ${
+                  touchDrag.overActivateZone
+                    ? 'border-emerald-300 bg-emerald-950/92 text-emerald-200 ring-2 ring-emerald-400/70'
+                    : 'border-amber-500/70 bg-stone-950/85 text-amber-200'
+                }`}
+              >
+                {touchDrag.overActivateZone
+                  ? `✓ Release to Activate ${touchDrag.cardName}`
+                  : 'Swipe Up to Activate'}
+              </div>
+            </div>
+          )}
+          <div
+            aria-hidden="true"
+            style={{
+              left: touchDrag.clientX,
+              top: touchDrag.clientY - 46,
+            }}
+            className="pointer-events-none fixed z-[80] -translate-x-1/2 -translate-y-1/2 rounded-md border-2 border-amber-300 bg-stone-950/94 px-2.5 py-1 font-mono text-[11px] font-bold text-amber-100 shadow-[0_6px_20px_rgba(0,0,0,0.85)]"
+          >
+            <span className="mr-1.5 rounded bg-amber-500 px-1 text-[10px] font-black text-stone-950">
+              {touchDrag.cpLabel}
+            </span>
+            {touchDrag.cardName}
+          </div>
+        </>
+      )}
+
+      {/* Unit & Enemy Tactical Inspector Sheet (Tap or Long-Press) */}
+      {inspectedUnit && (
+        <CombatUnitInspector
+          combat={combat}
+          target={inspectedUnit}
+          crossEffects={hoveredUnitLinks}
+          onClose={() => setInspectedUnit(null)}
+        />
+      )}
+
+      {/* Floating Contextual Deployment / Outcome / Targeting Pill (Desktop only — mobile renders cleanly in-flow above) */}
+      {!mobile.isMobile &&
+        (isCombatEnded || isDeployment || (selectedCardDef && !touchDrag)) && (
         <div className="pointer-events-none absolute inset-x-0 top-1.5 z-30 flex justify-center px-4">
           <div className="pointer-events-auto max-w-[90vw] sm:max-w-[56vw]">
           {isCombatEnded ? (
@@ -1183,40 +1746,52 @@ export function CombatScreen() {
             </div>
           ) : (
             selectedCardDef && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-400/80 bg-stone-950/94 px-3 py-1.5 text-xs text-amber-100 shadow-lg">
-                <span>
-                  <strong className="text-amber-300">
-                    {selectedCardDef.name}:
-                  </strong>{' '}
-                  {isSelectedCheckmarkCard
-                    ? 'Click the ✓ checkmark to activate this card.'
-                    : isSelectedDragSelfCard
-                      ? `Drag this card onto ${
-                          selectedCardOwnerUnits.length > 1
-                            ? 'an eligible highlighted League unit'
-                            : UNIT_BY_ID.get(
-                                selectedCardOwnerUnits[0]?.unit_id ?? '',
-                              )?.name ?? 'its League unit'
-                        } to activate.`
-                      : isMultiUnitAttackSelect
-                        ? `Firing from ${UNIT_BY_ID.get(activeSourceUnit?.unit_id ?? '')?.name ?? 'unit'} (click another highlighted ally to switch firer), then click a targeted Raider.`
-                        : isSelectedEnemyTargeting
-                          ? `Aiming from ${UNIT_BY_ID.get(activeSourceUnit?.unit_id ?? '')?.name ?? 'unit'} — click a targeted Raider to fire.`
-                          : isPlayerTileTarget
-                            ? 'Drag onto or click any Player tile to deploy SMOKE.'
-                            : isMoveMode
-                              ? activeMover
-                                ? `Click an adjacent Player tile to move/swap ${UNIT_BY_ID.get(activeMover.unit_id)?.name}.`
-                                : 'Click a League unit to move, then an adjacent tile.'
-                              : 'Drag onto or click a highlighted League unit.'}
-                </span>
-                <div className="flex items-center gap-1.5">
+              <div
+                data-testid="selected-card-banner"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-400/80 bg-stone-950/95 px-2.5 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs text-amber-100 shadow-lg"
+              >
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div>
+                    <strong className="text-amber-300">
+                      {selectedCardDef.name}
+                      {selectedCardInst?.upgraded ? '+' : ''}:
+                    </strong>{' '}
+                    {isSelectedCheckmarkCard
+                      ? 'Tap ✓ Activate (or swipe card up) to play.'
+                      : isSelectedDragSelfCard
+                        ? `Tap or drag onto ${
+                            selectedCardOwnerUnits.length > 1
+                              ? 'a highlighted League unit'
+                              : UNIT_BY_ID.get(
+                                  selectedCardOwnerUnits[0]?.unit_id ?? '',
+                                )?.name ?? 'its League unit'
+                          }.`
+                        : isMultiUnitAttackSelect
+                          ? `Firing from ${UNIT_BY_ID.get(activeSourceUnit?.unit_id ?? '')?.name ?? 'unit'} (tap ally to switch), then tap Raider.`
+                          : isSelectedEnemyTargeting
+                            ? `Aiming from ${UNIT_BY_ID.get(activeSourceUnit?.unit_id ?? '')?.name ?? 'unit'} — tap or drag onto a Raider.`
+                            : isPlayerTileTarget
+                              ? 'Tap or drag onto any Player tile to deploy SMOKE.'
+                              : isMoveMode
+                                ? activeMover
+                                  ? `Tap an adjacent tile to move/swap ${UNIT_BY_ID.get(activeMover.unit_id)?.name}.`
+                                  : 'Tap a League unit to move, then an adjacent tile.'
+                                : 'Tap or drag onto a highlighted League unit.'}
+                  </div>
+                  {mobile.isMobile && (
+                    <CardDescription
+                      text={selectedCardDef.description}
+                      className="text-[10.5px] leading-snug text-stone-200"
+                    />
+                  )}
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
                   {isSelectedCheckmarkCard && (
                     <button
                       type="button"
                       data-testid="banner-confirm-activate-btn"
                       onClick={handleConfirmActivateSelectedCard}
-                      className="rounded border border-emerald-400 bg-emerald-600 px-2.5 py-0.5 text-[11px] font-black text-stone-950 hover:bg-emerald-500 cursor-pointer"
+                      className="rounded border border-emerald-400 bg-emerald-600 px-2.5 py-1 text-[11px] font-black text-stone-950 hover:bg-emerald-500 cursor-pointer"
                     >
                       ✓ Activate
                     </button>
@@ -1228,7 +1803,7 @@ export function CombatScreen() {
                       setSelectedMoverId(null);
                       setSelectedSourceUnitId(null);
                     }}
-                    className="rounded border border-amber-500 px-2 py-0.5 text-[11px] font-bold hover:bg-amber-900/50 cursor-pointer"
+                    className="rounded border border-amber-500 px-2 py-1 text-[11px] font-bold hover:bg-amber-900/50 cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -1240,8 +1815,14 @@ export function CombatScreen() {
         </div>
       )}
 
-      {/* CENTER STAGE: Grounded 3x2 Desert Battlefield (Top-anchored below horizon so L0 never floats) */}
-      <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-[1460px] flex-1 items-start justify-center px-3 pt-[clamp(30px,9.5vh,138px)] pb-1 sm:px-6">
+      {/* CENTER STAGE: Grounded 3x2 Desert Battlefield (Responsive for Mobile & Ultrawide) */}
+      <div
+        className={`relative z-10 mx-auto flex min-h-0 w-full max-w-[1460px] flex-1 justify-center ${
+          mobile.isMobile
+            ? 'items-stretch px-1.5 pt-1 pb-0.5'
+            : 'items-start px-3 pt-[clamp(30px,9.5vh,138px)] pb-1 sm:px-6'
+        }`}
+      >
         <section
           ref={battlefieldRef}
           data-testid="horizontal-battlefield"
@@ -1249,7 +1830,11 @@ export function CombatScreen() {
             setHoveredEnemyTile(null);
             setHoveredPlayerTile(null);
           }}
-          className="relative grid h-[clamp(364px,59vh,530px)] max-h-full min-h-0 w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-2 sm:gap-4 xl:gap-6"
+          className={`relative grid max-h-full min-h-0 w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch ${
+            mobile.isMobile
+              ? 'h-full gap-1'
+              : 'h-[clamp(364px,59vh,530px)] gap-2 sm:gap-4 xl:gap-6'
+          }`}
           aria-label="Horizontally Aligned 3x2 Battlefield"
         >
           <CombatVfxOverlay
@@ -1408,8 +1993,64 @@ export function CombatScreen() {
                             );
                           }
                         }}
+                        onPointerDown={(e) => {
+                          if (unit) {
+                            startUnitLongPress('PLAYER', unit.instance_id, e.pointerType);
+                          }
+                          if (
+                            isDeployment &&
+                            unit &&
+                            (e.pointerType === 'touch' || e.pointerType === 'pen')
+                          ) {
+                            deployTouchRef.current = {
+                              unitId: unit.instance_id,
+                              pointerId: e.pointerId,
+                              startX: e.clientX,
+                              startY: e.clientY,
+                              moved: false,
+                            };
+                          }
+                        }}
+                        onPointerMove={(e) => {
+                          const dep = deployTouchRef.current;
+                          if (dep && dep.pointerId === e.pointerId) {
+                            if (
+                              Math.hypot(
+                                e.clientX - dep.startX,
+                                e.clientY - dep.startY,
+                              ) > 16
+                            ) {
+                              clearLongPressTimer();
+                              dep.moved = true;
+                              setSelectedDeployUnitId(dep.unitId);
+                            }
+                          }
+                        }}
+                        onPointerUp={(e) => {
+                          clearLongPressTimer();
+                          const dep = deployTouchRef.current;
+                          if (dep && dep.pointerId === e.pointerId) {
+                            deployTouchRef.current = null;
+                            if (dep.moved) {
+                              const hit = resolveTileAtPoint(e.clientX, e.clientY);
+                              if (hit?.side === 'PLAYER') {
+                                repositionUnitInDeployment(dep.unitId, {
+                                  lane: hit.lane,
+                                  row: hit.row,
+                                });
+                              }
+                              setSelectedDeployUnitId(null);
+                            }
+                          }
+                        }}
+                        onPointerCancel={() => {
+                          clearLongPressTimer();
+                          deployTouchRef.current = null;
+                        }}
                         onClick={() => handlePlayerTileClick(lane, row)}
-                        className={`rth-contain-tile relative flex h-full min-h-0 flex-col justify-between rounded-md p-1 sm:p-1.5 text-left transition-colors ${
+                        className={`rth-contain-tile relative flex h-full min-h-0 flex-col justify-between rounded-md text-left transition-colors ${
+                          mobile.isMobile ? 'p-0.5' : 'p-1 sm:p-1.5'
+                        } ${
                           isDragOver
                             ? 'scale-[1.02] border-2 border-emerald-300 bg-emerald-950/55 ring-4 ring-emerald-400/90 shadow-[0_0_24px_rgba(16,185,129,0.65)]'
                             : isLogHighlighted
@@ -1569,6 +2210,7 @@ export function CombatScreen() {
                                 id={unit.unit_id}
                                 side="PLAYER"
                                 size="battle"
+                                compact={mobile.isMobile}
                                 isVehicle={isVehicle}
                               />
                             </div>
@@ -1580,12 +2222,25 @@ export function CombatScreen() {
                                 max={unit.max_hull}
                                 shield={unit.shield}
                                 side="PLAYER"
+                                compact={mobile.isMobile}
                               />
-                              <div className="flex items-center justify-between gap-1">
-                                <span className="truncate rounded bg-stone-950/75 px-1.5 py-0.2 text-[10px] sm:text-[11px] font-extrabold text-amber-50 [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]">
+                              <div className="flex items-center justify-between gap-0.5 sm:gap-1">
+                                <span
+                                  className={`truncate rounded bg-stone-950/75 px-1 py-0.2 font-extrabold text-amber-50 [text-shadow:0_1px_2px_rgba(0,0,0,0.9)] ${
+                                    mobile.isMobile
+                                      ? 'text-[8.5px]'
+                                      : 'px-1.5 text-[10px] sm:text-[11px]'
+                                  }`}
+                                >
                                   {def.name}
                                 </span>
-                                <div className="flex shrink-0 items-center gap-1 font-mono text-[10px]">
+                                <div
+                                  className={`flex shrink-0 items-center font-mono ${
+                                    mobile.isMobile
+                                      ? 'gap-0.5 text-[8.5px]'
+                                      : 'gap-1 text-[10px]'
+                                  }`}
+                                >
                                   <span
                                     title={
                                       effectiveArmor !== unit.armor
@@ -1651,7 +2306,11 @@ export function CombatScreen() {
                   <div
                     key={lane}
                     data-testid={`engagement-lane-${lane}`}
-                    className={`flex h-full min-h-0 w-12 sm:w-14 flex-col items-center justify-center gap-0.5 rounded-md border px-1 py-1 text-center font-mono text-[10px] ${
+                    className={`flex h-full min-h-0 flex-col items-center justify-center gap-0.5 rounded-md border px-0.5 py-0.5 text-center font-mono ${
+                      mobile.isMobile
+                        ? 'w-7 sm:w-9 text-[8.5px]'
+                        : 'w-12 sm:w-14 px-1 py-1 text-[10px]'
+                    } ${
                       count >= 1
                         ? 'border-amber-400/85 bg-amber-950/82 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.28)]'
                         : 'border-amber-100/20 bg-stone-950/65 text-amber-100/80'
@@ -1757,12 +2416,20 @@ export function CombatScreen() {
                           type="button"
                           data-testid={`enemy-tile-${lane}-${row}`}
                           disabled={
-                            !isTargetable ||
-                            !isSelectedEnemyTargeting ||
-                            inputLocked
+                            inputLocked ||
+                            (!enemy && (!isTargetable || !isSelectedEnemyTargeting))
                           }
+                          onPointerDown={(e) => {
+                            if (enemy) {
+                              startUnitLongPress('ENEMY', enemy.instance_id, e.pointerType);
+                            }
+                          }}
+                          onPointerUp={clearLongPressTimer}
+                          onPointerCancel={clearLongPressTimer}
                           onClick={() => handleEnemyTileClick(lane, row)}
-                          className={`rth-contain-tile relative flex h-full min-h-0 w-full flex-col justify-between rounded-md p-1 sm:p-1.5 text-left transition-colors ${
+                          className={`rth-contain-tile relative flex h-full min-h-0 w-full flex-col justify-between rounded-md text-left transition-colors ${
+                            mobile.isMobile ? 'p-0.5' : 'p-1 sm:p-1.5'
+                          } ${
                             isLogHighlighted
                               ? 'border-2 border-cyan-300 bg-cyan-950/35 ring-2 ring-cyan-400/70'
                               : crossEffectLink
@@ -1861,6 +2528,7 @@ export function CombatScreen() {
                                   id={enemy.enemy_id}
                                   side="ENEMY"
                                   size="battle"
+                                  compact={mobile.isMobile}
                                   isVehicle={isVehicle}
                                 />
                               </div>
@@ -1873,12 +2541,25 @@ export function CombatScreen() {
                                   shield={enemy.shield}
                                   side="ENEMY"
                                   previewDamage={previewDmg?.totalDamage ?? 0}
+                                  compact={mobile.isMobile}
                                 />
-                                <div className="flex items-center justify-between gap-1">
-                                  <span className="truncate rounded bg-stone-950/75 px-1.5 py-0.2 text-[10px] sm:text-[11px] font-extrabold text-rose-100 [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]">
+                                <div className="flex items-center justify-between gap-0.5 sm:gap-1">
+                                  <span
+                                    className={`truncate rounded bg-stone-950/75 px-1 py-0.2 font-extrabold text-rose-100 [text-shadow:0_1px_2px_rgba(0,0,0,0.9)] ${
+                                      mobile.isMobile
+                                        ? 'text-[8.5px]'
+                                        : 'px-1.5 text-[10px] sm:text-[11px]'
+                                    }`}
+                                  >
                                     {def.name}
                                   </span>
-                                  <div className="flex shrink-0 items-center gap-1 font-mono text-[10px]">
+                                  <div
+                                    className={`flex shrink-0 items-center font-mono ${
+                                      mobile.isMobile
+                                        ? 'gap-0.5 text-[8.5px]'
+                                        : 'gap-1 text-[10px]'
+                                    }`}
+                                  >
                                     {(() => {
                                       const enemyEffectiveArmor =
                                         getEffectiveEnemyArmor(enemy);
@@ -1936,12 +2617,16 @@ export function CombatScreen() {
             onClick={() => setLogExpanded(false)}
             className="fixed inset-0 z-30"
           />
-          <div className="fixed right-4 top-28 z-40 w-[340px] max-w-[92vw]">
+          <div
+            className={`fixed right-2 sm:right-4 z-40 w-[340px] max-w-[94vw] ${
+              mobile.isMobile ? 'top-16' : 'top-28'
+            }`}
+          >
           <section
             data-testid="combat-log-section"
             className="panel-riveted rounded-lg p-2.5 shadow-2xl"
           >
-            {hoveredLogMeta && (
+            {hoveredLogMeta && !mobile.isMobile && (
               <div
                 role="tooltip"
                 data-testid="combat-log-tooltip"
@@ -2010,18 +2695,68 @@ export function CombatScreen() {
               ✕
             </button>
           </div>
-          <div className="rth-scroll max-h-48 overflow-y-auto space-y-1 font-mono text-[11px] text-stone-300">
-            {recentLogs.map((entry, idx) => (
-              <div
-                key={idx}
-                data-testid={`combat-log-entry-${idx}`}
-                onMouseEnter={() => setHoveredLogIndex(idx)}
-                onMouseLeave={() => setHoveredLogIndex(null)}
-                className="cursor-help rounded px-1.5 py-0.5 hover:bg-stone-800/90 hover:text-amber-100"
-              >
-                {formatCombatLogEntry(entry)}
-              </div>
-            ))}
+          <div className="rth-scroll rth-touch-scroll max-h-44 sm:max-h-48 overflow-y-auto space-y-1 font-mono text-[11px] text-stone-300">
+            {recentLogs.map((entry, idx) => {
+              const isSelectedEntry = selectedLogIndex === idx;
+              return (
+                <div key={idx}>
+                  <button
+                    type="button"
+                    data-testid={`combat-log-entry-${idx}`}
+                    onMouseEnter={() => setHoveredLogIndex(idx)}
+                    onMouseLeave={() => setHoveredLogIndex(null)}
+                    onClick={() =>
+                      setSelectedLogIndex((prev) => (prev === idx ? null : idx))
+                    }
+                    className={`w-full text-left cursor-help rounded px-1.5 py-0.5 hover:bg-stone-800/90 hover:text-amber-100 ${
+                      isSelectedEntry ? 'bg-cyan-950/60 text-cyan-200' : ''
+                    }`}
+                  >
+                    {formatCombatLogEntry(entry)}
+                  </button>
+                  {mobile.isMobile && isSelectedEntry && hoveredLogMeta && (
+                    <div
+                      data-testid="combat-log-inline-detail"
+                      className="mt-1 mb-1.5 rounded border border-cyan-500/70 bg-stone-950/95 p-2 text-[10.5px] font-sans text-stone-200 space-y-1"
+                    >
+                      {hoveredLogMeta.cardName && hoveredLogMeta.cardDescription && (
+                        <div className="text-amber-200">
+                          <strong>{hoveredLogMeta.cardName}:</strong>{' '}
+                          {hoveredLogMeta.cardDescription}
+                        </div>
+                      )}
+                      {hoveredLogMeta.affectedUnits.map((u) => (
+                        <div
+                          key={u.instanceId}
+                          className="flex justify-between font-mono text-[10px]"
+                        >
+                          <span
+                            className={
+                              u.side === 'PLAYER' ? 'text-sky-300' : 'text-rose-300'
+                            }
+                          >
+                            {u.name} (L{u.coord.lane}·
+                            {u.coord.row === ROW_FRONT ? 'F' : 'R'})
+                          </span>
+                          <span>
+                            {u.alive ? `HP ${u.currentHull}/${u.maxHull}` : 'DEAD'}
+                          </span>
+                        </div>
+                      ))}
+                      {hoveredLogMeta.mentionedStatuses.map((statusId) => {
+                        const def = STATUS_EFFECT_REGISTRY[statusId];
+                        return (
+                          <div key={statusId} className="text-stone-300">
+                            <strong className="text-amber-300">{def.name}:</strong>{' '}
+                            {def.description}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
           </section>
           </div>
@@ -2103,10 +2838,26 @@ export function CombatScreen() {
         </div>
       )}
 
-      {/* BOTTOM COMMAND DOCK: CP Pressure Gauge + Draw Pile | Fanned Card Hand | End Turn + Discard Pile */}
-      <footer className="relative z-30 mx-auto flex w-full max-w-[1860px] shrink-0 items-end justify-between gap-2 px-3 pb-2 pt-0 sm:px-6">
+      {/* BOTTOM COMMAND DOCK: CP Pressure Gauge + Draw Pile | Fanned/Swipeable Card Hand | End Turn + Discard Pile */}
+      <footer
+        className={`safe-area-bottom relative z-30 mx-auto flex w-full max-w-[1860px] shrink-0 ${
+          mobile.isMobilePortrait
+            ? 'flex-wrap items-center justify-between gap-1.5 px-1.5 pb-1.5 pt-0.5'
+            : mobile.isMobile
+              ? 'items-end justify-between gap-1.5 px-1.5 pb-1 pt-0'
+              : 'items-end justify-between gap-2 px-3 pb-2 pt-0 sm:px-6'
+        }`}
+      >
         {/* BOTTOM-LEFT: Draw Stack + Brass Command Point Pressure Gauge */}
-        <div className="relative z-40 flex items-end gap-2.5 sm:gap-3.5 shrink-0">
+        <div
+          className={`relative z-40 flex items-end shrink-0 ${
+            mobile.isMobilePortrait
+              ? 'order-2 gap-2'
+              : mobile.isMobile
+                ? 'gap-1.5'
+                : 'gap-2.5 sm:gap-3.5'
+          }`}
+        >
           {/* Draw Pile Corner Anchor (Clickable) */}
           <button
             type="button"
@@ -2116,13 +2867,15 @@ export function CombatScreen() {
               setOpenPile((prev) => (prev === 'DRAW' ? null : 'DRAW'));
             }}
             title={`View Draw Pile (${combat.draw_pile.length} cards)`}
-            className="panel-riveted relative flex h-12 w-12 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-md transition hover:border-amber-300 hover:brightness-115 cursor-pointer"
+            className={`panel-riveted relative flex flex-col items-center justify-center rounded-md transition hover:border-amber-300 hover:brightness-115 cursor-pointer ${
+              mobile.isMobile ? 'h-10 w-10' : 'h-12 w-12 sm:h-14 sm:w-14'
+            }`}
           >
-            <DeckStackIcon className="h-5 w-5" />
-            <span className="font-mono text-[8px] font-bold uppercase tracking-wider text-amber-200/80">
+            <DeckStackIcon className={mobile.isMobile ? 'h-4 w-4' : 'h-5 w-5'} />
+            <span className="font-mono text-[7.5px] sm:text-[8px] font-bold uppercase tracking-wider text-amber-200/80">
               Draw
             </span>
-            <span className="absolute -bottom-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border border-amber-300 bg-rose-900 px-1 font-mono text-[11px] font-black text-white shadow">
+            <span className="absolute -bottom-1 -right-1 flex h-4 min-w-4 sm:h-5 sm:min-w-5 items-center justify-center rounded-full border border-amber-300 bg-rose-900 px-1 font-mono text-[10px] sm:text-[11px] font-black text-white shadow">
               {combat.draw_pile.length}
             </span>
           </button>
@@ -2131,36 +2884,92 @@ export function CombatScreen() {
           <div
             data-testid="cp-counter"
             title={`Command Points: ${combat.cp} / ${combat.max_cp}`}
-            className="relative flex h-[74px] w-[74px] sm:h-[86px] sm:w-[86px] items-center justify-center rounded-full border-[5px] border-[#9f793c] bg-stone-900 p-1 shadow-[0_8px_22px_rgba(0,0,0,0.75)] ring-2 ring-[#2a1f14]"
+            className={`relative flex items-center justify-center rounded-full border-[#9f793c] bg-stone-900 p-1 shadow-[0_8px_22px_rgba(0,0,0,0.75)] ring-2 ring-[#2a1f14] ${
+              mobile.isMobile
+                ? 'h-[52px] w-[52px] border-[3px]'
+                : 'h-[74px] w-[74px] sm:h-[86px] sm:w-[86px] border-[5px]'
+            }`}
           >
             <div
               className={`flex h-full w-full flex-col items-center justify-center rounded-full border-2 border-[#3c2d19] ${
                 combat.cp > 0 ? 'cp-gauge-dial' : 'cp-gauge-dial-empty'
               }`}
             >
-              <span className="font-mono text-lg sm:text-2xl font-black leading-none text-amber-50 [text-shadow:0_2px_4px_rgba(0,0,0,0.9)]">
+              <span
+                className={`font-mono font-black leading-none text-amber-50 [text-shadow:0_2px_4px_rgba(0,0,0,0.9)] ${
+                  mobile.isMobile ? 'text-sm' : 'text-lg sm:text-2xl'
+                }`}
+              >
                 {combat.cp}/{combat.max_cp}
               </span>
-              <span className="mt-0.5 font-mono text-[9px] font-bold uppercase tracking-widest text-amber-200/80">
+              <span
+                className={`mt-0.5 font-mono font-bold uppercase tracking-widest text-amber-200/80 ${
+                  mobile.isMobile ? 'text-[7.5px]' : 'text-[9px]'
+                }`}
+              >
                 CP
               </span>
             </div>
           </div>
         </div>
 
-        {/* BOTTOM-CENTER: Fanned Tactical Hand (or Deployment Prompt) */}
-        <div className="flex min-w-0 flex-1 items-end justify-center px-1">
+        {/* BOTTOM-CENTER: Fanned / Horizontally Swipeable Tactical Hand (or Deployment Prompt) */}
+        <div
+          className={`flex min-w-0 items-end justify-center ${
+            mobile.isMobilePortrait
+              ? 'order-1 w-full px-0'
+              : 'flex-1 px-0.5 sm:px-1'
+          }`}
+        >
           {isDeployment ? (
-            <div className="panel-riveted mb-2 rounded-lg px-5 py-3 text-center text-xs text-amber-100">
-              Adjust your League formation above, then click{' '}
-              <strong className="text-emerald-300">Start Battle</strong> to draw
-              your Turn 1 hand.
+            <div
+              data-testid="deployment-banner"
+              className={`panel-riveted flex flex-wrap items-center justify-center gap-2 rounded-lg text-center text-amber-100 ${
+                mobile.isMobile
+                  ? 'mb-0.5 px-2.5 py-1.5 text-[10px]'
+                  : 'mb-2 px-5 py-3 text-xs'
+              }`}
+            >
+              <span>
+                {combat.pending_enemy_ambush && (
+                  <strong className="mr-1 text-rose-300">AMBUSH:</strong>
+                )}
+                {selectedDeployUnitId
+                  ? `Tap any Player tile to swap ${
+                      UNIT_BY_ID.get(
+                        combat.player_units.find(
+                          (u) => u.instance_id === selectedDeployUnitId,
+                        )?.unit_id ?? '',
+                      )?.name ?? 'unit'
+                    }.`
+                  : 'Tap or drag units above to adjust formation, then tap Fight!'}
+              </span>
+              {selectedDeployUnitId && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDeployUnitId(null)}
+                  className="rounded border border-emerald-500 px-2 py-0.5 text-[10px] font-bold text-emerald-200"
+                >
+                  Cancel
+                </button>
+              )}
             </div>
           ) : (
             <div
               data-testid="card-hand-fan"
-              className={`flex items-end justify-center pb-0.5 pt-2.5 ${handOverlapClass}`}
+              className={
+                mobile.isMobile
+                  ? 'rth-touch-scroll flex w-full items-end justify-start overflow-x-auto px-2 pb-1 pt-1.5'
+                  : `flex items-end justify-center pb-0.5 pt-2.5 ${handOverlapClass}`
+              }
             >
+              <div
+                className={
+                  mobile.isMobile
+                    ? 'mx-auto flex w-max items-end gap-2 px-1'
+                    : 'contents'
+                }
+              >
               <AnimatePresence mode="popLayout">
                 {combat.hand.map((cardInst, idx) => {
                   const baseDef = CARD_BY_ID.get(cardInst.card_id);
@@ -2268,6 +3077,9 @@ export function CombatScreen() {
 
                   const cardDraggable = isDragToUnitCard(def);
                   const cardNeedsCheckmark = needsCheckmarkConfirm(def);
+                  const disabledReasonText = !baseValidation.valid
+                    ? formatValidationReason(baseValidation.reason)
+                    : undefined;
 
                   return (
                     <TacticalCard
@@ -2280,18 +3092,35 @@ export function CombatScreen() {
                       isSelected={isSelected}
                       isHovered={isHovered}
                       disabled={disabled}
-                      disabledReason={
-                        !baseValidation.valid
-                          ? formatValidationReason(baseValidation.reason)
-                          : undefined
-                      }
+                      disabledReason={disabledReasonText}
                       fanIndex={idx}
                       fanTotal={combat.hand.length}
+                      compact={mobile.isCompactHeight}
                       draggable={cardDraggable}
                       isDragging={draggingCardInstanceId === cardInst.instance_id}
                       showConfirmCheckmark={cardNeedsCheckmark}
                       onSelect={() => handleCardClick(cardInst.instance_id)}
+                      onDisabledTap={() => {
+                        if (disabledReasonText) {
+                          soundManager.play('ui_click');
+                          setDisabledToast(`${def.name}: ${disabledReasonText}`);
+                        }
+                      }}
                       onConfirmActivate={handleConfirmActivateSelectedCard}
+                      onTouchDragStart={(cx, cy) =>
+                        handleCardTouchDragStart(
+                          cardInst.instance_id,
+                          `${def.name}${cardInst.upgraded ? '+' : ''}`,
+                          effectiveCp === null ? '—' : `${effectiveCp}`,
+                          cx,
+                          cy,
+                        )
+                      }
+                      onTouchDragMove={handleCardTouchDragMove}
+                      onTouchDragEnd={(cx, cy) =>
+                        handleCardTouchDragEnd(cardInst.instance_id, cx, cy)
+                      }
+                      onTouchDragCancel={handleCardTouchDragCancel}
                       onDragStart={(e) => {
                         if (disabled || !cardDraggable) {
                           e.preventDefault();
@@ -2323,12 +3152,21 @@ export function CombatScreen() {
                   );
                 })}
               </AnimatePresence>
+              </div>
             </div>
           )}
         </div>
 
         {/* BOTTOM-RIGHT: Riveted End Turn / Start Battle Plate + Discard Stack */}
-        <div className="relative z-40 flex items-end gap-2.5 sm:gap-3.5 shrink-0">
+        <div
+          className={`relative z-40 flex items-end shrink-0 ${
+            mobile.isMobilePortrait
+              ? 'order-3 gap-2'
+              : mobile.isMobile
+                ? 'gap-1.5'
+                : 'gap-2.5 sm:gap-3.5'
+          }`}
+        >
           {isDeployment ? (
             <button
               type="button"
@@ -2338,9 +3176,13 @@ export function CombatScreen() {
                 setSelectedDeployUnitId(null);
                 confirmCombatDeployment();
               }}
-              className="panel-chamfer border-2 border-emerald-300 bg-gradient-to-b from-emerald-600 to-emerald-800 px-5 py-3 text-sm sm:text-base font-black uppercase tracking-wider text-stone-950 shadow-[0_6px_18px_rgba(0,0,0,0.65)] transition hover:brightness-110 active:translate-y-0.5 cursor-pointer"
+              className={`panel-chamfer border-2 border-emerald-300 bg-gradient-to-b from-emerald-600 to-emerald-800 font-black uppercase tracking-wider text-stone-950 shadow-[0_6px_18px_rgba(0,0,0,0.65)] transition hover:brightness-110 active:translate-y-0.5 cursor-pointer ${
+                mobile.isMobile
+                  ? 'px-3 py-2 text-xs'
+                  : 'px-5 py-3 text-sm sm:text-base'
+              }`}
             >
-              Start Battle
+              {mobile.isMobile ? 'Fight!' : 'Start Battle'}
             </button>
           ) : (
             <button
@@ -2350,9 +3192,14 @@ export function CombatScreen() {
               onClick={() => {
                 soundManager.play('turn_bell');
                 setLogExpanded(false);
+                setInspectedUnit(null);
                 endCombatTurn();
               }}
-              className="panel-chamfer border-2 border-[#c29b59] bg-gradient-to-b from-[#3d4d59] via-[#2b3640] to-[#1b2229] px-5 py-3 text-sm sm:text-base font-black uppercase tracking-wider text-amber-100 shadow-[0_6px_18px_rgba(0,0,0,0.7)] transition hover:border-amber-300 hover:brightness-115 active:translate-y-0.5 disabled:opacity-45 cursor-pointer"
+              className={`panel-chamfer border-2 border-[#c29b59] bg-gradient-to-b from-[#3d4d59] via-[#2b3640] to-[#1b2229] font-black uppercase tracking-wider text-amber-100 shadow-[0_6px_18px_rgba(0,0,0,0.7)] transition hover:border-amber-300 hover:brightness-115 active:translate-y-0.5 disabled:opacity-45 cursor-pointer ${
+                mobile.isMobile
+                  ? 'px-3 py-2 text-xs'
+                  : 'px-5 py-3 text-sm sm:text-base'
+              }`}
             >
               End Turn
             </button>
@@ -2367,13 +3214,15 @@ export function CombatScreen() {
               setOpenPile((prev) => (prev === 'DISCARD' ? null : 'DISCARD'));
             }}
             title={`View Discard Pile (${combat.discard_pile.length} · Exhaust: ${combat.exhaust_pile.length})`}
-            className="panel-riveted relative flex h-12 w-12 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-md transition hover:border-amber-300 hover:brightness-115 cursor-pointer"
+            className={`panel-riveted relative flex flex-col items-center justify-center rounded-md transition hover:border-amber-300 hover:brightness-115 cursor-pointer ${
+              mobile.isMobile ? 'h-10 w-10' : 'h-12 w-12 sm:h-14 sm:w-14'
+            }`}
           >
-            <DeckStackIcon className="h-5 w-5 opacity-80" />
-            <span className="font-mono text-[8px] font-bold uppercase tracking-wider text-amber-200/80">
-              Discard
+            <DeckStackIcon className={`${mobile.isMobile ? 'h-4 w-4' : 'h-5 w-5'} opacity-80`} />
+            <span className="font-mono text-[7.5px] sm:text-[8px] font-bold uppercase tracking-wider text-amber-200/80">
+              {mobile.isMobile ? 'Disc' : 'Discard'}
             </span>
-            <span className="absolute -bottom-1.5 -left-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border border-amber-300 bg-rose-900 px-1 font-mono text-[11px] font-black text-white shadow">
+            <span className="absolute -bottom-1 -left-1 flex h-4 min-w-4 sm:h-5 sm:min-w-5 items-center justify-center rounded-full border border-amber-300 bg-rose-900 px-1 font-mono text-[10px] sm:text-[11px] font-black text-white shadow">
               {combat.discard_pile.length}
             </span>
           </button>

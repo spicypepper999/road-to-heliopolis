@@ -7,15 +7,18 @@ import {
   useRef,
   useState,
   type RefObject,
+  type TouchEvent as ReactTouchEvent,
 } from 'react';
 import { soundManager } from '../../audio/soundManager';
 import {
   TERRAIN_CONFIGS,
   type MapEdge,
+  type MapNode,
   type MapSubgraph,
   type SectorMap,
 } from '../../engine/map';
 import type { NodeType } from '../../types';
+import { useMobileLayout } from '../useMobileLayout';
 import {
   BossEmblemIcon,
   CaravanMarkerIcon,
@@ -46,8 +49,11 @@ interface MapCanvasProps {
   hoveredSubpath: MapSubgraph;
   highlightedLegendType: NodeType | null;
   hoveredEdgeId: string | null;
+  selectedNodeId?: string | null;
   onHoverTarget: (target: HoveredMapTarget | null) => void;
   onHoverEdge: (edgeId: string | null) => void;
+  onInspectNode?: (node: MapNode, edge?: MapEdge) => void;
+  onOpenLegendDrawer?: () => void;
   onTravel: (edge: MapEdge) => void;
 }
 
@@ -140,16 +146,24 @@ export const MapCanvas = memo(function MapCanvas({
   hoveredSubpath,
   highlightedLegendType,
   hoveredEdgeId,
+  selectedNodeId = null,
   onHoverTarget,
   onHoverEdge,
+  onInspectNode,
+  onOpenLegendDrawer,
   onTravel,
 }: MapCanvasProps) {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const [isOverview, setIsOverview] = useState<boolean>(false);
+  const [pinchZoom, setPinchZoom] = useState<number | null>(null);
+  const pinchStateRef = useRef<{ startDist: number; startZoom: number } | null>(
+    null,
+  );
   const [viewportSize, setViewportSize] = useState<{ width: number; height: number }>({
     width: 1050,
     height: 750,
   });
+  const mobile = useMobileLayout();
   const sectorMeta = SECTOR_INTEL_META[sectorMap.sector];
 
   const totalHeight =
@@ -269,9 +283,51 @@ export const MapCanvas = memo(function MapCanvas({
     );
   }, [viewportSize.width, viewportSize.height, unscaledFullWidth, unscaledFullHeight]);
 
-  const zoom = isOverview ? overviewZoom : tacticalZoom;
+  const baseZoom = isOverview ? overviewZoom : tacticalZoom;
+  const zoom = pinchZoom ?? baseZoom;
   const zoomRef = useRef<number>(zoom);
   zoomRef.current = zoom;
+
+  const handleTouchStart = useCallback(
+    (e: ReactTouchEvent<HTMLDivElement>) => {
+      if (e.touches.length === 2) {
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        if (t0 && t1) {
+          pinchStateRef.current = {
+            startDist: Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY),
+            startZoom: zoomRef.current,
+          };
+        }
+      }
+    },
+    [],
+  );
+
+  const handleTouchMove = useCallback(
+    (e: ReactTouchEvent<HTMLDivElement>) => {
+      const pinch = pinchStateRef.current;
+      if (!pinch || e.touches.length !== 2) {
+        return;
+      }
+      const t0 = e.touches[0];
+      const t1 = e.touches[1];
+      if (!t0 || !t1 || pinch.startDist <= 0) {
+        return;
+      }
+      const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+      const ratio = dist / pinch.startDist;
+      const minZ = Math.min(overviewZoom, MIN_OVERVIEW_ZOOM);
+      const maxZ = Math.max(tacticalZoom * 1.15, 0.9);
+      const nextZoom = Math.max(minZ, Math.min(maxZ, pinch.startZoom * ratio));
+      setPinchZoom(nextZoom);
+    },
+    [overviewZoom, tacticalZoom],
+  );
+
+  const handleTouchEnd = useCallback(() => {
+    pinchStateRef.current = null;
+  }, []);
 
   const scrollToPoint = useCallback(
     (
@@ -295,6 +351,7 @@ export const MapCanvas = memo(function MapCanvas({
   );
 
   const toggleOverview = useCallback(() => {
+    setPinchZoom(null);
     setIsOverview((prev) => {
       const next = !prev;
       const container = scrollContainerRef.current;
@@ -387,7 +444,27 @@ export const MapCanvas = memo(function MapCanvas({
   );
 
   return (
-    <div className="relative flex-1 min-w-0 flex flex-col overflow-hidden rounded-lg border-2 border-stone-800/90 map-command-table shadow-2xl">
+    <div
+      className={`relative flex-1 min-w-0 flex flex-col overflow-hidden rounded-lg border-2 border-stone-800/90 map-command-table shadow-2xl ${
+        mobile.isMobile ? 'h-full min-h-0' : ''
+      }`}
+    >
+      {/* Floating Mobile Intel & Legend Drawer Trigger */}
+      {mobile.isMobile && onOpenLegendDrawer && (
+        <button
+          type="button"
+          data-testid="mobile-map-intel-btn"
+          onClick={() => {
+            soundManager.play('ui_click');
+            onOpenLegendDrawer();
+          }}
+          className="panel-riveted left-2.5 top-2.5 z-30 flex items-center gap-1.5 rounded-md px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-200 shadow-xl"
+          style={{ position: 'absolute' }}
+        >
+          <span>☰ Intel ({availableEdges.length})</span>
+        </button>
+      )}
+
       {/* Floating Zoom Out / Full-Map Toggle Button */}
       <button
         type="button"
@@ -397,7 +474,11 @@ export const MapCanvas = memo(function MapCanvas({
           soundManager.play('ui_click');
           toggleOverview();
         }}
-        className="panel-riveted right-4 top-3 z-30 flex items-center gap-2 rounded-md px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-amber-200 shadow-xl transition hover:border-amber-400 hover:text-amber-100 cursor-pointer"
+        className={`panel-riveted z-30 flex items-center gap-1.5 rounded-md font-mono font-bold uppercase tracking-wider text-amber-200 shadow-xl transition hover:border-amber-400 hover:text-amber-100 cursor-pointer ${
+          mobile.isMobile
+            ? 'right-2.5 top-2.5 px-2.5 py-1 text-[10px]'
+            : 'right-4 top-3 gap-2 px-3 py-1.5 text-[11px]'
+        }`}
         style={{ position: 'absolute' }}
       >
         <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0" fill="none" aria-hidden="true">
@@ -411,11 +492,17 @@ export const MapCanvas = memo(function MapCanvas({
         <span>{isOverview ? 'Zoom In' : 'Full Map'}</span>
       </button>
 
-      {/* Scrollable Chart Viewport */}
+      {/* Scrollable Chart Viewport (Supports touch pan & two-finger pinch zoom) */}
       <div
         ref={scrollContainerRef}
-        className="rth-scroll relative flex-1 overflow-y-auto overflow-x-hidden px-3 py-3"
-        style={{ maxHeight: 'calc(100vh - 140px)' }}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchEnd}
+        className="rth-scroll rth-touch-scroll relative flex-1 min-h-0 overflow-y-auto overflow-x-auto px-2 py-2 sm:px-3 sm:py-3"
+        style={
+          mobile.isMobile ? undefined : { maxHeight: 'calc(100vh - 140px)' }
+        }
       >
         <div
           className="relative mx-auto"
@@ -922,6 +1009,16 @@ export const MapCanvas = memo(function MapCanvas({
               };
 
               const handleClick = () => {
+                if ((mobile.isMobile || mobile.isTouchDevice) && onInspectNode) {
+                  if (availableEdge && selectedNodeId === node.id) {
+                    soundManager.play('engine_move');
+                    onTravel(availableEdge);
+                    return;
+                  }
+                  soundManager.play('ui_click');
+                  onInspectNode(node, availableEdge);
+                  return;
+                }
                 if (!availableEdge) {
                   return;
                 }

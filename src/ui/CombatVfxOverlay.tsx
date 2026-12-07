@@ -163,7 +163,7 @@ export const CombatVfxOverlay = memo(function CombatVfxOverlay({
     let latestClientX = 0;
     let latestClientY = 0;
 
-    const handleMouseMove = (e: MouseEvent) => {
+    const handlePointerMove = (e: PointerEvent) => {
       latestClientX = e.clientX;
       latestClientY = e.clientY;
       if (rafId !== 0) {
@@ -180,7 +180,7 @@ export const CombatVfxOverlay = memo(function CombatVfxOverlay({
       });
     };
 
-    const handleMouseLeave = () => {
+    const handlePointerLeave = () => {
       if (rafId !== 0) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
@@ -188,14 +188,14 @@ export const CombatVfxOverlay = memo(function CombatVfxOverlay({
       setPointer(null);
     };
 
-    container.addEventListener('mousemove', handleMouseMove, { passive: true });
-    container.addEventListener('mouseleave', handleMouseLeave);
+    container.addEventListener('pointermove', handlePointerMove, { passive: true });
+    container.addEventListener('pointerleave', handlePointerLeave);
     return () => {
       if (rafId !== 0) {
         window.cancelAnimationFrame(rafId);
       }
-      container.removeEventListener('mousemove', handleMouseMove);
-      container.removeEventListener('mouseleave', handleMouseLeave);
+      container.removeEventListener('pointermove', handlePointerMove);
+      container.removeEventListener('pointerleave', handlePointerLeave);
     };
   }, [containerRef, shouldFollowPointer]);
 
@@ -227,6 +227,12 @@ export const CombatVfxOverlay = memo(function CombatVfxOverlay({
         targetingPreview.targetSide,
         targetingPreview.targetCoord,
       );
+    } else if (targetingPreview.pointerClient && containerRef.current) {
+      const rect = containerRef.current.getBoundingClientRect();
+      arrowEnd = {
+        x: targetingPreview.pointerClient.x - rect.left,
+        y: targetingPreview.pointerClient.y - rect.top,
+      };
     } else if (shouldFollowPointer && pointer) {
       arrowEnd = pointer;
     }

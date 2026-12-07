@@ -9,6 +9,8 @@ export interface TargetingPreviewState {
   targetSide?: GridSide;
   targetCoord?: RelativeTileCoordinate;
   followPointer?: boolean;
+  /** Optional viewport-space pointer coordinates supplied during touch dragging */
+  pointerClient?: { x: number; y: number } | null;
   arcStyle: TargetingArcStyle;
 }
 

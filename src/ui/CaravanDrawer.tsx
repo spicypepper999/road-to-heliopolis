@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   CARD_BY_ID,
   FACTION_BY_ID,
@@ -40,6 +40,8 @@ export function CaravanDrawer({
   const run = useGameStore((s) => s.run);
   const combat = useGameStore((s) => s.combat);
   const [deckFilter, setDeckFilter] = useState<DeckFilter>('ALL');
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const [swipeOffsetX, setSwipeOffsetX] = useState(0);
 
   const inCombat = run.phase === 'COMBAT_STATE' && combat !== null;
 
@@ -91,6 +93,39 @@ export function CaravanDrawer({
 
   const { label: deckSectionLabel, cards: visibleCards } = getFilteredCards();
 
+  const handleDrawerPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
+    if (e.pointerType !== 'touch') {
+      return;
+    }
+    swipeStartRef.current = { x: e.clientX, y: e.clientY };
+    setSwipeOffsetX(0);
+  };
+
+  const handleDrawerPointerMove = (e: ReactPointerEvent<HTMLElement>) => {
+    const start = swipeStartRef.current;
+    if (!start) {
+      return;
+    }
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (dx > 12 && dx > Math.abs(dy) * 1.4) {
+      setSwipeOffsetX(dx);
+    } else if (Math.abs(dy) > 20 && swipeOffsetX === 0) {
+      swipeStartRef.current = null;
+    }
+  };
+
+  const handleDrawerPointerUp = () => {
+    if (swipeOffsetX > 72) {
+      setSwipeOffsetX(0);
+      swipeStartRef.current = null;
+      onClose();
+      return;
+    }
+    setSwipeOffsetX(0);
+    swipeStartRef.current = null;
+  };
+
   return (
     <div
       className="fixed inset-0 z-[70] flex justify-end bg-black/82"
@@ -102,16 +137,25 @@ export function CaravanDrawer({
       <aside
         data-testid="caravan-drawer"
         onClick={(e) => e.stopPropagation()}
-        className="flex h-full w-full max-w-xl flex-col border-l border-amber-800/60 bg-stone-950 shadow-2xl"
+        onPointerDown={handleDrawerPointerDown}
+        onPointerMove={handleDrawerPointerMove}
+        onPointerUp={handleDrawerPointerUp}
+        onPointerCancel={handleDrawerPointerUp}
+        style={
+          swipeOffsetX > 0
+            ? { transform: `translateX(${Math.round(swipeOffsetX)}px)` }
+            : undefined
+        }
+        className="safe-area-top safe-area-bottom flex h-full w-full max-w-xl flex-col border-l border-amber-800/60 bg-stone-950 shadow-2xl transition-transform duration-150"
       >
         {/* Header & Tabs */}
-        <header className="flex items-center justify-between border-b border-stone-800 px-4 py-3">
-          <div className="flex items-center gap-2">
+        <header className="flex items-center justify-between gap-2 border-b border-stone-800 px-3 py-2 sm:px-4 sm:py-3">
+          <div className="rth-touch-scroll flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto sm:gap-2">
             <button
               type="button"
               data-testid="drawer-tab-units"
               onClick={() => onChangeTab('UNITS')}
-              className={`rounded px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition cursor-pointer ${
+              className={`shrink-0 rounded px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs font-bold uppercase tracking-wider transition cursor-pointer ${
                 activeTab === 'UNITS'
                   ? 'bg-amber-600 text-stone-950'
                   : 'border border-stone-700 bg-stone-900 text-stone-300 hover:border-amber-600'
@@ -123,7 +167,7 @@ export function CaravanDrawer({
               type="button"
               data-testid="drawer-tab-deck"
               onClick={() => onChangeTab('DECK')}
-              className={`rounded px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition cursor-pointer ${
+              className={`shrink-0 rounded px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs font-bold uppercase tracking-wider transition cursor-pointer ${
                 activeTab === 'DECK'
                   ? 'bg-amber-600 text-stone-950'
                   : 'border border-stone-700 bg-stone-900 text-stone-300 hover:border-amber-600'
@@ -135,7 +179,7 @@ export function CaravanDrawer({
               type="button"
               data-testid="drawer-tab-relics"
               onClick={() => onChangeTab('RELICS')}
-              className={`rounded px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition cursor-pointer ${
+              className={`shrink-0 rounded px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs font-bold uppercase tracking-wider transition cursor-pointer ${
                 activeTab === 'RELICS'
                   ? 'bg-amber-600 text-stone-950'
                   : 'border border-stone-700 bg-stone-900 text-stone-300 hover:border-amber-600'
@@ -147,7 +191,7 @@ export function CaravanDrawer({
               type="button"
               data-testid="drawer-tab-faction"
               onClick={() => onChangeTab('FACTION')}
-              className={`rounded px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition cursor-pointer ${
+              className={`shrink-0 rounded px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs font-bold uppercase tracking-wider transition cursor-pointer ${
                 activeTab === 'FACTION'
                   ? 'bg-amber-600 text-stone-950'
                   : 'border border-stone-700 bg-stone-900 text-stone-300 hover:border-amber-600'
@@ -161,9 +205,10 @@ export function CaravanDrawer({
             type="button"
             data-testid="drawer-close-btn"
             onClick={onClose}
-            className="rounded border border-stone-700 bg-stone-900 px-2.5 py-1 text-xs font-semibold text-stone-300 hover:border-amber-500 hover:text-amber-300 cursor-pointer"
+            className="shrink-0 rounded border border-stone-700 bg-stone-900 px-2.5 py-1 text-xs font-semibold text-stone-300 hover:border-amber-500 hover:text-amber-300 cursor-pointer"
           >
-            Close (Esc)
+            <span className="hidden sm:inline">Close (Esc)</span>
+            <span className="sm:hidden">✕</span>
           </button>
         </header>
 

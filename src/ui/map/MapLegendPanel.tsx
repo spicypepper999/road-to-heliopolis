@@ -263,14 +263,14 @@ export const MapLegendPanel = memo(function MapLegendPanel({
         </section>
       )}
 
-      {/* Interactive Tactical Legend (Hover to Spotlight on Chart) */}
+      {/* Interactive Tactical Legend (Tap or Hover to Spotlight on Chart) */}
       <section className="panel-riveted rounded-lg p-3.5 space-y-2">
         <div className="flex items-center justify-between">
           <h3 className="stencil-heading text-xs font-bold text-stone-200">
             Chart Symbology
           </h3>
           <span className="font-mono text-[10px] text-stone-400">
-            Hover to highlight
+            Tap / hover
           </span>
         </div>
 
@@ -284,12 +284,16 @@ export const MapLegendPanel = memo(function MapLegendPanel({
             const isSelected = highlightedLegendType === type;
 
             return (
-              <div
+              <button
                 key={type}
+                type="button"
                 data-testid={`legend-item-${type}`}
                 onMouseEnter={() => onHoverLegendType(type)}
                 onMouseLeave={() => onHoverLegendType(null)}
-                className={`flex items-center justify-between gap-2 rounded border px-2 py-1.5 text-xs transition cursor-default ${
+                onClick={() =>
+                  onHoverLegendType(isSelected ? null : type)
+                }
+                className={`flex items-center justify-between gap-2 rounded border px-2 py-1.5 text-xs text-left transition cursor-pointer ${
                   isSelected
                     ? 'border-amber-400 bg-amber-950/45 text-amber-100'
                     : 'border-stone-800 bg-stone-950/60 text-stone-300 hover:border-amber-700/70'
@@ -302,7 +306,7 @@ export const MapLegendPanel = memo(function MapLegendPanel({
                 <span className="shrink-0 rounded bg-stone-900 px-1.5 py-0.5 font-mono text-[10px] text-stone-400">
                   {count}
                 </span>
-              </div>
+              </button>
             );
           })}
         </div>
