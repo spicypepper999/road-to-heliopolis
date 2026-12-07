@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { ENEMY_BY_ID, MOD_BY_ID, UNIT_BY_ID } from '../data';
 import {
   formatStatusDecay,
@@ -72,18 +73,17 @@ export function CombatUnitInspector({
     ? getEnemyIntentDamagePreview(combat, enemyUnit)
     : null;
 
-  return (
-    <>
-      <div
-        aria-hidden="true"
-        onClick={onClose}
-        className="fixed inset-0 z-40 bg-black/35"
-      />
+  const content = (
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-3"
+    >
       <aside
         data-testid="unit-tactical-inspector"
         role="dialog"
         aria-label={`Inspect ${name}`}
-        className="panel-riveted rth-touch-scroll fixed left-1/2 top-12 z-50 max-h-[calc(100dvh-4rem)] w-[min(370px,94vw)] -translate-x-1/2 overflow-y-auto rounded-lg border-2 border-amber-500/80 p-3 text-xs text-stone-100 shadow-2xl space-y-2"
+        onClick={(e) => e.stopPropagation()}
+        className="panel-riveted rth-touch-scroll max-h-[calc(100dvh-2rem)] w-[min(370px,94vw)] overflow-y-auto rounded-lg border-2 border-amber-500/80 p-3 text-xs text-stone-100 shadow-2xl space-y-2"
       >
         <div className="flex items-start justify-between gap-2 border-b border-stone-700/80 pb-1.5">
           <div className="min-w-0">
@@ -275,6 +275,11 @@ export function CombatUnitInspector({
           </div>
         )}
       </aside>
-    </>
+    </div>
   );
+
+  if (typeof document === 'undefined') {
+    return content;
+  }
+  return createPortal(content, document.body);
 }
