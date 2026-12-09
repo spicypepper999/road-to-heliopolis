@@ -1409,121 +1409,45 @@ export function CombatScreen() {
         aria-hidden="true"
       />
 
-      {/* TOP STAGE RIBBON: On compact mobile, swaps cleanly in-flow with Selected Card / Outcome bar so Lane 0 is NEVER overlapped */}
-      {mobile.isMobile && (isCombatEnded || (selectedCardDef && !touchDrag)) ? (
+      {/* TOP STAGE RIBBON: On compact mobile, only swaps in-flow for final combat outcome — selecting a card expands the card itself so the board NEVER shifts */}
+      {mobile.isMobile && isCombatEnded ? (
         <div className="relative z-30 mx-auto flex w-full max-w-[1780px] shrink-0 items-center justify-between gap-2 px-2 pt-0.5">
-          {isCombatEnded ? (
-            <div
-              data-testid="combat-outcome-banner"
-              className={`flex w-full items-center justify-between gap-2 rounded-md border px-2.5 py-0.5 text-[11px] shadow-lg ${
-                combat.phase === 'DEFEAT'
-                  ? 'border-rose-400/80 bg-stone-950/95 text-rose-100'
-                  : 'border-amber-400/85 bg-stone-950/95 text-amber-100'
-              }`}
-            >
-              <span className="truncate">
-                <strong
-                  className={
-                    combat.phase === 'DEFEAT'
-                      ? 'text-rose-300'
-                      : 'text-amber-300'
-                  }
-                >
-                  {combat.phase === 'DEFEAT'
-                    ? 'Caravan Lost'
-                    : combat.phase === 'VICTORY_ESCAPED'
-                      ? 'Convoy Escaped!'
-                      : 'Hostiles Eliminated!'}
-                </strong>
-              </span>
-              <button
-                type="button"
-                data-testid="combat-outcome-continue-btn"
-                onClick={() => finalizeCombatOutcome()}
-                className="shrink-0 rounded border border-amber-400 bg-amber-500 px-2.5 py-0.5 text-[10px] font-black text-stone-950 cursor-pointer"
+          <div
+            data-testid="combat-outcome-banner"
+            className={`flex w-full items-center justify-between gap-2 rounded-md border px-2.5 py-0.5 text-[11px] shadow-lg ${
+              combat.phase === 'DEFEAT'
+                ? 'border-rose-400/80 bg-stone-950/95 text-rose-100'
+                : 'border-amber-400/85 bg-stone-950/95 text-amber-100'
+            }`}
+          >
+            <span className="truncate">
+              <strong
+                className={
+                  combat.phase === 'DEFEAT'
+                    ? 'text-rose-300'
+                    : 'text-amber-300'
+                }
               >
                 {combat.phase === 'DEFEAT'
-                  ? 'Summary'
+                  ? 'Caravan Lost'
                   : combat.phase === 'VICTORY_ESCAPED'
-                    ? 'Map'
-                    : 'Rewards'}
-              </button>
-            </div>
-          ) : (
-            selectedCardDef && (
-              <div
-                data-testid="selected-card-banner"
-                className="flex w-full items-start justify-between gap-2 rounded-md border border-amber-400/85 bg-stone-950/96 px-2.5 py-1 text-[11px] text-amber-100 shadow-lg"
-              >
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                    <strong className="text-amber-300">
-                      {selectedCardDef.name}
-                      {selectedCardInst?.upgraded ? '+' : ''}
-                    </strong>
-                    <span className="rounded bg-amber-600/30 px-1 py-0.2 font-mono text-[9.5px] font-bold text-amber-200">
-                      {selectedCardDef.cp_cost === null
-                        ? '—'
-                        : `${selectedCardDef.cp_cost} CP`}
-                    </span>
-                    {(selectedCardDef.resource_cost.ammo ?? 0) > 0 && (
-                      <span className="rounded bg-sky-950 px-1 py-0.2 font-mono text-[9.5px] font-bold text-sky-300">
-                        {selectedCardDef.resource_cost.ammo} Ammo
-                      </span>
-                    )}
-                    {(selectedCardDef.resource_cost.fuel ?? 0) > 0 && (
-                      <span className="rounded bg-orange-950 px-1 py-0.2 font-mono text-[9.5px] font-bold text-orange-300">
-                        {selectedCardDef.resource_cost.fuel} Fuel
-                      </span>
-                    )}
-                    <span className="font-mono text-[9.5px] text-amber-300/90">
-                      ·{' '}
-                      {isSelectedCheckmarkCard
-                        ? 'Tap ✓ or swipe up'
-                        : isSelectedEnemyTargeting
-                          ? 'Tap/drag Raider'
-                          : isMoveMode
-                            ? 'Tap adjacent tile'
-                            : 'Tap/drag ally tile'}
-                    </span>
-                  </div>
-                  <div data-testid="selected-card-full-description">
-                    <CardDescription
-                      text={selectedCardDef.description}
-                      className="text-[11px] leading-snug text-stone-100"
-                    />
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
-                  {isSelectedCheckmarkCard && (
-                    <button
-                      type="button"
-                      data-testid="banner-confirm-activate-btn"
-                      onClick={handleConfirmActivateSelectedCard}
-                      className="rounded border border-emerald-400 bg-emerald-600 px-2 py-0.5 text-[10px] font-black text-stone-950 cursor-pointer"
-                    >
-                      ✓ Activate
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    data-testid="selected-card-cancel-btn"
-                    onClick={() => {
-                      selectCard(null);
-                      setSelectedMoverId(null);
-                      setSelectedSourceUnitId(null);
-                      setHoveredCardInstanceId(null);
-                      setHoveredEnemyTile(null);
-                      setHoveredPlayerTile(null);
-                    }}
-                    className="rounded border border-amber-500 px-2 py-0.5 text-[10px] font-bold text-amber-200 cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            )
-          )}
+                    ? 'Convoy Escaped!'
+                    : 'Hostiles Eliminated!'}
+              </strong>
+            </span>
+            <button
+              type="button"
+              data-testid="combat-outcome-continue-btn"
+              onClick={() => finalizeCombatOutcome()}
+              className="shrink-0 rounded border border-amber-400 bg-amber-500 px-2.5 py-0.5 text-[10px] font-black text-stone-950 cursor-pointer"
+            >
+              {combat.phase === 'DEFEAT'
+                ? 'Summary'
+                : combat.phase === 'VICTORY_ESCAPED'
+                  ? 'Map'
+                  : 'Rewards'}
+            </button>
+          </div>
         </div>
       ) : (
       <div
@@ -3132,6 +3056,21 @@ export function CombatScreen() {
                       fanIndex={idx}
                       fanTotal={combat.hand.length}
                       compact={mobile.isCompactHeight}
+                      actionHint={
+                        cardNeedsCheckmark
+                          ? 'Tap ✓ or swipe up'
+                          : isMovementCard(def)
+                            ? 'Tap adjacent tile to move'
+                            : def.targeting === 'DIRECT_SAME_LANE' ||
+                                def.targeting === 'DIRECT_ADJACENT_LANE' ||
+                                def.targeting === 'INDIRECT_ANY' ||
+                                def.targeting === 'INDIRECT_AOE_CROSS' ||
+                                def.targeting === 'ENEMY_ANY'
+                              ? 'Tap / drag onto Raider'
+                              : def.targeting === 'TILE_ANY'
+                                ? 'Tap / drag onto Player tile'
+                                : 'Tap / drag onto League unit'
+                      }
                       draggable={cardDraggable}
                       isDragging={draggingCardInstanceId === cardInst.instance_id}
                       showConfirmCheckmark={cardNeedsCheckmark}
