@@ -10,8 +10,10 @@ description: Architecture, data-driven constraints, and verification rules for t
   - @docs/core_game_mechanics.md
   - @docs/faction_specification_the_league.md
   - @docs/map_architecture_encounter_catalog.md
+  - @docs/visual_design_document.md
 - Match all entity IDs, status IDs, resource names, and numeric stats verbatim from `/docs`.
 - Do not invent undocumented mechanics, alter balance numbers, or rename IDs. If a rule is ambiguous or contradictory, ask before modifying logic.
+- **Visual Assets & Lore Authority:** Whenever generating or updating any visual asset (sprites, backgrounds, card art, relics, status icons, VFX, UI chrome) or writing world/faction lore, **always** consult `@docs/visual_design_document.md` and the reference archive in `/docs/references/` first. Enforce the hand-drawn wax-crayon / oil-pastel sketchbook aesthetic defined there rather than copying legacy assets in `/public/assets/`.
 
 ## 2. Tech Stack & Directory Boundaries
 - **Stack:** TypeScript 5.8 (`strict: true`, `noUncheckedIndexedAccess: true`), Vite 6 (`base: './'`, dev server on port `5173`), React 19, Zustand 5, Tailwind CSS 4 (`@tailwindcss/vite`), Framer Motion 14, Howler.js + Web Audio API, Vitest 3 (`environment: 'node'`), and an isolated Electron 35 + `electron-builder` desktop wrapper.
