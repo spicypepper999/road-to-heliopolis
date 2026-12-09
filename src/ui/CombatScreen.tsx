@@ -365,6 +365,15 @@ export function CombatScreen() {
     setTouchDrag(null);
   }, [combat?.turn, combat?.phase]);
 
+  // Clear sticky hover/targeting state whenever a card is deselected (fixes stuck aiming chevrons on touch)
+  useEffect(() => {
+    if (selectedCardInstanceId === null) {
+      setHoveredCardInstanceId(null);
+      setHoveredEnemyTile(null);
+      setHoveredPlayerTile(null);
+    }
+  }, [selectedCardInstanceId]);
+
   // Auto-clear disabled card toast after 2.4s
   useEffect(() => {
     if (!disabledToast) {
@@ -734,6 +743,9 @@ export function CombatScreen() {
       selectCard(null);
       setSelectedMoverId(null);
       setSelectedSourceUnitId(null);
+      setHoveredCardInstanceId(null);
+      setHoveredEnemyTile(null);
+      setHoveredPlayerTile(null);
       return;
     }
 
@@ -1441,28 +1453,48 @@ export function CombatScreen() {
             selectedCardDef && (
               <div
                 data-testid="selected-card-banner"
-                className="flex w-full items-center justify-between gap-2 rounded-md border border-amber-400/85 bg-stone-950/96 px-2.5 py-0.5 text-[10.5px] text-amber-100 shadow-lg"
+                className="flex w-full items-start justify-between gap-2 rounded-md border border-amber-400/85 bg-stone-950/96 px-2.5 py-1 text-[11px] text-amber-100 shadow-lg"
               >
-                <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
-                  <strong className="shrink-0 text-amber-300">
-                    {selectedCardDef.name}
-                    {selectedCardInst?.upgraded ? '+' : ''}:
-                  </strong>
-                  <span className="truncate text-stone-200">
-                    {selectedCardDef.description}
-                  </span>
-                  <span className="hidden sm:inline shrink-0 font-mono text-[9.5px] text-amber-300/90">
-                    ·{' '}
-                    {isSelectedCheckmarkCard
-                      ? 'Tap ✓ or swipe up'
-                      : isSelectedEnemyTargeting
-                        ? 'Tap/drag Raider'
-                        : isMoveMode
-                          ? 'Tap adjacent tile'
-                          : 'Tap/drag ally tile'}
-                  </span>
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                    <strong className="text-amber-300">
+                      {selectedCardDef.name}
+                      {selectedCardInst?.upgraded ? '+' : ''}
+                    </strong>
+                    <span className="rounded bg-amber-600/30 px-1 py-0.2 font-mono text-[9.5px] font-bold text-amber-200">
+                      {selectedCardDef.cp_cost === null
+                        ? '—'
+                        : `${selectedCardDef.cp_cost} CP`}
+                    </span>
+                    {(selectedCardDef.resource_cost.ammo ?? 0) > 0 && (
+                      <span className="rounded bg-sky-950 px-1 py-0.2 font-mono text-[9.5px] font-bold text-sky-300">
+                        {selectedCardDef.resource_cost.ammo} Ammo
+                      </span>
+                    )}
+                    {(selectedCardDef.resource_cost.fuel ?? 0) > 0 && (
+                      <span className="rounded bg-orange-950 px-1 py-0.2 font-mono text-[9.5px] font-bold text-orange-300">
+                        {selectedCardDef.resource_cost.fuel} Fuel
+                      </span>
+                    )}
+                    <span className="font-mono text-[9.5px] text-amber-300/90">
+                      ·{' '}
+                      {isSelectedCheckmarkCard
+                        ? 'Tap ✓ or swipe up'
+                        : isSelectedEnemyTargeting
+                          ? 'Tap/drag Raider'
+                          : isMoveMode
+                            ? 'Tap adjacent tile'
+                            : 'Tap/drag ally tile'}
+                    </span>
+                  </div>
+                  <div data-testid="selected-card-full-description">
+                    <CardDescription
+                      text={selectedCardDef.description}
+                      className="text-[11px] leading-snug text-stone-100"
+                    />
+                  </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-1.5">
+                <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
                   {isSelectedCheckmarkCard && (
                     <button
                       type="button"
@@ -1475,10 +1507,14 @@ export function CombatScreen() {
                   )}
                   <button
                     type="button"
+                    data-testid="selected-card-cancel-btn"
                     onClick={() => {
                       selectCard(null);
                       setSelectedMoverId(null);
                       setSelectedSourceUnitId(null);
+                      setHoveredCardInstanceId(null);
+                      setHoveredEnemyTile(null);
+                      setHoveredPlayerTile(null);
                     }}
                     className="rounded border border-amber-500 px-2 py-0.5 text-[10px] font-bold text-amber-200 cursor-pointer"
                   >
@@ -3138,6 +3174,9 @@ export function CombatScreen() {
                         setDragOverTileKey(null);
                       }}
                       onHoverStart={() => {
+                        if (mobile.isTouchDevice || mobile.isMobile) {
+                          return;
+                        }
                         setHoveredCardInstanceId(cardInst.instance_id);
                         if (!disabled) {
                           soundManager.play('card_hover');

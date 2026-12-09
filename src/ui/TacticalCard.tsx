@@ -62,8 +62,10 @@ const STATUS_CARD_THEMES: Record<
 
 const AutoFitCardDescription = memo(function AutoFitCardDescription({
   text,
+  compact = false,
 }: {
   text: string;
+  compact?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
@@ -83,14 +85,16 @@ const AutoFitCardDescription = memo(function AutoFitCardDescription({
         return;
       }
 
-      const fitKey = `${text}|${boxW}x${boxH}`;
+      const fitKey = `${text}|${compact ? 'c' : 'd'}|${boxW}x${boxH}`;
       if (lastFitKeyRef.current === fitKey) {
         return;
       }
       lastFitKeyRef.current = fitKey;
 
-      const baseMax = Math.min(14, Math.max(11.5, boxW / 13.2));
-      const minSize = 8.25;
+      const baseMax = compact
+        ? 10.5
+        : Math.min(14, Math.max(11.5, boxW / 13.2));
+      const minSize = compact ? 7.25 : 8.25;
       const startMax =
         text.length <= 36
           ? baseMax
@@ -100,7 +104,8 @@ const AutoFitCardDescription = memo(function AutoFitCardDescription({
 
       const applySize = (size: number) => {
         content.style.fontSize = `${size}px`;
-        content.style.lineHeight = size <= 10 ? '1.15' : '1.24';
+        content.style.lineHeight =
+          size <= 8.5 ? '1.12' : size <= 10 ? '1.15' : '1.24';
       };
 
       // Fast path: try ideal starting size first (1 layout read)
@@ -134,13 +139,15 @@ const AutoFitCardDescription = memo(function AutoFitCardDescription({
       return () => observer.disconnect();
     }
     return undefined;
-  }, [text]);
+  }, [text, compact]);
 
   return (
     <div
       ref={containerRef}
       data-testid="card-description-fit-box"
-      className="flex flex-1 min-h-0 items-center overflow-hidden"
+      className={`flex flex-1 min-h-0 overflow-hidden ${
+        compact ? 'items-start' : 'items-center'
+      }`}
     >
       <div ref={contentRef} className="w-full text-stone-200">
         <CardDescription text={text} className="text-inherit leading-inherit" />
@@ -492,7 +499,7 @@ export const TacticalCard = memo(function TacticalCard({
             compact ? 'gap-0.5 px-1.5 py-0.5' : 'gap-1 px-2 py-1.5'
           }`}
         >
-          <AutoFitCardDescription text={def.description} />
+          <AutoFitCardDescription text={def.description} compact={compact} />
           {!compact && (
             <div className="shrink-0 flex items-center justify-between gap-1 border-t border-stone-800/80 pt-0.5 font-mono text-[clamp(8.5px,1.1vh,10.5px)] text-amber-300/85">
               <span className="truncate">
